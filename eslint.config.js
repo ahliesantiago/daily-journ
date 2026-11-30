@@ -18,6 +18,11 @@ export default defineConfig(
     languageOptions: { globals: globals.browser },
   },
   {
+    // shadcn/ui components also export their style variants
+    files: ['src/components/ui/**/*.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
+  {
     files: ['*.{js,ts}', 'e2e/**/*.ts'],
     languageOptions: { globals: globals.node },
   },

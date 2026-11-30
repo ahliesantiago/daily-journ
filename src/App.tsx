@@ -1,8 +1,26 @@
+import { Navigate, Route, Routes } from 'react-router'
+import { AppLayout } from '@/layout/AppLayout'
+import { DashboardPage } from '@/pages/DashboardPage'
+import { Page } from '@/pages/Page'
+import { blocks, calendar, journal, planning, templates } from '@/pages/pages'
+import { SettingsPage } from '@/pages/SettingsPage'
+import { ThemeProvider } from '@/theme/ThemeProvider'
+
+const emptyPages = [blocks, calendar, planning, journal, templates]
+
 export function App() {
   return (
-    <main>
-      <h1>Daily Journ</h1>
-      <p>WIP</p>
-    </main>
+    <ThemeProvider>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route index element={<DashboardPage />} />
+          {emptyPages.map((page) => (
+            <Route key={page.path} path={page.path} element={<Page page={page} />} />
+          ))}
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </ThemeProvider>
   )
 }
