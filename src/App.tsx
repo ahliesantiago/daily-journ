@@ -1,4 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { AuthGate } from '@/auth/AuthGate'
+import { ResetPasswordPage } from '@/auth/ResetPasswordPage'
 import { AppLayout } from '@/layout/AppLayout'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { Page } from '@/pages/Page'
@@ -11,16 +13,19 @@ const emptyPages = [blocks, calendar, planning, journal, templates]
 export function App() {
   return (
     <ThemeProvider>
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route index element={<DashboardPage />} />
-          {emptyPages.map((page) => (
-            <Route key={page.path} path={page.path} element={<Page page={page} />} />
-          ))}
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Route>
-      </Routes>
+      <AuthGate>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route index element={<DashboardPage />} />
+            {emptyPages.map((page) => (
+              <Route key={page.path} path={page.path} element={<Page page={page} />} />
+            ))}
+            <Route path="settings" element={<SettingsPage />} />
+            <Route path="reset-password" element={<ResetPasswordPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </AuthGate>
     </ThemeProvider>
   )
 }

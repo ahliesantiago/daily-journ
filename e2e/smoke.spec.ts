@@ -1,7 +1,19 @@
 import { expect, test } from '@playwright/test'
+import { fakeDatabase, signIn } from './database'
+
+test('rejects a wrong password', async ({ page }) => {
+  await fakeDatabase(page)
+  await page.goto('/')
+  await page.getByLabel('Email or username').fill('user@example.com')
+  await page.getByLabel('Password').fill('wrong-password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+
+  await expect(page.getByRole('alert')).toHaveText('Wrong email, username or password')
+  await expect(page.getByRole('navigation')).toHaveCount(0)
+})
 
 test('shows the navigation that fits the screen', async ({ page, isMobile }) => {
-  await page.goto('/')
+  await signIn(page)
 
   await expect(page.getByRole('navigation', { name: 'Bottom' })).toBeVisible({ visible: isMobile })
   await expect(page.getByRole('navigation', { name: 'Sidebar' })).toBeVisible({
@@ -10,7 +22,7 @@ test('shows the navigation that fits the screen', async ({ page, isMobile }) => 
 })
 
 test('reaches Planning from the Dashboard grid', async ({ page }) => {
-  await page.goto('/')
+  await signIn(page)
 
   const grid = page.getByRole('navigation', { name: 'All pages' })
   await grid.getByRole('link', { name: 'Planning' }).click()
@@ -18,10 +30,18 @@ test('reaches Planning from the Dashboard grid', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Planning' })).toBeVisible()
 })
 
-test('keeps dark mode after a reload', async ({ page }) => {
-  await page.goto('/settings')
+test('stays signed in and keeps dark mode after a reload', async ({ page }) => {
+  await signIn(page, '/settings')
   await page.getByRole('button', { name: 'Dark' }).click()
   await page.reload()
 
   await expect(page.locator('html')).toHaveClass(/dark/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+})
+
+test('signs out', async ({ page }) => {
+  await signIn(page, '/settings')
+  await page.getByRole('button', { name: 'Sign out' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 })

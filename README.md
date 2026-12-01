@@ -43,11 +43,14 @@ Create a project at [Supabase](https://supabase.com), then apply the database ch
 ```bash
 supabase login
 supabase link
-supabase db push
+supabase db push --remote
+supabase functions deploy
 ```
 
-Run `supabase db push` again after any update that adds files to `supabase/migrations/`. The
-Postgres version in `supabase/config.toml` must match your project's.
+Run `supabase db push --remote` again after any update that adds files to `supabase/migrations/`, and
+`supabase functions deploy` after changes in `supabase/functions/`. The Postgres version in
+`supabase/config.toml` must match your project's. That file otherwise configures local development
+only, so don't push it to your project with `supabase config push`.
 
 To work on the database locally, with Docker running:
 
@@ -56,6 +59,25 @@ To work on the database locally, with Docker running:
 | `pnpm db:start` | Start a local database and apply the migrations   |
 | `pnpm db:test`  | Test the access rules                             |
 | `pnpm db:types` | Regenerate the TypeScript types from the database |
+
+## Sign-in setup
+
+The app has one user. Do this before opening your deployed app for the first time.
+
+1. In the Supabase dashboard, under **Authentication > URL Configuration**, set **Site URL** to
+   your app's address, and add `<your address>/**` to **Redirect URLs**. For local development,
+   also add `http://localhost:5173/**`.
+2. Keep new sign-ups allowed. The database accepts only the first account.
+3. Open the app and create your account right away. Until you do, anyone who has the address can.
+
+Supabase's built-in email service sends about 2 emails an hour, and only to members of your
+Supabase organization. Use one of those addresses for the account, or
+[set up your own email service](https://supabase.com/docs/guides/auth/auth-smtp). This covers
+account confirmation, password resets and email changes. An email change may need confirming from
+both the old and new addresses.
+
+If you mistype your email during setup, delete the user under **Authentication > Users** and set
+up again.
 
 ## Deployment
 
@@ -68,5 +90,9 @@ connected to your copy of this repository, with these settings:
 | Production branch      | `main`           |
 | Build command          | `pnpm run build` |
 | Build output directory | `dist`           |
+
+Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as environment variables in the Pages
+project, with the same values as in your `.env`. They are applied when the app is built, so deploy
+again after changing them.
 
 Every push to `main` then deploys automatically.

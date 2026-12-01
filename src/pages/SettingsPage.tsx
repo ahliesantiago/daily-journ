@@ -1,4 +1,5 @@
 import { Monitor, Moon, Sun } from 'lucide-react'
+import { AccountSection } from '@/auth/AccountSection'
 import { Button } from '@/components/ui/button'
 import type { ThemePreference } from '@/theme/theme'
 import { useTheme } from '@/theme/useTheme'
@@ -34,6 +35,7 @@ export function SettingsPage() {
           ))}
         </div>
       </section>
+      <AccountSection />
     </Page>
   )
 }

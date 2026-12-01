@@ -3,6 +3,10 @@ import type { Database } from './database.types'
 
 let client: SupabaseClient<Database> | undefined
 
+export const isConfigured = Boolean(
+  import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+)
+
 /** The single connection to the database. All database calls go through `src/data` */
 export function getSupabase() {
   if (client) return client
