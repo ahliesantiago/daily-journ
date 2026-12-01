@@ -6,6 +6,7 @@ A visual day planner for tasks, events, routines and habits, with a journal.
 
 - Node.js 22.13 or later
 - pnpm 10
+- For database work: [Supabase CLI](https://supabase.com/docs/guides/cli) and Docker
 
 ## Getting started
 
@@ -31,6 +32,30 @@ Before running browser tests for the first time:
 ```bash
 pnpm exec playwright install chromium
 ```
+
+To connect the app to a database, copy `.env.example` to `.env` and fill in your Supabase
+project's URL and publishable key.
+
+## Database
+
+Create a project at [Supabase](https://supabase.com), then apply the database changes to it:
+
+```bash
+supabase login
+supabase link
+supabase db push
+```
+
+Run `supabase db push` again after any update that adds files to `supabase/migrations/`. The
+Postgres version in `supabase/config.toml` must match your project's.
+
+To work on the database locally, with Docker running:
+
+| Command         | What it does                                      |
+| --------------- | ------------------------------------------------- |
+| `pnpm db:start` | Start a local database and apply the migrations   |
+| `pnpm db:test`  | Test the access rules                             |
+| `pnpm db:types` | Regenerate the TypeScript types from the database |
 
 ## Deployment
 
