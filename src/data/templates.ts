@@ -1,5 +1,5 @@
-import type { PostgrestError } from '@supabase/supabase-js'
 import type { ColoredInput, MetricInput, TypeInput } from '@/templates/schemas'
+import { unwrap, unwrapList } from './query'
 import { getSupabase } from './supabase'
 import type { Database } from './database.types'
 
@@ -9,17 +9,6 @@ export type Category = Tables['categories']['Row']
 export type BlockType = Tables['types']['Row']
 export type Priority = Tables['priorities']['Row']
 export type Metric = Tables['metrics']['Row']
-
-function unwrap<T>({ data, error }: { data: T; error: PostgrestError | null }) {
-  if (error) {
-    throw new Error(error.code === '23505' ? 'That name is already in use' : error.message)
-  }
-  return data
-}
-
-function unwrapList<T>(result: { data: T[] | null; error: PostgrestError | null }) {
-  return unwrap(result) ?? []
-}
 
 const db = () => getSupabase()
 

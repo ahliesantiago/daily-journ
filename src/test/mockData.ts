@@ -39,3 +39,6 @@ export const templatesData = {
   },
   metrics: table(),
 }
+
+/** Stands in for `src/data/blocks` */
+export const blocksData = table()

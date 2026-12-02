@@ -23,6 +23,165 @@ export type Database = {
   }
   public: {
     Tables: {
+      block_categories: {
+        Row: {
+          block_id: string
+          category_id: string
+          created_at: string
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          block_id: string
+          category_id: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          block_id?: string
+          category_id?: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'block_categories_block_id_fkey'
+            columns: ['block_id']
+            isOneToOne: false
+            referencedRelation: 'blocks'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'block_categories_category_id_fkey'
+            columns: ['category_id']
+            isOneToOne: false
+            referencedRelation: 'categories'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      block_tags: {
+        Row: {
+          block_id: string
+          created_at: string
+          id: string
+          tag_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          block_id: string
+          created_at?: string
+          id?: string
+          tag_id: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          block_id?: string
+          created_at?: string
+          id?: string
+          tag_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'block_tags_block_id_fkey'
+            columns: ['block_id']
+            isOneToOne: false
+            referencedRelation: 'blocks'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'block_tags_tag_id_fkey'
+            columns: ['tag_id']
+            isOneToOne: false
+            referencedRelation: 'tags'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      blocks: {
+        Row: {
+          created_at: string
+          description: string
+          end_date: string | null
+          end_time: string | null
+          habit_direction: string | null
+          id: string
+          pane_position: number | null
+          priority_id: string | null
+          start_date: string | null
+          start_time: string | null
+          status: string | null
+          time_zone: string | null
+          title: string
+          type_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string
+          end_date?: string | null
+          end_time?: string | null
+          habit_direction?: string | null
+          id?: string
+          pane_position?: number | null
+          priority_id?: string | null
+          start_date?: string | null
+          start_time?: string | null
+          status?: string | null
+          time_zone?: string | null
+          title: string
+          type_id: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          end_date?: string | null
+          end_time?: string | null
+          habit_direction?: string | null
+          id?: string
+          pane_position?: number | null
+          priority_id?: string | null
+          start_date?: string | null
+          start_time?: string | null
+          status?: string | null
+          time_zone?: string | null
+          title?: string
+          type_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'blocks_priority_id_fkey'
+            columns: ['priority_id']
+            isOneToOne: false
+            referencedRelation: 'priorities'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'blocks_type_id_fkey'
+            columns: ['type_id']
+            isOneToOne: false
+            referencedRelation: 'types'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       categories: {
         Row: {
           color: string

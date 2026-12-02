@@ -68,15 +68,15 @@ describe('Templates', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual([
-      expect.stringContaining('Tags'),
-      expect.stringContaining('Categories'),
+      expect.stringContaining('Schedules'),
       expect.stringContaining('Types'),
-      expect.stringContaining('Priorities'),
       expect.stringContaining('Metrics'),
-      expect.stringContaining('Schedule templates'),
+      expect.stringContaining('Categories'),
+      expect.stringContaining('Tags'),
+      expect.stringContaining('Priorities'),
     ])
 
-    fireEvent.click(within(list).getByRole('link', { name: /Schedule templates/ }))
+    fireEvent.click(within(list).getByRole('link', { name: /Schedules/ }))
     expect(await screen.findByText('Coming soon')).toBeInTheDocument()
     expect(
       within(screen.getByRole('main')).getByRole('link', { name: 'Templates' }),

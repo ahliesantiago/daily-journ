@@ -2,6 +2,12 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
+/** Tables whose changes also change what another table's queries show */
+const alsoRefreshes: Record<string, string> = {
+  block_tags: 'blocks',
+  block_categories: 'blocks',
+}
+
 /**
  * Refetches data when it changes on any device.
  * Query keys must start with the table name, such as ['settings'].
@@ -15,6 +21,8 @@ export function useRealtimeSync(supabase: Pick<SupabaseClient, 'channel' | 'remo
       .channel('database-changes')
       .on('postgres_changes', { event: '*', schema: 'public' }, ({ table }) => {
         void queryClient.invalidateQueries({ queryKey: [table] })
+        const parent = alsoRefreshes[table]
+        if (parent) void queryClient.invalidateQueries({ queryKey: [parent] })
       })
       .subscribe((status) => {
         // Changes made while disconnected aren't replayed, so refetch everything

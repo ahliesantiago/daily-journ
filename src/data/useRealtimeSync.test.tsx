@@ -22,6 +22,7 @@ function setUp() {
   const queryClient = new QueryClient()
   queryClient.setQueryData(['settings'], {})
   queryClient.setQueryData(['other'], {})
+  queryClient.setQueryData(['blocks'], {})
 
   const hook = renderHook(
     () => useRealtimeSync(supabase as unknown as Parameters<typeof useRealtimeSync>[0]),
@@ -49,6 +50,15 @@ describe('useRealtimeSync', () => {
     change('settings')
 
     expect(isStale('settings')).toBe(true)
+    expect(isStale('other')).toBe(false)
+  })
+
+  it('refetches blocks when their tags change', () => {
+    const { change, isStale } = setUp()
+
+    change('block_tags')
+
+    expect(isStale('blocks')).toBe(true)
     expect(isStale('other')).toBe(false)
   })
 

@@ -1,0 +1,82 @@
+import type { BlockInput } from '@/blocks/schemas'
+import type { Database } from './database.types'
+import { unwrap, unwrapList } from './query'
+import { getSupabase } from './supabase'
+
+type BlockRow = Database['public']['Tables']['blocks']['Row']
+
+export interface Block extends BlockRow {
+  tag_ids: string[]
+  category_ids: string[]
+}
+
+export type BlockFilter = 'latest' | 'unscheduled'
+
+const db = () => getSupabase()
+
+/** The most blocks listed at once */
+const limit = 100
+
+function columns(values: BlockInput) {
+  return {
+    title: values.title,
+    type_id: values.typeId,
+    description: values.description,
+    priority_id: values.priorityId,
+    habit_direction: values.habitDirection,
+    start_date: values.startDate,
+    end_date: values.endDate,
+    start_time: values.startTime,
+    end_time: values.endTime,
+    // Times are local to where the block was planned
+    time_zone: values.startTime ? Intl.DateTimeFormat().resolvedOptions().timeZone : null,
+  }
+}
+
+/** Saves a block's tags and categories. Replaces any it had before */
+async function saveLinks(id: string, { tagIds, categoryIds }: BlockInput) {
+  unwrap(await db().from('block_tags').delete().eq('block_id', id))
+  unwrap(await db().from('block_categories').delete().eq('block_id', id))
+  if (tagIds.length) {
+    unwrap(
+      await db()
+        .from('block_tags')
+        .insert(tagIds.map((tag_id) => ({ block_id: id, tag_id }))),
+    )
+  }
+  if (categoryIds.length) {
+    unwrap(
+      await db()
+        .from('block_categories')
+        .insert(categoryIds.map((category_id) => ({ block_id: id, category_id }))),
+    )
+  }
+}
+
+export const blocks = {
+  /** Newest first. Unscheduled blocks are the ones without a date */
+  list: async (filter: BlockFilter): Promise<Block[]> => {
+    let query = db()
+      .from('blocks')
+      .select('*, block_tags(tag_id), block_categories(category_id)')
+      .order('created_at', { ascending: false })
+      .limit(limit)
+    if (filter === 'unscheduled') query = query.is('start_date', null)
+
+    return unwrapList(await query).map(({ block_tags, block_categories, ...block }) => ({
+      ...block,
+      tag_ids: block_tags.map((link) => link.tag_id),
+      category_ids: block_categories.map((link) => link.category_id),
+    }))
+  },
+  create: async (values: BlockInput) => {
+    const created = unwrap(await db().from('blocks').insert(columns(values)).select('id').single())
+    if (!created) throw new Error('The block was not saved')
+    await saveLinks(created.id, values)
+  },
+  update: async (id: string, values: BlockInput) => {
+    unwrap(await db().from('blocks').update(columns(values)).eq('id', id))
+    await saveLinks(id, values)
+  },
+  remove: async (id: string) => unwrap(await db().from('blocks').delete().eq('id', id)),
+}
