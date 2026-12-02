@@ -4,11 +4,12 @@ import { ResetPasswordPage } from '@/auth/ResetPasswordPage'
 import { AppLayout } from '@/layout/AppLayout'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { Page } from '@/pages/Page'
-import { blocks, calendar, journal, planning, templates } from '@/pages/pages'
+import { blocks, calendar, journal, planning } from '@/pages/pages'
 import { SettingsPage } from '@/pages/SettingsPage'
+import { TemplateSectionPage, TemplatesPage } from '@/templates/TemplatesPage'
 import { ThemeProvider } from '@/theme/ThemeProvider'
 
-const emptyPages = [blocks, calendar, planning, journal, templates]
+const emptyPages = [blocks, calendar, planning, journal]
 
 export function App() {
   return (
@@ -20,6 +21,10 @@ export function App() {
             {emptyPages.map((page) => (
               <Route key={page.path} path={page.path} element={<Page page={page} />} />
             ))}
+            <Route path="templates">
+              <Route index element={<TemplatesPage />} />
+              <Route path=":section" element={<TemplateSectionPage />} />
+            </Route>
             <Route path="settings" element={<SettingsPage />} />
             <Route path="reset-password" element={<ResetPasswordPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

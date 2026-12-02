@@ -22,3 +22,20 @@ export const database = {
     return { channel: () => channel, removeChannel: () => {} }
   },
 }
+
+const table = () => ({ list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() })
+
+/** Stands in for `src/data/templates` */
+export const templatesData = {
+  tags: table(),
+  categories: table(),
+  types: table(),
+  priorities: {
+    list: vi.fn(),
+    create: vi.fn(),
+    rename: vi.fn(),
+    reorder: vi.fn(),
+    remove: vi.fn(),
+  },
+  metrics: table(),
+}

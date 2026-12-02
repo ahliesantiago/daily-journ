@@ -1,0 +1,62 @@
+import { Flag, FolderOpen, Gauge, LayoutTemplate, Shapes, Tag, type LucideIcon } from 'lucide-react'
+import type { ComponentType } from 'react'
+import { CategoriesSection, TagsSection } from './ColoredSection'
+import { MetricsSection } from './MetricsSection'
+import { PrioritiesSection } from './PrioritiesSection'
+import { ScheduleTemplatesSection } from './ScheduleTemplatesSection'
+import { TypesSection } from './TypesSection'
+
+export interface TemplateSection {
+  /** The last part of the address */
+  slug: string
+  title: string
+  description: string
+  icon: LucideIcon
+  Component: ComponentType
+}
+
+/** In the order shown on the Templates page */
+export const templateSections: TemplateSection[] = [
+  {
+    slug: 'schedule-templates',
+    title: 'Schedules',
+    description: 'Routines you can apply to a day',
+    icon: LayoutTemplate,
+    Component: ScheduleTemplatesSection,
+  },
+  {
+    slug: 'types',
+    title: 'Types',
+    description: 'Types of blocks, e.g. tasks, habits, events',
+    icon: Shapes,
+    Component: TypesSection,
+  },
+  {
+    slug: 'metrics',
+    title: 'Metrics',
+    description: 'Daily values to track',
+    icon: Gauge,
+    Component: MetricsSection,
+  },
+  {
+    slug: 'categories',
+    title: 'Categories',
+    description: 'Areas of life, such as Work or Health',
+    icon: FolderOpen,
+    Component: CategoriesSection,
+  },
+  {
+    slug: 'tags',
+    title: 'Tags',
+    description: 'Short labels to find related blocks',
+    icon: Tag,
+    Component: TagsSection,
+  },
+  {
+    slug: 'priorities',
+    title: 'Priorities',
+    description: 'Where blocks sit when they overlap',
+    icon: Flag,
+    Component: PrioritiesSection,
+  },
+]

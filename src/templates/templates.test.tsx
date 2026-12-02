@@ -1,0 +1,302 @@
+import { fireEvent, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { account, templatesData } from '../test/mockData'
+import { lightDevice, renderApp, session } from '../test/renderApp'
+
+vi.mock('@/data/account', async () => (await import('../test/mockData')).account)
+vi.mock('@/data/supabase', async () => (await import('../test/mockData')).database)
+vi.mock('@/data/templates', async () => (await import('../test/mockData')).templatesData)
+
+const stamps = { created_at: '', updated_at: '', user_id: 'u' }
+const tag = (id: string, name: string, color = 'blue') => ({ id, name, color, ...stamps })
+const priority = (id: string, name: string, position: number, is_none = false) => ({
+  id,
+  name,
+  position,
+  is_none,
+  ...stamps,
+})
+const defaultType = {
+  id: 't1',
+  name: 'Tasks',
+  description: 'Things to do',
+  is_default: true,
+  ...stamps,
+}
+const customType = { ...defaultType, id: 't2', name: 'Reminders', is_default: false }
+const mood = {
+  id: 'm1',
+  name: 'Mood',
+  kind: 'rating',
+  rating_max: 5,
+  unit: null,
+  icon: 'smile',
+  is_default: true,
+  ...stamps,
+}
+const weight = { ...mood, id: 'm2', name: 'Weight', kind: 'number', rating_max: null, unit: 'kg' }
+const steps = { ...weight, id: 'm3', name: 'Steps', unit: null, is_default: false }
+
+async function open(path: string) {
+  renderApp(path)
+  await screen.findByRole('navigation', { name: 'Sidebar' })
+}
+
+function type(label: string, value: string, scope: Pick<typeof screen, 'getByLabelText'> = screen) {
+  fireEvent.change(scope.getByLabelText(label), { target: { value } })
+}
+
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+describe('Templates', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    vi.stubGlobal('matchMedia', lightDevice)
+    account.watchSession.mockImplementation((onChange) => {
+      onChange(session)
+      return () => {}
+    })
+    account.getProfile.mockResolvedValue({ name: 'Sam', username: 'sam' })
+  })
+
+  it('lists the sections, with schedule templates still to come', async () => {
+    await open('/templates')
+
+    const list = screen.getByRole('navigation', { name: 'Template lists' })
+    expect(
+      within(list)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual([
+      expect.stringContaining('Tags'),
+      expect.stringContaining('Categories'),
+      expect.stringContaining('Types'),
+      expect.stringContaining('Priorities'),
+      expect.stringContaining('Metrics'),
+      expect.stringContaining('Schedule templates'),
+    ])
+
+    fireEvent.click(within(list).getByRole('link', { name: /Schedule templates/ }))
+    expect(await screen.findByText('Coming soon')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('main')).getByRole('link', { name: 'Templates' }),
+    ).toBeInTheDocument()
+  })
+
+  it('sends unknown sections back to the list', async () => {
+    await open('/templates/missing')
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Templates' })).toBeInTheDocument()
+  })
+
+  describe('tags', () => {
+    beforeEach(() => {
+      templatesData.tags.list.mockResolvedValue([tag('a', 'hygiene'), tag('b', 'music', 'violet')])
+    })
+
+    it('lists the tags', async () => {
+      await open('/templates/tags')
+
+      expect(await screen.findByText('hygiene')).toBeInTheDocument()
+      expect(screen.getByText('music')).toBeInTheDocument()
+    })
+
+    it('adds a tag with a color', async () => {
+      templatesData.tags.create.mockResolvedValue(null)
+      await open('/templates/tags')
+      await screen.findByText('hygiene')
+
+      const form = within(screen.getByRole('region', { name: 'Add a tag' }))
+      type('Name', '  Errands ', form)
+      fireEvent.click(form.getByRole('radio', { name: 'Green' }))
+      click('Add tag')
+
+      await vi.waitFor(() =>
+        expect(templatesData.tags.create).toHaveBeenCalledWith({ name: 'Errands', color: 'green' }),
+      )
+      // Reloads the list after saving
+      await vi.waitFor(() => expect(templatesData.tags.list).toHaveBeenCalledTimes(2))
+    })
+
+    it('asks for a name', async () => {
+      await open('/templates/tags')
+      await screen.findByText('hygiene')
+
+      click('Add tag')
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Enter a name')
+      expect(templatesData.tags.create).not.toHaveBeenCalled()
+    })
+
+    it('shows a problem reported by the database', async () => {
+      templatesData.tags.create.mockRejectedValue(new Error('That name is already in use'))
+      await open('/templates/tags')
+      await screen.findByText('hygiene')
+
+      type('Name', 'Hygiene')
+      click('Add tag')
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('That name is already in use')
+    })
+
+    it('renames a tag', async () => {
+      templatesData.tags.update.mockResolvedValue(null)
+      await open('/templates/tags')
+      await screen.findByText('hygiene')
+
+      click('Edit hygiene')
+      const row = screen.getAllByRole('listitem')[0]!
+      type('Name', 'self care', within(row))
+      click('Save')
+
+      await vi.waitFor(() =>
+        expect(templatesData.tags.update).toHaveBeenCalledWith('a', {
+          name: 'self care',
+          color: 'blue',
+        }),
+      )
+    })
+
+    it('asks before deleting', async () => {
+      templatesData.tags.remove.mockResolvedValue(null)
+      await open('/templates/tags')
+      await screen.findByText('hygiene')
+
+      click('Delete hygiene')
+      expect(templatesData.tags.remove).not.toHaveBeenCalled()
+      click('Cancel')
+      expect(screen.queryByRole('button', { name: 'Confirm delete' })).not.toBeInTheDocument()
+
+      click('Delete hygiene')
+      click('Confirm delete')
+      await vi.waitFor(() => expect(templatesData.tags.remove).toHaveBeenCalledWith('a'))
+    })
+  })
+
+  it('keeps default types, but lets their description change', async () => {
+    templatesData.types.list.mockResolvedValue([defaultType, customType])
+    templatesData.types.update.mockResolvedValue(null)
+    await open('/templates/types')
+    await screen.findByText('Reminders')
+
+    expect(screen.queryByRole('button', { name: 'Delete Tasks' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete Reminders' })).toBeInTheDocument()
+
+    click('Edit Tasks')
+    const row = within(screen.getAllByRole('listitem')[0]!)
+    expect(row.getByLabelText('Name')).toBeDisabled()
+    type('Description', 'Work to finish', row)
+    click('Save')
+
+    await vi.waitFor(() =>
+      expect(templatesData.types.update).toHaveBeenCalledWith('t1', {
+        description: 'Work to finish',
+      }),
+    )
+  })
+
+  describe('priorities', () => {
+    beforeEach(() => {
+      templatesData.priorities.list.mockResolvedValue([
+        priority('p1', 'High', 1),
+        priority('p2', 'Low', 2),
+        priority('p3', 'None', 3, true),
+      ])
+    })
+
+    it('cannot delete None', async () => {
+      await open('/templates/priorities')
+      await screen.findByText('Low')
+
+      expect(screen.getByRole('button', { name: 'Delete Low' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Delete None' })).not.toBeInTheDocument()
+    })
+
+    it('saves a new order', async () => {
+      templatesData.priorities.reorder.mockResolvedValue(undefined)
+      await open('/templates/priorities')
+      await screen.findByText('Low')
+
+      expect(screen.getByRole('button', { name: 'Move High up' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Move None down' })).toBeDisabled()
+      click('Move High down')
+
+      await vi.waitFor(() =>
+        expect(templatesData.priorities.reorder).toHaveBeenCalledWith(['p2', 'p1', 'p3']),
+      )
+    })
+
+    it('adds a priority after the others', async () => {
+      templatesData.priorities.create.mockResolvedValue(null)
+      await open('/templates/priorities')
+      await screen.findByText('Low')
+
+      type('Name', 'Urgent')
+      click('Add priority')
+
+      await vi.waitFor(() =>
+        expect(templatesData.priorities.create).toHaveBeenCalledWith('Urgent', 4),
+      )
+    })
+  })
+
+  describe('metrics', () => {
+    beforeEach(() => {
+      templatesData.metrics.list.mockResolvedValue([mood, weight, steps])
+    })
+
+    it('describes each metric and keeps the default ones', async () => {
+      await open('/templates/metrics')
+      await screen.findByText('Steps')
+
+      expect(screen.getByText('Rating, out of 5')).toBeInTheDocument()
+      expect(screen.getByText('Number, in kg')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Delete Mood' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Delete Steps' })).toBeInTheDocument()
+    })
+
+    it('adds a number metric with an icon', async () => {
+      templatesData.metrics.create.mockResolvedValue(null)
+      await open('/templates/metrics')
+      await screen.findByText('Steps')
+
+      const form = within(screen.getByRole('region', { name: 'Add a metric' }))
+      type('Name', 'Walking', form)
+      fireEvent.change(form.getByLabelText('Kind'), { target: { value: 'number' } })
+      type('Unit', 'km', form)
+      fireEvent.click(form.getByRole('radio', { name: 'Footprints' }))
+      click('Add metric')
+
+      await vi.waitFor(() =>
+        expect(templatesData.metrics.create).toHaveBeenCalledWith({
+          name: 'Walking',
+          kind: 'number',
+          ratingMax: 5,
+          unit: 'km',
+          icon: 'footprints',
+        }),
+      )
+    })
+
+    it('rejects a rating out of too many', async () => {
+      await open('/templates/metrics')
+      await screen.findByText('Steps')
+
+      const form = within(screen.getByRole('region', { name: 'Add a metric' }))
+      type('Name', 'Energy', form)
+      type('Out of', '20', form)
+      click('Add metric')
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Use 2 to 10')
+    })
+
+    it('does not let the kind change', async () => {
+      await open('/templates/metrics')
+      await screen.findByText('Steps')
+
+      click('Edit Mood')
+
+      expect(within(screen.getAllByRole('listitem')[0]!).getByLabelText('Kind')).toBeDisabled()
+    })
+  })
+})
