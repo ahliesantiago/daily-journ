@@ -1,18 +1,16 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import type { Block } from '@/data/blocks'
 import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
 import { EditorForm, Field } from '@/templates/fields'
 import { parse } from '@/templates/helpers'
+import { addMinutes, join, minutesBetween, split } from './datetime'
 import { blockSchema, type BlockInput } from './schemas'
 import type { TemplateLists } from './useTemplateLists'
 
 const selectClass =
   'h-9 w-full rounded-md border border-input bg-card px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm'
-
-/** Postgres returns times as HH:MM:SS. The form works with HH:MM */
-const toFormTime = (value: string | null) => value?.slice(0, 5) ?? ''
 
 /** Toggles a value in a list */
 const toggle = (list: string[], value: string) =>
@@ -66,12 +64,15 @@ function Row({ children }: { children: ReactNode }) {
 export function BlockForm({
   block,
   lists,
+  defaultDuration,
   submitLabel,
   onSave,
   onCancel,
 }: {
   block?: Block
   lists: TemplateLists
+  /** Minutes. Fills in the end when a start is set */
+  defaultDuration: number
   submitLabel: string
   onSave: (values: BlockInput) => Promise<void>
   onCancel?: () => void
@@ -83,13 +84,49 @@ export function BlockForm({
   const [typeId, setTypeId] = useState(block?.type_id ?? lists.types[0]?.id ?? '')
   const [habitDirection, setHabitDirection] = useState(block?.habit_direction ?? 'positive')
   const [priorityId, setPriorityId] = useState(block?.priority_id ?? noPriority?.id ?? '')
-  const [startDate, setStartDate] = useState(block?.start_date ?? '')
-  const [endDate, setEndDate] = useState(block?.end_date ?? '')
-  const [startTime, setStartTime] = useState(toFormTime(block?.start_time ?? null))
-  const [endTime, setEndTime] = useState(toFormTime(block?.end_time ?? null))
+  // A block with a date but no time takes part of the day, not a set time
+  const [noTime, setNoTime] = useState(Boolean(block?.start_date && !block.start_time))
+  // A block can have a time but no date once postponed. Saving it here drops the time
+  const [start, setStart] = useState(join(block?.start_date ?? null, block?.start_time ?? null))
+  const [end, setEnd] = useState(
+    join(
+      block?.end_date ?? (block?.end_time ? (block.start_date ?? null) : null),
+      block?.end_time ?? null,
+    ),
+  )
+  // The last complete start. Moving the start moves the end by the same amount
+  const lastStart = useRef(noTime ? '' : start)
   const [description, setDescription] = useState(block?.description ?? '')
   const [tagIds, setTagIds] = useState(block?.tag_ids ?? [])
   const [categoryIds, setCategoryIds] = useState(block?.category_ids ?? [])
+
+  function changeStart(next: string) {
+    setStart(next)
+    if (noTime || !next) return
+    const previous = lastStart.current
+    lastStart.current = next
+    if (!end) setEnd(addMinutes(next, defaultDuration))
+    else if (previous) setEnd(addMinutes(end, minutesBetween(previous, next)))
+  }
+
+  function changeNoTime(checked: boolean) {
+    setNoTime(checked)
+    if (checked) {
+      const day = split(start).date
+      setStart(day)
+      const endDay = split(end).date
+      // The end day is only needed for blocks that last longer than a day
+      setEnd(endDay === day ? '' : endDay)
+      lastStart.current = ''
+    } else if (start) {
+      const next = `${start}T09:00`
+      setStart(next)
+      setEnd(addMinutes(next, defaultDuration))
+      lastStart.current = next
+    } else {
+      setEnd('')
+    }
+  }
 
   // The names of the default types can't change, so this finds the Habits type reliably
   const isHabit = lists.types.some(
@@ -107,10 +144,10 @@ export function BlockForm({
             typeId,
             habitDirection: isHabit ? habitDirection : '',
             priorityId,
-            startDate,
-            endDate,
-            startTime,
-            endTime,
+            startDate: split(start).date,
+            endDate: split(end).date,
+            startTime: noTime ? '' : split(start).time,
+            endTime: noTime ? '' : split(end).time,
             description,
             tagIds,
             categoryIds,
@@ -181,39 +218,33 @@ export function BlockForm({
         </fieldset>
       )}
       <Row>
-        <Field label="Start date" htmlFor={`${id}-start-date`}>
+        <Field label="Start" htmlFor={`${id}-start`}>
           <Input
-            id={`${id}-start-date`}
-            type="date"
-            value={startDate}
-            onChange={(event) => setStartDate(event.target.value)}
+            key={noTime ? 'date' : 'datetime'}
+            id={`${id}-start`}
+            type={noTime ? 'date' : 'datetime-local'}
+            value={start}
+            onChange={(event) => changeStart(event.target.value)}
           />
         </Field>
-        <Field label="End date" htmlFor={`${id}-end-date`}>
+        <Field label="End" htmlFor={`${id}-end`}>
           <Input
-            id={`${id}-end-date`}
-            type="date"
-            value={endDate}
-            onChange={(event) => setEndDate(event.target.value)}
-          />
-        </Field>
-        <Field label="Start time" htmlFor={`${id}-start-time`}>
-          <Input
-            id={`${id}-start-time`}
-            type="time"
-            value={startTime}
-            onChange={(event) => setStartTime(event.target.value)}
-          />
-        </Field>
-        <Field label="End time" htmlFor={`${id}-end-time`}>
-          <Input
-            id={`${id}-end-time`}
-            type="time"
-            value={endTime}
-            onChange={(event) => setEndTime(event.target.value)}
+            key={noTime ? 'date' : 'datetime'}
+            id={`${id}-end`}
+            type={noTime ? 'date' : 'datetime-local'}
+            value={end}
+            onChange={(event) => setEnd(event.target.value)}
           />
         </Field>
       </Row>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={noTime}
+          onChange={(event) => changeNoTime(event.target.checked)}
+        />
+        No specific time
+      </label>
       <Field label="Notes" htmlFor={`${id}-notes`}>
         <textarea
           id={`${id}-notes`}

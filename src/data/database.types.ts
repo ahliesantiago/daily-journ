@@ -312,6 +312,7 @@ export type Database = {
       settings: {
         Row: {
           created_at: string
+          default_duration_minutes: number
           id: string
           updated_at: string
           user_id: string
@@ -319,12 +320,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          default_duration_minutes?: number
           id?: string
           updated_at?: string
           user_id?: string
         }
         Update: {
           created_at?: string
+          default_duration_minutes?: number
           id?: string
           updated_at?: string
           user_id?: string

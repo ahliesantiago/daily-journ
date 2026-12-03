@@ -1,11 +1,15 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { account, blocksData, templatesData } from '../test/mockData'
+import { account, blocksData, settingsData, templatesData } from '../test/mockData'
 import { lightDevice, renderApp, session } from '../test/renderApp'
 
 vi.mock('@/data/account', async () => (await import('../test/mockData')).account)
 vi.mock('@/data/supabase', async () => (await import('../test/mockData')).database)
 vi.mock('@/data/templates', async () => (await import('../test/mockData')).templatesData)
+vi.mock('@/data/settings', async () => ({
+  fallbackDuration: 30,
+  ...(await import('../test/mockData')).settingsData,
+}))
 vi.mock('@/data/blocks', async () => ({ blocks: (await import('../test/mockData')).blocksData }))
 
 const stamps = { created_at: '', updated_at: '', user_id: 'u' }
@@ -102,6 +106,7 @@ describe('Blocks', () => {
     templatesData.tags.list.mockResolvedValue([label('planning', 'planning', 'blue')])
     templatesData.categories.list.mockResolvedValue([label('health', 'Health', 'green')])
     blocksData.list.mockResolvedValue([block, unscheduled])
+    settingsData.getSettings.mockResolvedValue({ defaultDurationMinutes: 30 })
   })
 
   it('lists the latest blocks with their details', async () => {
@@ -163,9 +168,8 @@ describe('Blocks', () => {
 
     type_('Title', 'Run', form)
     type_('Priority', 'high', form)
-    type_('Start date', '2026-12-06', form)
-    type_('Start time', '06:30', form)
-    type_('End time', '07:15', form)
+    type_('Start', '2026-12-06T06:30', form)
+    type_('End', '2026-12-06T07:15', form)
     fireEvent.click(form.getByRole('checkbox', { name: 'Health' }))
     fireEvent.click(form.getByRole('checkbox', { name: 'planning' }))
     fireEvent.click(form.getByRole('button', { name: 'Add block' }))
@@ -176,6 +180,7 @@ describe('Blocks', () => {
           priorityId: 'high',
           startDate: '2026-12-06',
           startTime: '06:30',
+          endDate: '2026-12-06',
           endTime: '07:15',
           tagIds: ['planning'],
           categoryIds: ['health'],
@@ -207,17 +212,12 @@ describe('Blocks', () => {
     ['asks for a title', {}, 'Enter a title'],
     [
       'rejects an end date without a start date',
-      { Title: 'x', 'End date': '2026-12-06' },
+      { Title: 'x', End: '2026-12-06T10:00' },
       'Add a start date before an end date',
     ],
     [
-      'rejects an end time without a start time',
-      { Title: 'x', 'End time': '10:00' },
-      'Add a start time before an end time',
-    ],
-    [
       'rejects a block that ends before it starts',
-      { Title: 'x', 'Start time': '10:00', 'End time': '09:00' },
+      { Title: 'x', Start: '2026-12-06T10:00', End: '2026-12-06T09:00' },
       'A block must end after it starts',
     ],
   ])('%s', async (_name, values, message) => {
@@ -237,13 +237,67 @@ describe('Blocks', () => {
     const form = await openForm()
 
     type_('Title', 'Night shift', form)
-    type_('Start date', '2026-12-05', form)
-    type_('End date', '2026-12-06', form)
-    type_('Start time', '22:00', form)
-    type_('End time', '06:00', form)
+    type_('Start', '2026-12-05T22:00', form)
+    type_('End', '2026-12-06T06:00', form)
     fireEvent.click(form.getByRole('button', { name: 'Add block' }))
 
     await vi.waitFor(() => expect(blocksData.create).toHaveBeenCalled())
+  })
+
+  describe('start and end', () => {
+    it('fills in the end 30 minutes after the start', async () => {
+      await open()
+      const form = await openForm()
+
+      type_('Start', '2026-12-06T23:45', form)
+
+      expect(form.getByLabelText('End')).toHaveValue('2026-12-07T00:15')
+    })
+
+    it('uses the default duration from the settings', async () => {
+      settingsData.getSettings.mockResolvedValue({ defaultDurationMinutes: 45 })
+      await open()
+      const form = await openForm()
+      await vi.waitFor(() => expect(settingsData.getSettings).toHaveBeenCalled())
+
+      type_('Start', '2026-12-06T09:00', form)
+
+      expect(form.getByLabelText('End')).toHaveValue('2026-12-06T09:45')
+    })
+
+    it('keeps the duration when the start moves, and lets the end be changed', async () => {
+      await open()
+      const form = await openForm()
+
+      type_('Start', '2026-12-06T09:00', form)
+      type_('End', '2026-12-06T11:00', form)
+      type_('Start', '2026-12-06T13:00', form)
+
+      expect(form.getByLabelText('End')).toHaveValue('2026-12-06T15:00')
+    })
+
+    it('has no times when the block has no specific time', async () => {
+      blocksData.create.mockResolvedValue(undefined)
+      await open()
+      const form = await openForm()
+
+      fireEvent.click(form.getByRole('checkbox', { name: 'No specific time' }))
+      type_('Title', 'Tidy up', form)
+      type_('Start', '2026-12-06', form)
+      expect(form.getByLabelText('End')).toHaveValue('')
+      fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            startDate: '2026-12-06',
+            endDate: null,
+            startTime: null,
+            endTime: null,
+          }),
+        ),
+      )
+    })
   })
 
   it('changes a block', async () => {
@@ -253,7 +307,8 @@ describe('Blocks', () => {
 
     click('Edit Dentist')
     const row = within(screen.getAllByRole('listitem')[0]!)
-    expect(row.getByLabelText('Start time')).toHaveValue('09:00')
+    expect(row.getByLabelText('Start')).toHaveValue('2026-12-05T09:00')
+    expect(row.getByLabelText('End')).toHaveValue('2026-12-05T09:30')
     type_('Title', 'Dentist visit', row)
     fireEvent.click(row.getByRole('checkbox', { name: 'planning' }))
     fireEvent.click(row.getByRole('button', { name: 'Save' }))

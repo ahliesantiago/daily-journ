@@ -3,6 +3,8 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { blocks, type Block, type BlockFilter } from '@/data/blocks'
+import { fallbackDuration } from '@/data/settings'
+import { useSettings } from '@/data/useSettings'
 import { Page } from '@/pages/Page'
 import { blocks as blocksPage } from '@/pages/pages'
 import { cn } from '@/lib/utils'
@@ -65,6 +67,7 @@ export function BlocksPage() {
   const [adding, setAdding] = useState(false)
   const query = useQuery({ queryKey: ['blocks', filter], queryFn: () => blocks.list(filter) })
   const { ready: lists, error: listsError } = useTemplateLists()
+  const defaultDuration = useSettings().data?.defaultDurationMinutes ?? fallbackDuration
   const create = useChange('blocks', blocks.create)
   const update = useChange('blocks', blocks.update)
   const remove = useChange('blocks', blocks.remove)
@@ -98,6 +101,7 @@ export function BlocksPage() {
             <h2 className="mb-3 font-medium">New block</h2>
             <BlockForm
               lists={lists}
+              defaultDuration={defaultDuration}
               submitLabel="Add block"
               onCancel={() => setAdding(false)}
               onSave={async (values) => {
@@ -125,6 +129,7 @@ export function BlocksPage() {
                         <BlockForm
                           block={block}
                           lists={lists}
+                          defaultDuration={defaultDuration}
                           submitLabel="Save"
                           onCancel={close}
                           onSave={async (values) => {

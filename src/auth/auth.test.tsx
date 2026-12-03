@@ -1,9 +1,10 @@
 import { fireEvent, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { account } from '../test/mockData'
+import { account, settingsData } from '../test/mockData'
 import { lightDevice, renderApp, session } from '../test/renderApp'
 
 vi.mock('@/data/account', async () => (await import('../test/mockData')).account)
+vi.mock('@/data/settings', async () => (await import('../test/mockData')).settingsData)
 vi.mock('@/data/supabase', async () => (await import('../test/mockData')).database)
 
 function signedInAs(value: typeof session | null) {
@@ -123,6 +124,7 @@ describe('account changes', () => {
     vi.stubGlobal('matchMedia', lightDevice)
     signedInAs(session)
     account.getProfile.mockResolvedValue({ name: 'Sam', username: 'sam' })
+    settingsData.getSettings.mockResolvedValue({ defaultDurationMinutes: 30 })
   })
 
   it('needs the current password', async () => {

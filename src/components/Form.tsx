@@ -6,8 +6,10 @@ import { Input } from '@/components/ui/input'
 export interface Field<Name extends string = string> {
   name: Name
   label: string
-  type?: 'text' | 'email' | 'password'
+  type?: 'text' | 'email' | 'password' | 'number'
   autoComplete?: string
+  min?: number
+  max?: number
   defaultValue?: string
   hint?: string
 }

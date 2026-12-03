@@ -42,3 +42,9 @@ export const templatesData = {
 
 /** Stands in for `src/data/blocks` */
 export const blocksData = table()
+
+/** Stands in for `src/data/settings` */
+export const settingsData = {
+  getSettings: vi.fn(),
+  saveDefaultDuration: vi.fn(),
+}
