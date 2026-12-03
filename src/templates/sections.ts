@@ -1,6 +1,16 @@
-import { Flag, FolderOpen, Gauge, LayoutTemplate, Shapes, Tag, type LucideIcon } from 'lucide-react'
+import {
+  Flag,
+  FolderOpen,
+  Gauge,
+  LayoutTemplate,
+  Repeat,
+  Shapes,
+  Tag,
+  type LucideIcon,
+} from 'lucide-react'
 import type { ComponentType } from 'react'
 import { CategoriesSection, TagsSection } from './ColoredSection'
+import { FrequenciesSection } from './FrequenciesSection'
 import { MetricsSection } from './MetricsSection'
 import { PrioritiesSection } from './PrioritiesSection'
 import { ScheduleTemplatesSection } from './ScheduleTemplatesSection'
@@ -58,5 +68,12 @@ export const templateSections: TemplateSection[] = [
     description: 'Where blocks sit when they overlap',
     icon: Flag,
     Component: PrioritiesSection,
+  },
+  {
+    slug: 'frequencies',
+    title: 'Frequencies',
+    description: 'How often blocks without a fixed schedule repeat',
+    icon: Repeat,
+    Component: FrequenciesSection,
   },
 ]

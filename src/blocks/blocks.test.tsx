@@ -45,6 +45,15 @@ const block = {
   pane_position: null,
   tag_ids: ['planning'],
   category_ids: ['health'],
+  recurrence_kind: 'none',
+  recurrence_rule: null,
+  times_per_period: null,
+  period: null,
+  frequency_id: null,
+  repeat_until: null,
+  completion_kind: 'simple',
+  goal_amount: null,
+  goal_unit: null,
   ...stamps,
 }
 const unscheduled = {
@@ -105,6 +114,10 @@ describe('Blocks', () => {
     ])
     templatesData.tags.list.mockResolvedValue([label('planning', 'planning', 'blue')])
     templatesData.categories.list.mockResolvedValue([label('health', 'Health', 'green')])
+    templatesData.frequencies.list.mockResolvedValue([
+      { id: 'occasionally', name: 'Occasionally', ...stamps },
+      { id: 'regularly', name: 'Regularly', ...stamps },
+    ])
     blocksData.list.mockResolvedValue([block, unscheduled])
     settingsData.getSettings.mockResolvedValue({ defaultDurationMinutes: 30 })
   })
@@ -154,6 +167,9 @@ describe('Blocks', () => {
         description: '',
         tagIds: [],
         categoryIds: [],
+        recurrence: { kind: 'none' },
+        repeatUntil: null,
+        completion: { kind: 'simple' },
       }),
     )
     // Closes the form and reloads the list
@@ -298,6 +314,239 @@ describe('Blocks', () => {
         ),
       )
     })
+  })
+
+  describe('repeating', () => {
+    async function openRepeat(title = 'Habit') {
+      await open()
+      const form = await openForm()
+      type_('Title', title, form)
+      return form
+    }
+
+    async function saved(expected: object) {
+      await vi.waitFor(() =>
+        expect(blocksData.create).toHaveBeenCalledWith(expect.objectContaining(expected)),
+      )
+    }
+
+    const add = (form: ReturnType<typeof within>) =>
+      fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+    beforeEach(() => blocksData.create.mockResolvedValue(undefined))
+
+    it('repeats every 2 weeks on chosen days, until a date', async () => {
+      const form = await openRepeat()
+
+      type_('Start', '2026-12-07T18:00', form)
+      type_('Repeats', 'schedule', form)
+      type_('Every', '2', form)
+      type_('Unit', 'week', form)
+      // Starts with the weekday of the start date (Monday)
+      expect(form.getByRole('checkbox', { name: 'Mon' })).toBeChecked()
+      fireEvent.click(form.getByRole('checkbox', { name: 'Wed' }))
+      type_('Repeat until (optional)', '2027-03-01', form)
+      add(form)
+
+      await saved({
+        recurrence: {
+          kind: 'schedule',
+          every: 2,
+          unit: 'week',
+          weekdays: ['MO', 'WE'],
+          monthDay: 7,
+        },
+        repeatUntil: '2027-03-01',
+      })
+    })
+
+    it('rejects a week with no days', async () => {
+      const form = await openRepeat()
+
+      type_('Repeats', 'schedule', form)
+      type_('Unit', 'week', form)
+      fireEvent.click(
+        form.getByRole('checkbox', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/, checked: true }),
+      )
+      add(form)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Choose at least one day of the week',
+      )
+    })
+
+    it('uses the start date for the day of the month when it is set first', async () => {
+      const form = await openRepeat()
+
+      type_('Start', '2026-12-15T09:00', form)
+      type_('Repeats', 'schedule', form)
+      type_('Unit', 'month', form)
+      expect(form.getByLabelText('Day of the month')).toHaveValue('15')
+      add(form)
+
+      await saved({ recurrence: expect.objectContaining({ unit: 'month', monthDay: 15 }) })
+    })
+
+    it('uses today for the day of the month without a start date, and lets it be chosen', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 3, 12) })
+      try {
+        const form = await openRepeat()
+
+        type_('Repeats', 'schedule', form)
+        type_('Unit', 'month', form)
+        expect(form.getByLabelText('Day of the month')).toHaveValue('3')
+        type_('Day of the month', '-1', form)
+        // A chosen day stays when the start date changes
+        type_('Start', '2026-12-20T09:00', form)
+        expect(form.getByLabelText('Day of the month')).toHaveValue('-1')
+        add(form)
+
+        await saved({ recurrence: expect.objectContaining({ monthDay: -1 }) })
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('follows the start date until a day is chosen', async () => {
+      const form = await openRepeat()
+
+      type_('Repeats', 'schedule', form)
+      type_('Unit', 'month', form)
+      type_('Start', '2026-12-09T09:00', form)
+
+      expect(form.getByLabelText('Day of the month')).toHaveValue('9')
+    })
+
+    it('repeats a number of times per period', async () => {
+      const form = await openRepeat('Drink water')
+
+      type_('Repeats', 'per_period', form)
+      type_('Times', '8', form)
+      add(form)
+
+      await saved({ recurrence: { kind: 'per_period', times: 8, period: 'day' } })
+    })
+
+    it('repeats with a general frequency', async () => {
+      const form = await openRepeat('Call a friend')
+
+      type_('Repeats', 'general', form)
+      add(form)
+      expect(await screen.findByRole('alert')).toHaveTextContent('Choose how often it repeats')
+
+      type_('How often', 'occasionally', form)
+      add(form)
+
+      await saved({ recurrence: { kind: 'general', frequencyId: 'occasionally' } })
+    })
+
+    it('needs a start time for hourly and a start date for yearly', async () => {
+      const form = await openRepeat()
+
+      type_('Repeats', 'schedule', form)
+      type_('Unit', 'hour', form)
+      add(form)
+      expect(await screen.findByRole('alert')).toHaveTextContent('Set a start time')
+
+      type_('Unit', 'year', form)
+      add(form)
+      expect(await screen.findByRole('alert')).toHaveTextContent('Set a start date')
+      expect(blocksData.create).not.toHaveBeenCalled()
+    })
+
+    it('rejects a repeat end before the start', async () => {
+      const form = await openRepeat()
+
+      type_('Start', '2026-12-07T09:00', form)
+      type_('Repeats', 'schedule', form)
+      type_('Repeat until (optional)', '2026-12-01', form)
+      add(form)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('cannot stop repeating before')
+    })
+
+    it('has no repeat details for a one-time block', async () => {
+      const form = await openRepeat()
+
+      type_('Repeats', 'general', form)
+      type_('Repeats', 'none', form)
+      expect(form.queryByLabelText('Repeat until (optional)')).toBeNull()
+      add(form)
+
+      await saved({ recurrence: { kind: 'none' }, repeatUntil: null })
+    })
+  })
+
+  describe('completion', () => {
+    beforeEach(() => blocksData.create.mockResolvedValue(undefined))
+
+    it('saves a goal with an amount and unit', async () => {
+      await open()
+      const form = await openForm()
+
+      type_('Title', 'Run', form)
+      type_('Counts as done when', 'goal', form)
+      type_('Goal', '2.5', form)
+      type_('Goal unit', 'km', form)
+      fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.create).toHaveBeenCalledWith(
+          expect.objectContaining({ completion: { kind: 'goal', amount: 2.5, unit: 'km' } }),
+        ),
+      )
+    })
+
+    it.each([
+      ['asks for an amount', { 'Goal unit': 'km' }, 'Enter the goal amount'],
+      ['asks for a unit', { Goal: '2' }, 'Enter a unit'],
+      ['rejects zero', { Goal: '0', 'Goal unit': 'km' }, 'more than 0'],
+    ])('%s', async (_name, values, message) => {
+      await open()
+      const form = await openForm()
+
+      type_('Title', 'Run', form)
+      type_('Counts as done when', 'goal', form)
+      Object.entries(values).forEach(([field, value]) => type_(field, value, form))
+      fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(message)
+      expect(blocksData.create).not.toHaveBeenCalled()
+    })
+  })
+
+  it('shows how a block repeats and its goal', async () => {
+    blocksData.list.mockResolvedValue([
+      {
+        ...block,
+        recurrence_kind: 'schedule',
+        recurrence_rule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE',
+        repeat_until: '2027-03-01',
+        completion_kind: 'goal',
+        goal_amount: 2.5,
+        goal_unit: 'km',
+      },
+    ])
+    await open()
+
+    const item = within((await screen.findByText('Dentist')).closest('li')!)
+    expect(item.getByText(/Every 2 weeks on Mon, Wed until/)).toBeInTheDocument()
+    expect(item.getByText(/Goal: 2.5 km/)).toBeInTheDocument()
+  })
+
+  it('shows the saved repeat when changing a block', async () => {
+    blocksData.list.mockResolvedValue([
+      { ...block, recurrence_kind: 'per_period', times_per_period: 3, period: 'week' },
+    ])
+    await open()
+    await screen.findByText('Dentist')
+
+    click('Edit Dentist')
+    const row = within(screen.getAllByRole('listitem')[0]!)
+
+    expect(row.getByLabelText('Repeats')).toHaveValue('per_period')
+    expect(row.getByLabelText('Times')).toHaveValue(3)
+    expect(row.getByLabelText('Per')).toHaveValue('week')
   })
 
   it('changes a block', async () => {

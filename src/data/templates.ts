@@ -9,6 +9,7 @@ export type Category = Tables['categories']['Row']
 export type BlockType = Tables['types']['Row']
 export type Priority = Tables['priorities']['Row']
 export type Metric = Tables['metrics']['Row']
+export type Frequency = Tables['frequencies']['Row']
 
 const db = () => getSupabase()
 
@@ -26,6 +27,14 @@ export const categories = {
   update: async (id: string, values: ColoredInput) =>
     unwrap(await db().from('categories').update(values).eq('id', id)),
   remove: async (id: string) => unwrap(await db().from('categories').delete().eq('id', id)),
+}
+
+export const frequencies = {
+  list: async () => unwrapList(await db().from('frequencies').select('*').order('created_at')),
+  create: async (name: string) => unwrap(await db().from('frequencies').insert({ name })),
+  rename: async (id: string, name: string) =>
+    unwrap(await db().from('frequencies').update({ name }).eq('id', id)),
+  remove: async (id: string) => unwrap(await db().from('frequencies').delete().eq('id', id)),
 }
 
 export const types = {

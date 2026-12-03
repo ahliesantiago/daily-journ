@@ -74,6 +74,7 @@ describe('Templates', () => {
       expect.stringContaining('Categories'),
       expect.stringContaining('Tags'),
       expect.stringContaining('Priorities'),
+      expect.stringContaining('Frequencies'),
     ])
 
     fireEvent.click(within(list).getByRole('link', { name: /Schedules/ }))
@@ -193,6 +194,25 @@ describe('Templates', () => {
         description: 'Work to finish',
       }),
     )
+  })
+
+  it('adds and deletes frequencies', async () => {
+    const stamps_ = { created_at: '', updated_at: '', user_id: 'u' }
+    templatesData.frequencies.list.mockResolvedValue([
+      { id: 'f1', name: 'Occasionally', ...stamps_ },
+    ])
+    templatesData.frequencies.create.mockResolvedValue(null)
+    templatesData.frequencies.remove.mockResolvedValue(null)
+    await open('/templates/frequencies')
+    await screen.findByText('Occasionally')
+
+    type('Name', ' Rarely ')
+    click('Add frequency')
+    await vi.waitFor(() => expect(templatesData.frequencies.create).toHaveBeenCalledWith('Rarely'))
+
+    click('Delete Occasionally')
+    click('Confirm delete')
+    await vi.waitFor(() => expect(templatesData.frequencies.remove).toHaveBeenCalledWith('f1'))
   })
 
   describe('priorities', () => {

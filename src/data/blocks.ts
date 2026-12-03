@@ -1,5 +1,6 @@
 import type { BlockInput } from '@/blocks/schemas'
 import type { Database } from './database.types'
+import { buildRule } from '@/blocks/recurrence'
 import { unwrap, unwrapList } from './query'
 import { getSupabase } from './supabase'
 
@@ -17,8 +18,31 @@ const db = () => getSupabase()
 /** The most blocks listed at once */
 const limit = 100
 
+function recurrenceColumns({ recurrence, repeatUntil }: BlockInput) {
+  return {
+    recurrence_kind: recurrence.kind,
+    recurrence_rule:
+      recurrence.kind === 'schedule'
+        ? buildRule({
+            every: recurrence.every,
+            unit: recurrence.unit,
+            weekdays: recurrence.weekdays,
+            monthDay: recurrence.monthDay,
+          })
+        : null,
+    times_per_period: recurrence.kind === 'per_period' ? recurrence.times : null,
+    period: recurrence.kind === 'per_period' ? recurrence.period : null,
+    frequency_id: recurrence.kind === 'general' ? recurrence.frequencyId : null,
+    repeat_until: recurrence.kind === 'none' ? null : repeatUntil,
+  }
+}
+
 function columns(values: BlockInput) {
   return {
+    ...recurrenceColumns(values),
+    completion_kind: values.completion.kind,
+    goal_amount: values.completion.kind === 'goal' ? values.completion.amount : null,
+    goal_unit: values.completion.kind === 'goal' ? values.completion.unit : null,
     title: values.title,
     type_id: values.typeId,
     description: values.description,

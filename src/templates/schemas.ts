@@ -11,7 +11,7 @@ export const typeSchema = z.object({
   description: z.string().trim().max(300, 'Use 300 characters or fewer'),
 })
 
-export const prioritySchema = z.object({ name })
+export const nameSchema = z.object({ name })
 
 export const metricSchema = z.object({
   name,

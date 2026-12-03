@@ -111,18 +111,27 @@ export type Database = {
       }
       blocks: {
         Row: {
+          completion_kind: string
           created_at: string
           description: string
           end_date: string | null
           end_time: string | null
+          frequency_id: string | null
+          goal_amount: number | null
+          goal_unit: string | null
           habit_direction: string | null
           id: string
           pane_position: number | null
+          period: string | null
           priority_id: string | null
+          recurrence_kind: string
+          recurrence_rule: string | null
+          repeat_until: string | null
           start_date: string | null
           start_time: string | null
           status: string | null
           time_zone: string | null
+          times_per_period: number | null
           title: string
           type_id: string
           updated_at: string
@@ -130,42 +139,67 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          completion_kind?: string
           created_at?: string
           description?: string
           end_date?: string | null
           end_time?: string | null
+          frequency_id?: string | null
+          goal_amount?: number | null
+          goal_unit?: string | null
           habit_direction?: string | null
           id?: string
           pane_position?: number | null
+          period?: string | null
           priority_id?: string | null
+          recurrence_kind?: string
+          recurrence_rule?: string | null
+          repeat_until?: string | null
           start_date?: string | null
           start_time?: string | null
           status?: string | null
           time_zone?: string | null
+          times_per_period?: number | null
           title: string
           type_id: string
           updated_at?: string
           user_id?: string
         }
         Update: {
+          completion_kind?: string
           created_at?: string
           description?: string
           end_date?: string | null
           end_time?: string | null
+          frequency_id?: string | null
+          goal_amount?: number | null
+          goal_unit?: string | null
           habit_direction?: string | null
           id?: string
           pane_position?: number | null
+          period?: string | null
           priority_id?: string | null
+          recurrence_kind?: string
+          recurrence_rule?: string | null
+          repeat_until?: string | null
           start_date?: string | null
           start_time?: string | null
           status?: string | null
           time_zone?: string | null
+          times_per_period?: number | null
           title?: string
           type_id?: string
           updated_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: 'blocks_frequency_id_fkey'
+            columns: ['frequency_id']
+            isOneToOne: false
+            referencedRelation: 'frequencies'
+            referencedColumns: ['id']
+          },
           {
             foreignKeyName: 'blocks_priority_id_fkey'
             columns: ['priority_id']
@@ -202,6 +236,31 @@ export type Database = {
         }
         Update: {
           color?: string
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      frequencies: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
           created_at?: string
           id?: string
           name?: string
@@ -399,6 +458,7 @@ export type Database = {
     }
     Functions: {
       is_setup_complete: { Args: Record<PropertyKey, never>; Returns: boolean }
+      seed_frequency_defaults: { Args: { target: string }; Returns: undefined }
       seed_template_defaults: { Args: { target: string }; Returns: undefined }
     }
     Enums: {

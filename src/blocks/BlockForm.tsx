@@ -5,12 +5,18 @@ import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
 import { EditorForm, Field } from '@/templates/fields'
 import { parse } from '@/templates/helpers'
+import { CompletionFields, type CompletionDraft } from './CompletionFields'
 import { addMinutes, join, minutesBetween, split } from './datetime'
+import { draftFrom, resolveMonthDay, resolveWeekdays } from './recurrence'
+import { RecurrenceFields } from './RecurrenceFields'
 import { blockSchema, type BlockInput } from './schemas'
 import type { TemplateLists } from './useTemplateLists'
 
 const selectClass =
   'h-9 w-full rounded-md border border-input bg-card px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm'
+
+/** An empty field has no number, which the schema reports */
+const toNumber = (value: string) => (value.trim() === '' ? undefined : Number(value))
 
 /** Toggles a value in a list */
 const toggle = (list: string[], value: string) =>
@@ -97,6 +103,12 @@ export function BlockForm({
   // The last complete start. Moving the start moves the end by the same amount
   const lastStart = useRef(noTime ? '' : start)
   const [description, setDescription] = useState(block?.description ?? '')
+  const [recurrence, setRecurrence] = useState(() => draftFrom(block))
+  const [completion, setCompletion] = useState<CompletionDraft>({
+    kind: block?.completion_kind === 'goal' ? 'goal' : 'simple',
+    amount: block?.goal_amount == null ? '' : String(block.goal_amount),
+    unit: block?.goal_unit ?? '',
+  })
   const [tagIds, setTagIds] = useState(block?.tag_ids ?? [])
   const [categoryIds, setCategoryIds] = useState(block?.category_ids ?? [])
 
@@ -128,6 +140,26 @@ export function BlockForm({
     }
   }
 
+  function recurrenceValues() {
+    const startDate = split(start).date
+    switch (recurrence.kind) {
+      case 'schedule':
+        return {
+          kind: 'schedule',
+          every: toNumber(recurrence.every),
+          unit: recurrence.unit,
+          weekdays: resolveWeekdays(recurrence, startDate),
+          monthDay: resolveMonthDay(recurrence, startDate),
+        }
+      case 'per_period':
+        return { kind: 'per_period', times: toNumber(recurrence.times), period: recurrence.period }
+      case 'general':
+        return { kind: 'general', frequencyId: recurrence.frequencyId }
+      default:
+        return { kind: 'none' }
+    }
+  }
+
   // The names of the default types can't change, so this finds the Habits type reliably
   const isHabit = lists.types.some(
     (type) => type.id === typeId && type.is_default && type.name === 'Habits',
@@ -151,6 +183,12 @@ export function BlockForm({
             description,
             tagIds,
             categoryIds,
+            recurrence: recurrenceValues(),
+            repeatUntil: recurrence.kind === 'none' ? '' : recurrence.until,
+            completion:
+              completion.kind === 'goal'
+                ? { kind: 'goal', amount: toNumber(completion.amount), unit: completion.unit }
+                : { kind: 'simple' },
           }),
         )
       }
@@ -245,6 +283,13 @@ export function BlockForm({
         />
         No specific time
       </label>
+      <RecurrenceFields
+        draft={recurrence}
+        onChange={setRecurrence}
+        startDate={split(start).date}
+        frequencies={lists.frequencies}
+      />
+      <CompletionFields draft={completion} onChange={setCompletion} />
       <Field label="Notes" htmlFor={`${id}-notes`}>
         <textarea
           id={`${id}-notes`}

@@ -13,7 +13,8 @@ import { useChange } from '@/templates/helpers'
 import { ItemRow } from '@/templates/ItemRow'
 import { Loaded } from '@/templates/Loaded'
 import { BlockForm } from './BlockForm'
-import { describeSchedule } from './format'
+import { describeSchedule, describeUntil } from './format'
+import { describeRecurrence } from './recurrence'
 import { useTemplateLists, type TemplateLists } from './useTemplateLists'
 
 const filters: { value: BlockFilter; label: string }[] = [
@@ -33,6 +34,8 @@ function BlockSummary({ block, lists }: { block: Block; lists: TemplateLists }) 
     block.habit_direction &&
       `${block.habit_direction === 'positive' ? 'Positive' : 'Negative'} habit`,
     describeSchedule(block),
+    describeRecurrence(block, lists.frequencies) + describeUntil(block),
+    block.completion_kind === 'goal' && `Goal: ${block.goal_amount} ${block.goal_unit}`,
     priority && !priority.is_none && `${priority.name} priority`,
   ].filter(Boolean)
 

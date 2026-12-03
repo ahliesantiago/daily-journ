@@ -36,3 +36,8 @@ export function describeSchedule(
       : formatDay(block.start_date)
   return `${days} · ${times ?? 'No fixed schedule'}`
 }
+
+/** " until Fri 5 Dec" for a block that stops repeating, otherwise empty */
+export function describeUntil(block: Pick<Block, 'repeat_until'>) {
+  return block.repeat_until ? ` until ${formatDay(block.repeat_until)}` : ''
+}

@@ -38,6 +38,7 @@ export const templatesData = {
     remove: vi.fn(),
   },
   metrics: table(),
+  frequencies: { list: vi.fn(), create: vi.fn(), rename: vi.fn(), remove: vi.fn() },
 }
 
 /** Stands in for `src/data/blocks` */

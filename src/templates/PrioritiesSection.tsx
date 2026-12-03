@@ -8,7 +8,7 @@ import { EditorForm, Field } from './fields'
 import { parse, useChange } from './helpers'
 import { ItemRow } from './ItemRow'
 import { Loaded } from './Loaded'
-import { prioritySchema } from './schemas'
+import { nameSchema } from './schemas'
 
 function Editor({
   initialName,
@@ -28,7 +28,7 @@ function Editor({
     <EditorForm
       submitLabel={submitLabel}
       onCancel={onCancel}
-      onSubmit={() => onSave(parse(prioritySchema, { name }).name)}
+      onSubmit={() => onSave(parse(nameSchema, { name }).name)}
     >
       <Field label="Name" htmlFor={id}>
         <Input id={id} value={name} onChange={(event) => setName(event.target.value)} />
