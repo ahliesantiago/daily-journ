@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(4);
+select plan(9);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a', 'a@example.com');
 
@@ -22,6 +22,34 @@ select throws_ok(
   '23514',
   null,
   'the default duration must be at least 5 minutes'
+);
+
+select results_eq(
+  $$ select theme_color, completed_display, skipped_display, cancelled_display from public.settings $$,
+  $$ values ('blue', 'gray_out', 'cross_out', 'gray_out') $$,
+  'the theme is blue, with completed grayed out, skipped crossed out and cancelled grayed out'
+);
+select lives_ok(
+  $$ update public.settings set theme_color = 'teal', cancelled_display = 'hide' $$,
+  'the theme color and display choices can be changed'
+);
+select throws_ok(
+  $$ update public.settings set theme_color = 'pink' $$,
+  '23514',
+  null,
+  'the theme color must be one the app offers'
+);
+select throws_ok(
+  $$ update public.settings set completed_display = 'blink' $$,
+  '23514',
+  null,
+  'a display choice must be one the app offers'
+);
+select throws_ok(
+  $$ update public.settings set skipped_display = null $$,
+  '23502',
+  null,
+  'a display choice cannot be empty'
 );
 
 select * from finish();

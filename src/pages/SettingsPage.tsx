@@ -1,12 +1,15 @@
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { AccountSection } from '@/auth/AccountSection'
 import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { z } from 'zod'
 import { Form } from '@/components/Form'
 import { Button } from '@/components/ui/button'
-import { saveDefaultDuration } from '@/data/settings'
+import { saveSettings, type Settings } from '@/data/settings'
 import { useSettings } from '@/data/useSettings'
-import type { ThemePreference } from '@/theme/theme'
+import { CalendarSection } from '@/settings/CalendarSection'
+import { ColorPicker } from '@/theme/ColorPicker'
+import type { ThemeColor, ThemePreference } from '@/theme/theme'
 import { useTheme } from '@/theme/useTheme'
 import { Page } from './Page'
 import { settings } from './pages'
@@ -33,9 +36,23 @@ const durationSchema = z.object({
 })
 
 export function SettingsPage() {
-  const { preference, setPreference } = useTheme()
+  const { preference, setPreference, color, setColor } = useTheme()
   const savedSettings = useSettings()
   const queryClient = useQueryClient()
+  const [colorError, setColorError] = useState('')
+
+  async function pickColor(next: ThemeColor) {
+    setColorError('')
+    setColor(next)
+    // Shows the choice in the settings right away. The color syncs from them
+    queryClient.setQueryData<Settings>(['settings'], (old) => old && { ...old, themeColor: next })
+    try {
+      await saveSettings({ themeColor: next })
+    } catch (caught) {
+      setColorError(caught instanceof Error ? caught.message : 'Something went wrong')
+    }
+    await queryClient.invalidateQueries({ queryKey: ['settings'] })
+  }
 
   return (
     <Page page={settings}>
@@ -56,7 +73,16 @@ export function SettingsPage() {
             </Button>
           ))}
         </div>
+        <div className="mt-5">
+          {savedSettings.isSuccess && <ColorPicker value={color} onChange={pickColor} />}
+          {colorError && (
+            <p role="alert" className="mt-2 text-sm text-destructive">
+              {colorError}
+            </p>
+          )}
+        </div>
       </section>
+      {savedSettings.isSuccess && <CalendarSection settings={savedSettings.data} />}
       <section aria-labelledby="blocks-heading" className="mt-8">
         <h2 id="blocks-heading" className="mb-3 text-lg font-medium">
           Blocks
@@ -82,7 +108,7 @@ export function SettingsPage() {
                 },
               ]}
               onSubmit={async ({ minutes }) => {
-                await saveDefaultDuration(minutes)
+                await saveSettings({ defaultDurationMinutes: minutes })
                 await queryClient.invalidateQueries({ queryKey: ['settings'] })
                 return 'Saved'
               }}

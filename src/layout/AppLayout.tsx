@@ -1,8 +1,11 @@
 import { Outlet } from 'react-router'
 import { BottomNav } from './BottomNav'
 import { Sidebar } from './Sidebar'
+import { useSyncedThemeColor } from '@/theme/useSyncedThemeColor'
 
 export function AppLayout() {
+  useSyncedThemeColor()
+
   return (
     <div className="flex min-h-dvh">
       <Sidebar />

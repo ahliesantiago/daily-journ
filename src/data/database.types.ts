@@ -395,24 +395,36 @@ export type Database = {
       }
       settings: {
         Row: {
+          cancelled_display: string
+          completed_display: string
           created_at: string
           default_duration_minutes: number
           id: string
+          skipped_display: string
+          theme_color: string
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          cancelled_display?: string
+          completed_display?: string
           created_at?: string
           default_duration_minutes?: number
           id?: string
+          skipped_display?: string
+          theme_color?: string
           updated_at?: string
           user_id?: string
         }
         Update: {
+          cancelled_display?: string
+          completed_display?: string
           created_at?: string
           default_duration_minutes?: number
           id?: string
+          skipped_display?: string
+          theme_color?: string
           updated_at?: string
           user_id?: string
         }

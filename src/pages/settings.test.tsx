@@ -1,6 +1,6 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { account, settingsData } from '../test/mockData'
+import { account, settingsData, testSettings } from '../test/mockData'
 import { lightDevice, renderApp, session } from '../test/renderApp'
 
 vi.mock('@/data/account', async () => (await import('../test/mockData')).account)
@@ -10,13 +10,16 @@ vi.mock('@/data/settings', async () => (await import('../test/mockData')).settin
 describe('Settings', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    localStorage.clear()
+    delete document.documentElement.dataset.color
     vi.stubGlobal('matchMedia', lightDevice)
     account.watchSession.mockImplementation((onChange) => {
       onChange(session)
       return () => {}
     })
     account.getProfile.mockResolvedValue({ name: 'Sam', username: 'sam' })
-    settingsData.getSettings.mockResolvedValue({ defaultDurationMinutes: 30 })
+    settingsData.getSettings.mockResolvedValue(testSettings)
+    settingsData.saveSettings.mockResolvedValue(undefined)
   })
 
   async function open() {
@@ -24,29 +27,117 @@ describe('Settings', () => {
     return screen.findByLabelText('Default block duration (minutes)')
   }
 
-  it('shows and saves the default block duration', async () => {
-    settingsData.saveDefaultDuration.mockResolvedValue(undefined)
-    const input = await open()
-    expect(input).toHaveValue(30)
+  describe('default block duration', () => {
+    it('shows and saves it', async () => {
+      const input = await open()
+      expect(input).toHaveValue(30)
 
-    fireEvent.change(input, { target: { value: '45' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      fireEvent.change(input, { target: { value: '45' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    await vi.waitFor(() => expect(settingsData.saveDefaultDuration).toHaveBeenCalledWith(45))
-    expect(await screen.findByRole('status')).toHaveTextContent('Saved')
+      await vi.waitFor(() =>
+        expect(settingsData.saveSettings).toHaveBeenCalledWith({ defaultDurationMinutes: 45 }),
+      )
+      expect(await screen.findByRole('status')).toHaveTextContent('Saved')
+    })
+
+    it.each([
+      ['2', 'Use at least 5 minutes'],
+      ['2000', 'Use 1440 minutes (24 hours) or fewer'],
+      ['', 'Enter a number of minutes'],
+    ])('rejects %j', async (value, message) => {
+      const input = await open()
+
+      fireEvent.change(input, { target: { value } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(await screen.findByText(message)).toBeInTheDocument()
+      expect(settingsData.saveSettings).not.toHaveBeenCalled()
+    })
   })
 
-  it.each([
-    ['2', 'Use at least 5 minutes'],
-    ['2000', 'Use 1440 minutes (24 hours) or fewer'],
-    ['', 'Enter a number of minutes'],
-  ])('rejects %j', async (value, message) => {
-    const input = await open()
+  describe('theme color', () => {
+    it('changes the color at once, remembers it here and saves it', async () => {
+      await open()
 
-    fireEvent.change(input, { target: { value } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      fireEvent.click(screen.getByRole('radio', { name: 'Teal' }))
 
-    expect(await screen.findByText(message)).toBeInTheDocument()
-    expect(settingsData.saveDefaultDuration).not.toHaveBeenCalled()
+      expect(document.documentElement.dataset.color).toBe('teal')
+      expect(localStorage.getItem('theme-color')).toBe('teal')
+      await vi.waitFor(() =>
+        expect(settingsData.saveSettings).toHaveBeenCalledWith({ themeColor: 'teal' }),
+      )
+    })
+
+    it('starts on the saved color and offers every theme', async () => {
+      settingsData.getSettings.mockResolvedValue({ ...testSettings, themeColor: 'rose' })
+      await open()
+
+      expect(screen.getByRole('radio', { name: 'Rose' })).toBeChecked()
+      expect(
+        screen.getAllByRole('radio', { name: /^(Blue|Teal|Violet|Rose|Amber|Green)$/ }),
+      ).toHaveLength(6)
+    })
+
+    it('follows a color saved from another device', async () => {
+      settingsData.getSettings.mockResolvedValue({ ...testSettings, themeColor: 'violet' })
+      await open()
+
+      await vi.waitFor(() => expect(document.documentElement.dataset.color).toBe('violet'))
+    })
+
+    it('shows a problem saving the color', async () => {
+      settingsData.saveSettings.mockRejectedValue(new Error('Could not save'))
+      await open()
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Green' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not save')
+    })
+  })
+
+  describe('completed, skipped and cancelled blocks', () => {
+    it('starts with the chosen defaults', async () => {
+      await open()
+
+      expect(screen.getByLabelText('Completed blocks')).toHaveValue('gray_out')
+      expect(screen.getByLabelText('Skipped blocks')).toHaveValue('cross_out')
+      expect(screen.getByLabelText('Cancelled blocks')).toHaveValue('gray_out')
+    })
+
+    it('saves each choice on its own', async () => {
+      await open()
+
+      fireEvent.change(screen.getByLabelText('Cancelled blocks'), { target: { value: 'hide' } })
+
+      await vi.waitFor(() =>
+        expect(settingsData.saveSettings).toHaveBeenCalledWith({ cancelledDisplay: 'hide' }),
+      )
+      expect(settingsData.saveSettings).toHaveBeenCalledTimes(1)
+    })
+
+    it('says where a hidden block can be found', async () => {
+      await open()
+
+      expect(screen.getByText(/you can still find it on the Blocks page/)).toBeInTheDocument()
+    })
+
+    it('previews the choice', async () => {
+      settingsData.getSettings.mockResolvedValue({ ...testSettings, completedDisplay: 'hide' })
+      renderApp('/settings')
+      const select = await screen.findByLabelText('Completed blocks')
+      const row = select.parentElement!
+
+      expect(within(row).getByText('Not shown in the Daily view')).toBeInTheDocument()
+    })
+
+    it('shows a problem saving a choice', async () => {
+      settingsData.saveSettings.mockRejectedValue(new Error('Could not save'))
+      await open()
+
+      fireEvent.change(screen.getByLabelText('Skipped blocks'), { target: { value: 'keep' } })
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not save')
+    })
   })
 })

@@ -47,7 +47,16 @@ export const blocksData = table()
 /** Stands in for `src/data/settings` */
 export const settingsData = {
   getSettings: vi.fn(),
-  saveDefaultDuration: vi.fn(),
+  saveSettings: vi.fn(),
+}
+
+/** What the settings hold before anything is changed */
+export const testSettings = {
+  defaultDurationMinutes: 30,
+  themeColor: 'blue',
+  completedDisplay: 'gray_out',
+  skippedDisplay: 'cross_out',
+  cancelledDisplay: 'gray_out',
 }
 
 /** Stands in for `src/data/suggestions` */

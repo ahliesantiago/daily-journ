@@ -6,51 +6,90 @@
 /* Default theme: blue, with a teal secondary and a warm amber highlight */
 :root {
   color-scheme: light;
+  /* Hues of the theme color. The color themes below change only these three */
+  --hue: 258;
+  --hue-secondary: 190;
+  --hue-highlight: 80;
+  /* Some hues need a darker primary for readable button text */
+  --primary-lightness: 0.52;
   --radius: 0.625rem;
-  --background: oklch(0.985 0.004 250);
-  --foreground: oklch(0.23 0.03 258);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.23 0.03 258);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.23 0.03 258);
-  --primary: oklch(0.52 0.18 258);
-  --primary-foreground: oklch(0.985 0.004 250);
-  --secondary: oklch(0.93 0.04 190);
-  --secondary-foreground: oklch(0.32 0.06 195);
-  --muted: oklch(0.955 0.01 250);
-  --muted-foreground: oklch(0.49 0.03 258);
-  --accent: oklch(0.94 0.03 255);
-  --accent-foreground: oklch(0.36 0.12 258);
-  --highlight: oklch(0.93 0.07 80);
-  --highlight-foreground: oklch(0.42 0.09 60);
+  --background: oklch(0.985 0.004 var(--hue));
+  --foreground: oklch(0.23 0.03 var(--hue));
+  --card: oklch(1 0 var(--hue));
+  --card-foreground: oklch(0.23 0.03 var(--hue));
+  --popover: oklch(1 0 var(--hue));
+  --popover-foreground: oklch(0.23 0.03 var(--hue));
+  --primary: oklch(var(--primary-lightness) 0.18 var(--hue));
+  --primary-foreground: oklch(0.985 0.004 var(--hue));
+  --secondary: oklch(0.93 0.04 var(--hue-secondary));
+  --secondary-foreground: oklch(0.32 0.06 var(--hue-secondary));
+  --muted: oklch(0.955 0.01 var(--hue));
+  --muted-foreground: oklch(0.49 0.03 var(--hue));
+  --accent: oklch(0.94 0.03 var(--hue));
+  --accent-foreground: oklch(0.36 0.12 var(--hue));
+  --highlight: oklch(0.93 0.07 var(--hue-highlight));
+  --highlight-foreground: oklch(0.42 0.09 var(--hue-highlight));
   --destructive: oklch(0.55 0.21 27);
-  --border: oklch(0.905 0.015 250);
-  --input: oklch(0.905 0.015 250);
-  --ring: oklch(0.62 0.16 258);
+  --border: oklch(0.905 0.015 var(--hue));
+  --input: oklch(0.905 0.015 var(--hue));
+  --ring: oklch(0.62 0.16 var(--hue));
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.19 0.025 258);
-  --foreground: oklch(0.95 0.008 250);
-  --card: oklch(0.23 0.03 258);
-  --card-foreground: oklch(0.95 0.008 250);
-  --popover: oklch(0.23 0.03 258);
-  --popover-foreground: oklch(0.95 0.008 250);
-  --primary: oklch(0.72 0.14 255);
-  --primary-foreground: oklch(0.19 0.025 258);
-  --secondary: oklch(0.32 0.05 195);
-  --secondary-foreground: oklch(0.92 0.05 190);
-  --muted: oklch(0.27 0.028 258);
-  --muted-foreground: oklch(0.73 0.025 252);
-  --accent: oklch(0.31 0.06 258);
-  --accent-foreground: oklch(0.9 0.05 252);
-  --highlight: oklch(0.34 0.06 70);
-  --highlight-foreground: oklch(0.9 0.09 80);
+  --background: oklch(0.19 0.025 var(--hue));
+  --foreground: oklch(0.95 0.008 var(--hue));
+  --card: oklch(0.23 0.03 var(--hue));
+  --card-foreground: oklch(0.95 0.008 var(--hue));
+  --popover: oklch(0.23 0.03 var(--hue));
+  --popover-foreground: oklch(0.95 0.008 var(--hue));
+  --primary: oklch(0.72 0.14 var(--hue));
+  --primary-foreground: oklch(0.19 0.025 var(--hue));
+  --secondary: oklch(0.32 0.05 var(--hue-secondary));
+  --secondary-foreground: oklch(0.92 0.05 var(--hue-secondary));
+  --muted: oklch(0.27 0.028 var(--hue));
+  --muted-foreground: oklch(0.73 0.025 var(--hue));
+  --accent: oklch(0.31 0.06 var(--hue));
+  --accent-foreground: oklch(0.9 0.05 var(--hue));
+  --highlight: oklch(0.34 0.06 var(--hue-highlight));
+  --highlight-foreground: oklch(0.9 0.09 var(--hue-highlight));
   --destructive: oklch(0.68 0.18 25);
-  --border: oklch(0.33 0.03 258);
-  --input: oklch(0.33 0.03 258);
-  --ring: oklch(0.62 0.14 255);
+  --border: oklch(0.33 0.03 var(--hue));
+  --input: oklch(0.33 0.03 var(--hue));
+  --ring: oklch(0.62 0.14 var(--hue));
+}
+
+/* Color themes. The default is blue. Keep the hues in step with src/theme/theme.ts */
+:root[data-color='teal'] {
+  --hue: 195;
+  --primary-lightness: 0.48;
+  --hue-secondary: 258;
+  --hue-highlight: 70;
+}
+
+:root[data-color='violet'] {
+  --hue: 295;
+  --hue-secondary: 190;
+  --hue-highlight: 80;
+}
+
+:root[data-color='rose'] {
+  --hue: 5;
+  --hue-secondary: 195;
+  --hue-highlight: 80;
+}
+
+:root[data-color='amber'] {
+  --hue: 65;
+  --hue-secondary: 258;
+  --hue-highlight: 190;
+}
+
+:root[data-color='green'] {
+  --hue: 150;
+  --primary-lightness: 0.5;
+  --hue-secondary: 258;
+  --hue-highlight: 80;
 }
 
 @theme inline {

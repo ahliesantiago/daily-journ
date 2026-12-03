@@ -15,12 +15,22 @@ import { Loaded } from '@/templates/Loaded'
 import { BlockForm } from './BlockForm'
 import { describeSchedule, describeUntil } from './format'
 import { describeRecurrence } from './recurrence'
+import { statusLabels, type BlockStatus } from './statusStyles'
 import { useTemplateLists, type TemplateLists } from './useTemplateLists'
 
 const filters: { value: BlockFilter; label: string }[] = [
   { value: 'latest', label: 'Latest' },
   { value: 'unscheduled', label: 'Unscheduled' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'cancelled', label: 'Cancelled' },
 ]
+
+const emptyMessages: Record<BlockFilter, string> = {
+  latest: 'No blocks yet.',
+  unscheduled: 'No unscheduled blocks.',
+  completed: 'No completed blocks.',
+  cancelled: 'No cancelled blocks.',
+}
 
 function BlockSummary({ block, lists }: { block: Block; lists: TemplateLists }) {
   const type = lists.types.find((item) => item.id === block.type_id)
@@ -31,6 +41,7 @@ function BlockSummary({ block, lists }: { block: Block; lists: TemplateLists }) 
   ]
   const details = [
     type?.name,
+    block.status && statusLabels[block.status as BlockStatus],
     block.habit_direction &&
       `${block.habit_direction === 'positive' ? 'Positive' : 'Negative'} habit`,
     describeSchedule(block),
@@ -117,9 +128,7 @@ export function BlocksPage() {
         <Loaded query={query}>
           {(items) =>
             items.length === 0 ? (
-              <p className="text-muted-foreground">
-                {filter === 'unscheduled' ? 'No unscheduled blocks.' : 'No blocks yet.'}
-              </p>
+              <p className="text-muted-foreground">{emptyMessages[filter]}</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {items.map((block) => (

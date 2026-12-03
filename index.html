@@ -16,6 +16,15 @@
         theme === 'dark' ||
         (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
       document.documentElement.classList.toggle('dark', dark)
+
+      // The theme color works the same way. Unknown names show the default blue
+      let color = null
+      try {
+        color = localStorage.getItem('theme-color')
+      } catch {
+        // Storage can be unavailable, so use the default
+      }
+      if (color) document.documentElement.dataset.color = color
     </script>
   </head>
   <body>

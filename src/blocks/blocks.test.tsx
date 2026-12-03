@@ -140,6 +140,18 @@ describe('Blocks', () => {
     expect(blocksData.list).toHaveBeenCalledWith('latest')
   })
 
+  it('finds completed and cancelled blocks, and shows the status', async () => {
+    blocksData.list.mockResolvedValue([{ ...block, status: 'cancelled' }])
+    await open()
+
+    expect(await screen.findByText(/Appointments · Cancelled/)).toBeInTheDocument()
+
+    click('Cancelled')
+    await vi.waitFor(() => expect(blocksData.list).toHaveBeenCalledWith('cancelled'))
+    click('Completed')
+    await vi.waitFor(() => expect(blocksData.list).toHaveBeenCalledWith('completed'))
+  })
+
   it('filters to blocks without a date', async () => {
     await open()
     await screen.findByText('Dentist')

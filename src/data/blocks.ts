@@ -11,7 +11,7 @@ export interface Block extends BlockRow {
   category_ids: string[]
 }
 
-export type BlockFilter = 'latest' | 'unscheduled'
+export type BlockFilter = 'latest' | 'unscheduled' | 'completed' | 'cancelled'
 
 const db = () => getSupabase()
 
@@ -86,6 +86,7 @@ export const blocks = {
       .order('created_at', { ascending: false })
       .limit(limit)
     if (filter === 'unscheduled') query = query.is('start_date', null)
+    if (filter === 'completed' || filter === 'cancelled') query = query.eq('status', filter)
 
     return unwrapList(await query).map(({ block_tags, block_categories, ...block }) => ({
       ...block,
