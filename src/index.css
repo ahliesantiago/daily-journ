@@ -147,3 +147,25 @@
     cursor: not-allowed;
   }
 }
+
+/* The Daily view: "No Fixed Schedule" above the hours on phones, and the sections
+   in a column beside them on larger screens */
+.calendar-layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-areas:
+    'unfixed'
+    'hours'
+    'unscheduled';
+}
+
+@media (min-width: 48rem) {
+  .calendar-layout {
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    grid-template-areas:
+      'hours unfixed'
+      'hours unscheduled';
+    grid-template-rows: auto 1fr;
+  }
+}

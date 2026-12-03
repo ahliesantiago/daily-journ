@@ -70,6 +70,7 @@ function Row({ children }: { children: ReactNode }) {
 /** The form for adding or changing a block. Opens empty without a `block` */
 export function BlockForm({
   block,
+  startAt,
   lists,
   defaultDuration,
   submitLabel,
@@ -77,6 +78,8 @@ export function BlockForm({
   onCancel,
 }: {
   block?: Block
+  /** For a new block: when it starts, as YYYY-MM-DDTHH:mm. The end follows from the default duration */
+  startAt?: string
   lists: TemplateLists
   /** Minutes. Fills in the end when a start is set */
   defaultDuration: number
@@ -94,12 +97,15 @@ export function BlockForm({
   // A block with a date but no time takes part of the day, not a set time
   const [noTime, setNoTime] = useState(Boolean(block?.start_date && !block.start_time))
   // A block can have a time but no date once postponed. Saving it here drops the time
-  const [start, setStart] = useState(join(block?.start_date ?? null, block?.start_time ?? null))
+  const [start, setStart] = useState(
+    block ? join(block.start_date, block.start_time) : (startAt ?? ''),
+  )
   const [end, setEnd] = useState(
-    join(
-      block?.end_date ?? (block?.end_time ? (block.start_date ?? null) : null),
-      block?.end_time ?? null,
-    ),
+    block
+      ? join(block.end_date ?? (block.end_time ? block.start_date : null), block.end_time)
+      : startAt
+        ? addMinutes(startAt, defaultDuration)
+        : '',
   )
   // The last complete start. Moving the start moves the end by the same amount
   const lastStart = useRef(noTime ? '' : start)

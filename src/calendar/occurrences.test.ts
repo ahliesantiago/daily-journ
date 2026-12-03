@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest'
+import type { Block } from '@/data/blocks'
+import { placementsOnDay } from './occurrences'
+
+const base = {
+  id: 'b',
+  title: 'Block',
+  start_date: '2026-12-07',
+  end_date: null,
+  start_time: null,
+  end_time: null,
+  recurrence_kind: 'none',
+  recurrence_rule: null,
+  repeat_until: null,
+} as unknown as Block
+
+const block = (changes: Partial<Block>): Block => ({ ...base, ...changes })
+
+/** The times a block takes on a day, as "start-end" in minutes, with timed or unfixed */
+function on(changes: Partial<Block>, day: string, duration = 30) {
+  return placementsOnDay(block(changes), day, duration).map(
+    (placement) => `${placement.kind} ${placement.startMinutes}-${placement.endMinutes}`,
+  )
+}
+
+describe('placementsOnDay', () => {
+  describe('one-time blocks', () => {
+    const timed = { start_time: '09:00:00', end_time: '10:30:00' }
+
+    it('lands on its day only', () => {
+      expect(on(timed, '2026-12-07')).toEqual(['timed 540-630'])
+      expect(on(timed, '2026-12-06')).toEqual([])
+      expect(on(timed, '2026-12-08')).toEqual([])
+    })
+
+    it('lasts the default duration without an end', () => {
+      expect(on({ start_time: '09:00:00' }, '2026-12-07')).toEqual(['timed 540-570'])
+      expect(on({ start_time: '09:00:00' }, '2026-12-07', 45)).toEqual(['timed 540-585'])
+    })
+
+    it('is cut at midnight on each day of an overnight block', () => {
+      const overnight = { start_time: '22:00:00', end_time: '06:00:00', end_date: '2026-12-08' }
+
+      expect(on(overnight, '2026-12-07')).toEqual(['timed 1320-1440'])
+      expect(on(overnight, '2026-12-08')).toEqual(['timed 0-360'])
+      expect(on(overnight, '2026-12-09')).toEqual([])
+    })
+
+    it('has no fixed schedule on every day of its dates when there are no times', () => {
+      const days = { end_date: '2026-12-09' }
+
+      expect(on(days, '2026-12-06')).toEqual([])
+      expect(on(days, '2026-12-07')).toEqual(['unfixed 0-1440'])
+      expect(on(days, '2026-12-09')).toEqual(['unfixed 0-1440'])
+      expect(on(days, '2026-12-10')).toEqual([])
+      expect(on({}, '2026-12-07')).toEqual(['unfixed 0-1440'])
+      expect(on({}, '2026-12-08')).toEqual([])
+    })
+
+    it('is not on any day without a date', () => {
+      expect(on({ start_date: null, start_time: '09:00:00' }, '2026-12-07')).toEqual([])
+    })
+  })
+
+  describe('repeating blocks', () => {
+    const at = { start_time: '18:00:00', end_time: '19:00:00', recurrence_kind: 'schedule' }
+
+    it('lands every other week on the chosen days, from its start date', () => {
+      const gym = { ...at, recurrence_rule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE' } as const
+
+      // 7 December 2026 is a Monday
+      expect(on(gym, '2026-12-07')).toEqual(['timed 1080-1140'])
+      expect(on(gym, '2026-12-09')).toEqual(['timed 1080-1140'])
+      expect(on(gym, '2026-12-14')).toEqual([])
+      expect(on(gym, '2026-12-21')).toEqual(['timed 1080-1140'])
+      expect(on(gym, '2026-12-01')).toEqual([])
+    })
+
+    it('stops after the last day it repeats', () => {
+      const daily = { ...at, recurrence_rule: 'FREQ=DAILY', repeat_until: '2026-12-09' } as const
+
+      expect(on(daily, '2026-12-09')).toEqual(['timed 1080-1140'])
+      expect(on(daily, '2026-12-10')).toEqual([])
+    })
+
+    it('lands on the last day of each month', () => {
+      const rent = { ...at, recurrence_rule: 'FREQ=MONTHLY;BYMONTHDAY=-1' } as const
+
+      expect(on(rent, '2026-12-31')).toEqual(['timed 1080-1140'])
+      expect(on(rent, '2027-02-28')).toEqual(['timed 1080-1140'])
+      expect(on(rent, '2027-02-27')).toEqual([])
+    })
+
+    it('lands several times a day when hourly', () => {
+      const water = {
+        start_time: '08:00:00',
+        end_time: '08:10:00',
+        recurrence_kind: 'schedule',
+        recurrence_rule: 'FREQ=HOURLY;INTERVAL=4',
+      } as const
+
+      expect(on(water, '2026-12-08')).toEqual([
+        'timed 0-10',
+        'timed 240-250',
+        'timed 480-490',
+        'timed 720-730',
+        'timed 960-970',
+        'timed 1200-1210',
+      ])
+    })
+
+    it('carries an overnight block into the next day', () => {
+      const night = {
+        start_time: '22:00:00',
+        end_time: '06:00:00',
+        end_date: '2026-12-08',
+        recurrence_kind: 'schedule',
+        recurrence_rule: 'FREQ=DAILY',
+      } as const
+
+      expect(on(night, '2026-12-10')).toEqual(['timed 0-360', 'timed 1320-1440'])
+    })
+
+    it('has no fixed schedule on its days when it has no times', () => {
+      const chore = { recurrence_kind: 'schedule', recurrence_rule: 'FREQ=WEEKLY' } as const
+
+      expect(on(chore, '2026-12-14')).toEqual(['unfixed 0-1440'])
+      expect(on(chore, '2026-12-15')).toEqual([])
+    })
+
+    it('waits for the Planning page when it has no day to land on', () => {
+      expect(on({ ...at, recurrence_kind: 'per_period' }, '2026-12-07')).toEqual([])
+      expect(on({ ...at, recurrence_kind: 'general' }, '2026-12-07')).toEqual([])
+    })
+
+    it('keeps each landing apart', () => {
+      const keys = placementsOnDay(
+        block({ ...at, recurrence_rule: 'FREQ=HOURLY;INTERVAL=12' }),
+        '2026-12-08',
+        30,
+      ).map((placement) => placement.key)
+
+      expect(new Set(keys).size).toBe(keys.length)
+    })
+
+    it('ignores a rule it cannot read', () => {
+      expect(on({ ...at, recurrence_rule: 'NOT A RULE' }, '2026-12-07')).toEqual([])
+    })
+  })
+})

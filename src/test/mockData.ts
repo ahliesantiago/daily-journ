@@ -42,12 +42,20 @@ export const templatesData = {
 }
 
 /** Stands in for `src/data/blocks` */
-export const blocksData = table()
+export const blocksData = { ...table(), listForDay: vi.fn() }
 
 /** Stands in for `src/data/settings` */
 export const settingsData = {
   getSettings: vi.fn(),
   saveSettings: vi.fn(),
+  fallbackDuration: 30,
+  defaultSettings: {
+    defaultDurationMinutes: 30,
+    themeColor: 'blue',
+    completedDisplay: 'gray_out',
+    skippedDisplay: 'cross_out',
+    cancelledDisplay: 'gray_out',
+  },
 }
 
 /** What the settings hold before anything is changed */

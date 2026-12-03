@@ -14,8 +14,13 @@ function token() {
   return `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ sub: user.id, exp })}.test`
 }
 
+export interface FakeData {
+  /** Rows for the blocks table, as the database returns them. Undated ones are found by their filter */
+  blocks?: { start_date: string | null }[]
+}
+
 /** Answers the app's database requests, for an app that is already set up */
-export async function fakeDatabase(page: Page) {
+export async function fakeDatabase(page: Page, data: FakeData = {}) {
   await page.routeWebSocket(/supabase\.test/, () => {})
   await page.route('http://supabase.test/**', async (route) => {
     const request = route.request()
@@ -30,6 +35,12 @@ export async function fakeDatabase(page: Page) {
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     if (pathname === '/rest/v1/rpc/is_setup_complete') return json(true)
     if (pathname === '/rest/v1/profiles') return json([{ name: 'Sam', username: 'sam' }])
+    if (pathname === '/rest/v1/blocks') {
+      const undated = new URL(request.url()).search.includes('start_date=is.null')
+      return json((data.blocks ?? []).filter((block) => (block.start_date === null) === undated))
+    }
+    // Everything else the app lists is empty
+    if (pathname.startsWith('/rest/v1/') && request.method() === 'GET') return json([])
     if (pathname === '/auth/v1/user') return json(user)
     if (pathname === '/auth/v1/token') {
       const { password } = request.postDataJSON() as { password?: string }
@@ -49,8 +60,8 @@ export async function fakeDatabase(page: Page) {
   })
 }
 
-export async function signIn(page: Page, path = '/') {
-  await fakeDatabase(page)
+export async function signIn(page: Page, path = '/', data: FakeData = {}) {
+  await fakeDatabase(page, data)
   await page.goto(path)
   await page.getByLabel('Email or username').fill('user@example.com')
   await page.getByLabel('Password').fill('right-password')

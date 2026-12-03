@@ -77,22 +77,52 @@ async function saveLinks(id: string, { tagIds, categoryIds }: BlockInput) {
   }
 }
 
+const withLinks = '*, block_tags(tag_id), block_categories(category_id)'
+
+function toBlock({
+  block_tags,
+  block_categories,
+  ...block
+}: BlockRow & { block_tags: { tag_id: string }[]; block_categories: { category_id: string }[] }) {
+  return {
+    ...block,
+    tag_ids: block_tags.map((link) => link.tag_id),
+    category_ids: block_categories.map((link) => link.category_id),
+  }
+}
+
 export const blocks = {
+  /**
+   * The blocks that can appear on a day: one-time blocks whose dates include it, and blocks
+   * that repeat on a schedule from before it. The calendar then works out which fall on it
+   */
+  listForDay: async (day: string): Promise<Block[]> => {
+    const from = () => db().from('blocks').select(withLinks)
+    const [spanning, single, repeating] = await Promise.all([
+      from().eq('recurrence_kind', 'none').lte('start_date', day).gte('end_date', day),
+      from().eq('recurrence_kind', 'none').eq('start_date', day).is('end_date', null),
+      from()
+        .eq('recurrence_kind', 'schedule')
+        .lte('start_date', day)
+        .or(`repeat_until.is.null,repeat_until.gte.${day}`),
+    ])
+    const found = new Map<string, Block>()
+    for (const result of [spanning, single, repeating]) {
+      for (const row of unwrapList(result)) found.set(row.id, toBlock(row))
+    }
+    return [...found.values()]
+  },
   /** Newest first. Unscheduled blocks are the ones without a date */
   list: async (filter: BlockFilter): Promise<Block[]> => {
     let query = db()
       .from('blocks')
-      .select('*, block_tags(tag_id), block_categories(category_id)')
+      .select(withLinks)
       .order('created_at', { ascending: false })
       .limit(limit)
     if (filter === 'unscheduled') query = query.is('start_date', null)
     if (filter === 'completed' || filter === 'cancelled') query = query.eq('status', filter)
 
-    return unwrapList(await query).map(({ block_tags, block_categories, ...block }) => ({
-      ...block,
-      tag_ids: block_tags.map((link) => link.tag_id),
-      category_ids: block_categories.map((link) => link.category_id),
-    }))
+    return unwrapList(await query).map(toBlock)
   },
   create: async (values: BlockInput) => {
     const created = unwrap(await db().from('blocks').insert(columns(values)).select('id').single())

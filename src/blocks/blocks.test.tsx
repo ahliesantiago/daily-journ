@@ -6,10 +6,7 @@ import { lightDevice, renderApp, session } from '../test/renderApp'
 vi.mock('@/data/account', async () => (await import('../test/mockData')).account)
 vi.mock('@/data/supabase', async () => (await import('../test/mockData')).database)
 vi.mock('@/data/templates', async () => (await import('../test/mockData')).templatesData)
-vi.mock('@/data/settings', async () => ({
-  fallbackDuration: 30,
-  ...(await import('../test/mockData')).settingsData,
-}))
+vi.mock('@/data/settings', async () => (await import('../test/mockData')).settingsData)
 vi.mock('@/data/suggestions', async () => (await import('../test/mockData')).suggestionsData)
 vi.mock('@/data/blocks', async () => ({ blocks: (await import('../test/mockData')).blocksData }))
 

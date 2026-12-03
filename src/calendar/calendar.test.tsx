@@ -1,0 +1,412 @@
+import { fireEvent, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  account,
+  blocksData,
+  settingsData,
+  suggestionsData,
+  templatesData,
+  testSettings,
+} from '../test/mockData'
+import { lightDevice, renderApp, session } from '../test/renderApp'
+import { toDay } from './dates'
+
+vi.mock('@/data/account', async () => (await import('../test/mockData')).account)
+vi.mock('@/data/supabase', async () => (await import('../test/mockData')).database)
+vi.mock('@/data/templates', async () => (await import('../test/mockData')).templatesData)
+vi.mock('@/data/settings', async () => (await import('../test/mockData')).settingsData)
+vi.mock('@/data/suggestions', async () => (await import('../test/mockData')).suggestionsData)
+vi.mock('@/data/blocks', async () => ({ blocks: (await import('../test/mockData')).blocksData }))
+
+const stamps = { created_at: '', updated_at: '', user_id: 'u' }
+const label = (id: string, name: string, color: string) => ({ id, name, color, ...stamps })
+
+const monday = '2026-12-07'
+
+const block = {
+  id: 'b1',
+  title: 'Dentist',
+  type_id: 'appointments',
+  description: '',
+  priority_id: 'high',
+  habit_direction: null,
+  start_date: monday,
+  end_date: monday,
+  start_time: '09:00:00',
+  end_time: '10:30:00',
+  time_zone: 'Asia/Manila',
+  status: null,
+  pane_position: null,
+  tag_ids: [],
+  category_ids: ['health'],
+  recurrence_kind: 'none',
+  recurrence_rule: null,
+  times_per_period: null,
+  period: null,
+  frequency_id: null,
+  repeat_until: null,
+  completion_kind: 'simple',
+  goal_amount: null,
+  goal_unit: null,
+  ...stamps,
+}
+const overlapping = {
+  ...block,
+  id: 'b2',
+  title: 'Call mum',
+  priority_id: 'none',
+  start_time: '09:30:00',
+  end_time: '10:00:00',
+  category_ids: [],
+}
+const noTimes = {
+  ...block,
+  id: 'b3',
+  title: 'Water plants',
+  start_time: null,
+  end_time: null,
+  time_zone: null,
+}
+const cancelled = {
+  ...block,
+  id: 'b4',
+  title: 'Old plan',
+  status: 'cancelled',
+  start_time: '14:00:00',
+  end_time: '15:00:00',
+}
+const undated = {
+  ...block,
+  id: 'b5',
+  title: 'Buy milk',
+  start_date: null,
+  end_date: null,
+  start_time: null,
+  end_time: null,
+  time_zone: null,
+}
+
+async function open(path = `/calendar?date=${monday}`) {
+  renderApp(path)
+  await screen.findByRole('navigation', { name: 'Sidebar' })
+  return screen.findByTestId('day-grid')
+}
+
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+describe('Calendar', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    vi.stubGlobal('matchMedia', lightDevice)
+    account.watchSession.mockImplementation((onChange) => {
+      onChange(session)
+      return () => {}
+    })
+    account.getProfile.mockResolvedValue({ name: 'Sam', username: 'sam' })
+    settingsData.getSettings.mockResolvedValue(testSettings)
+    settingsData.saveSettings.mockResolvedValue(undefined)
+    suggestionsData.listTitles.mockResolvedValue([])
+    suggestionsData.listHidden.mockResolvedValue([])
+    const type = (id: string, name: string) => ({
+      id,
+      name,
+      description: '',
+      is_default: true,
+      ...stamps,
+    })
+    templatesData.types.list.mockResolvedValue([
+      type('tasks', 'Tasks'),
+      type('appointments', 'Appointments'),
+    ])
+    templatesData.priorities.list.mockResolvedValue([
+      { id: 'high', name: 'High', position: 1, is_none: false, ...stamps },
+      { id: 'none', name: 'None', position: 2, is_none: true, ...stamps },
+    ])
+    templatesData.tags.list.mockResolvedValue([])
+    templatesData.categories.list.mockResolvedValue([label('health', 'Health', 'green')])
+    templatesData.frequencies.list.mockResolvedValue([])
+    blocksData.listForDay.mockImplementation(async (day: string) =>
+      day === monday ? [block, overlapping, noTimes] : [],
+    )
+    blocksData.list.mockResolvedValue([undated])
+  })
+
+  describe('the day', () => {
+    it('shows blocks at their times, with their length', async () => {
+      await open()
+
+      const dentist = await screen.findByRole('button', { name: /Dentist/ })
+      // 9:00 is 9 hours of 56 pixels down, and the block lasts an hour and a half
+      expect(dentist.style.top).toBe(`${9 * 56 + 1}px`)
+      expect(dentist.style.height).toBe(`${1.5 * 56 - 2}px`)
+      expect(dentist).toHaveTextContent(/9:00.*10:30/)
+    })
+
+    it('puts overlapping blocks side by side, most important on the left', async () => {
+      await open()
+
+      const dentist = await screen.findByRole('button', { name: /Dentist/ })
+      const mum = screen.getByRole('button', { name: /Call mum/ })
+      expect(dentist.style.left).toContain('0%')
+      expect(dentist.style.width).toContain('50%')
+      expect(mum.style.left).toContain('50%')
+      expect(mum.style.width).toContain('50%')
+    })
+
+    it('uses the color of the first category', async () => {
+      await open()
+
+      expect(await screen.findByRole('button', { name: /Dentist/ })).toHaveClass('bg-green-100')
+      expect(screen.getByRole('button', { name: /Call mum/ })).toHaveClass('bg-primary/15')
+    })
+
+    it('lists blocks with no times under No Fixed Schedule, not on the hours', async () => {
+      await open()
+
+      const section = await screen.findByRole('list', { name: 'No Fixed Schedule' })
+      expect(within(section).getByText('Water plants')).toBeInTheDocument()
+      expect(
+        within(screen.getByTestId('day-grid')).queryByText('Water plants'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('hides No Fixed Schedule when it has nothing', async () => {
+      blocksData.listForDay.mockResolvedValue([block])
+      await open()
+      await screen.findByRole('button', { name: /Dentist/ })
+
+      expect(screen.queryByText(/No Fixed Schedule/)).not.toBeInTheDocument()
+    })
+
+    it('collapses No Fixed Schedule', async () => {
+      await open()
+      await screen.findByRole('list', { name: 'No Fixed Schedule' })
+
+      click('No Fixed Schedule (1)')
+
+      expect(screen.queryByRole('list', { name: 'No Fixed Schedule' })).not.toBeInTheDocument()
+    })
+
+    it('keeps Unscheduled closed until it is opened', async () => {
+      await open()
+      await screen.findByRole('button', { name: 'Unscheduled (1)' })
+      expect(screen.queryByText('Buy milk')).not.toBeInTheDocument()
+
+      click('Unscheduled (1)')
+
+      expect(
+        within(screen.getByRole('list', { name: 'Unscheduled' })).getByText('Buy milk'),
+      ).toBeInTheDocument()
+      expect(blocksData.list).toHaveBeenCalledWith('unscheduled')
+    })
+
+    it('marks the current time on today only', async () => {
+      await open(`/calendar?date=${toDay(new Date())}`)
+      expect(screen.getByTestId('now-line')).toBeInTheDocument()
+    })
+
+    it('has no current time line on another day', async () => {
+      await open()
+      expect(screen.queryByTestId('now-line')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('moving between days', () => {
+    it('goes to the next and previous day', async () => {
+      await open()
+      await screen.findByRole('button', { name: /Dentist/ })
+
+      click('Next day')
+      await vi.waitFor(() => expect(blocksData.listForDay).toHaveBeenCalledWith('2026-12-08'))
+      expect(
+        screen.getByRole('heading', { level: 2, name: /December 8, 2026/ }),
+      ).toBeInTheDocument()
+
+      click('Previous day')
+      click('Previous day')
+      await vi.waitFor(() => expect(blocksData.listForDay).toHaveBeenCalledWith('2026-12-06'))
+    })
+
+    it('goes to a date and back to today', async () => {
+      await open()
+
+      fireEvent.change(screen.getByLabelText('Go to date'), { target: { value: '2027-01-15' } })
+      await vi.waitFor(() => expect(blocksData.listForDay).toHaveBeenCalledWith('2027-01-15'))
+
+      click('Today')
+      await vi.waitFor(() => expect(blocksData.listForDay).toHaveBeenCalledWith(toDay(new Date())))
+      expect(screen.getByRole('button', { name: 'Today' })).toBeDisabled()
+    })
+
+    it('shows the day from the address, or today when it is not a day', async () => {
+      await open('/calendar?date=nonsense')
+
+      await vi.waitFor(() => expect(blocksData.listForDay).toHaveBeenCalledWith(toDay(new Date())))
+    })
+
+    it('says the other views are coming', async () => {
+      await open()
+
+      click('Weekly')
+
+      expect(await screen.findByText('Coming soon')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Weekly' })).toHaveAttribute('aria-pressed', 'true')
+    })
+  })
+
+  describe('status settings', () => {
+    beforeEach(() => {
+      blocksData.listForDay.mockResolvedValue([block, cancelled])
+    })
+
+    it('grays out a cancelled block, much lighter than the rest', async () => {
+      await open()
+
+      const old = await screen.findByRole('button', { name: /Old plan/ })
+      expect(old).toHaveClass('opacity-30', 'grayscale')
+      expect(screen.queryByLabelText(/Show hidden blocks/)).not.toBeInTheDocument()
+    })
+
+    it('hides a block set to be hidden, and brings it back on request', async () => {
+      settingsData.getSettings.mockResolvedValue({ ...testSettings, cancelledDisplay: 'hide' })
+      await open()
+      await screen.findByRole('button', { name: /Dentist/ })
+      expect(screen.queryByRole('button', { name: /Old plan/ })).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByLabelText('Show hidden blocks (1)'))
+
+      expect(await screen.findByRole('button', { name: /Old plan/ })).toHaveClass('opacity-30')
+    })
+
+    it('crosses out when asked', async () => {
+      settingsData.getSettings.mockResolvedValue({ ...testSettings, cancelledDisplay: 'cross_out' })
+      await open()
+
+      await vi.waitFor(() =>
+        expect(screen.getByRole('button', { name: /Old plan/ })).toHaveClass('line-through'),
+      )
+    })
+  })
+
+  describe('adding and changing blocks', () => {
+    it('opens a new block at the time clicked, rounded to a quarter of an hour', async () => {
+      const grid = await open()
+      await screen.findByRole('button', { name: /Dentist/ })
+
+      // 20 pixels past 9:00 is a little over 21 minutes
+      fireEvent.click(grid, { clientY: 9 * 56 + 20 })
+
+      const dialog = await screen.findByRole('dialog', { name: 'New block' })
+      expect(within(dialog).getByLabelText('Start')).toHaveValue('2026-12-07T09:15')
+      // The end follows from the default duration
+      expect(within(dialog).getByLabelText('End')).toHaveValue('2026-12-07T09:45')
+    })
+
+    it('saves the new block and closes', async () => {
+      blocksData.create.mockResolvedValue(undefined)
+      const grid = await open()
+      await screen.findByRole('button', { name: /Dentist/ })
+      fireEvent.click(grid, { clientY: 14 * 56 })
+
+      const dialog = await screen.findByRole('dialog', { name: 'New block' })
+      fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Lunch' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Add block' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: 'Lunch',
+            startDate: '2026-12-07',
+            startTime: '14:00',
+            endTime: '14:30',
+          }),
+        ),
+      )
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      // Reloads the day
+      await vi.waitFor(() => expect(blocksData.listForDay.mock.calls.length).toBeGreaterThan(1))
+    })
+
+    it('opens a new block from the button, at 9:00 on the day shown', async () => {
+      await open()
+      await screen.findByRole('button', { name: /Dentist/ })
+      await vi.waitFor(() =>
+        expect(screen.getByRole('button', { name: 'New block' })).toBeEnabled(),
+      )
+
+      click('New block')
+
+      const dialog = await screen.findByRole('dialog', { name: 'New block' })
+      expect(within(dialog).getByLabelText('Start')).toHaveValue('2026-12-07T09:00')
+    })
+
+    it('opens a block to change it, without starting a new one', async () => {
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: /Dentist/ }))
+
+      const dialog = await screen.findByRole('dialog', { name: 'Edit block' })
+      expect(within(dialog).getByLabelText('Title')).toHaveValue('Dentist')
+      expect(within(dialog).getByLabelText('Start')).toHaveValue('2026-12-07T09:00')
+      expect(screen.queryByRole('dialog', { name: 'New block' })).not.toBeInTheDocument()
+    })
+
+    it('opens blocks from the side lists', async () => {
+      await open()
+      const list = await screen.findByRole('list', { name: 'No Fixed Schedule' })
+
+      fireEvent.click(within(list).getByRole('button', { name: 'Water plants' }))
+
+      expect(await screen.findByRole('dialog', { name: 'Edit block' })).toBeInTheDocument()
+    })
+
+    it('saves changes to a block', async () => {
+      blocksData.update.mockResolvedValue(undefined)
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: /Dentist/ }))
+
+      const dialog = await screen.findByRole('dialog', { name: 'Edit block' })
+      fireEvent.change(within(dialog).getByLabelText('Title'), {
+        target: { value: 'Dentist visit' },
+      })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.update).toHaveBeenCalledWith(
+          'b1',
+          expect.objectContaining({ title: 'Dentist visit' }),
+        ),
+      )
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    })
+
+    it('asks before deleting a block', async () => {
+      blocksData.remove.mockResolvedValue(undefined)
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: /Dentist/ }))
+      const dialog = await screen.findByRole('dialog', { name: 'Edit block' })
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Delete block' }))
+      expect(blocksData.remove).not.toHaveBeenCalled()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }))
+      expect(within(dialog).getByRole('button', { name: 'Delete block' })).toBeInTheDocument()
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Delete block' }))
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm delete' }))
+
+      await vi.waitFor(() => expect(blocksData.remove).toHaveBeenCalledWith('b1'))
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    })
+
+    it('closes without saving', async () => {
+      const grid = await open()
+      await screen.findByRole('button', { name: /Dentist/ })
+      fireEvent.click(grid, { clientY: 100 })
+      await screen.findByRole('dialog')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(blocksData.create).not.toHaveBeenCalled()
+    })
+  })
+})
