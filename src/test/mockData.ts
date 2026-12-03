@@ -49,3 +49,10 @@ export const settingsData = {
   getSettings: vi.fn(),
   saveDefaultDuration: vi.fn(),
 }
+
+/** Stands in for `src/data/suggestions` */
+export const suggestionsData = {
+  listTitles: vi.fn(),
+  listHidden: vi.fn(),
+  hideTitle: vi.fn(),
+}

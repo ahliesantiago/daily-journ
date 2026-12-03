@@ -9,6 +9,7 @@ import { CompletionFields, type CompletionDraft } from './CompletionFields'
 import { addMinutes, join, minutesBetween, split } from './datetime'
 import { draftFrom, resolveMonthDay, resolveWeekdays } from './recurrence'
 import { RecurrenceFields } from './RecurrenceFields'
+import { TitleInput } from './TitleInput'
 import { blockSchema, type BlockInput } from './schemas'
 import type { TemplateLists } from './useTemplateLists'
 
@@ -194,11 +195,7 @@ export function BlockForm({
       }
     >
       <Field label="Title" htmlFor={`${id}-title`}>
-        <Input
-          id={`${id}-title`}
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-        />
+        <TitleInput id={`${id}-title`} value={title} onChange={setTitle} />
       </Field>
       <Row>
         <Field label="Type" htmlFor={`${id}-type`}>

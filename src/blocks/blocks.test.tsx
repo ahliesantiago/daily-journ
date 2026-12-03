@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { account, blocksData, settingsData, templatesData } from '../test/mockData'
+import { account, blocksData, settingsData, suggestionsData, templatesData } from '../test/mockData'
 import { lightDevice, renderApp, session } from '../test/renderApp'
 
 vi.mock('@/data/account', async () => (await import('../test/mockData')).account)
@@ -10,6 +10,7 @@ vi.mock('@/data/settings', async () => ({
   fallbackDuration: 30,
   ...(await import('../test/mockData')).settingsData,
 }))
+vi.mock('@/data/suggestions', async () => (await import('../test/mockData')).suggestionsData)
 vi.mock('@/data/blocks', async () => ({ blocks: (await import('../test/mockData')).blocksData }))
 
 const stamps = { created_at: '', updated_at: '', user_id: 'u' }
@@ -120,6 +121,8 @@ describe('Blocks', () => {
     ])
     blocksData.list.mockResolvedValue([block, unscheduled])
     settingsData.getSettings.mockResolvedValue({ defaultDurationMinutes: 30 })
+    suggestionsData.listTitles.mockResolvedValue([])
+    suggestionsData.listHidden.mockResolvedValue([])
   })
 
   it('lists the latest blocks with their details', async () => {
@@ -313,6 +316,105 @@ describe('Blocks', () => {
           }),
         ),
       )
+    })
+  })
+
+  describe('title suggestions', () => {
+    beforeEach(() => {
+      suggestionsData.listTitles.mockResolvedValue([
+        'Water plants',
+        'Walk the dog',
+        'Water plants',
+        'Pay rent',
+      ])
+    })
+
+    /** The titles in the suggestion list. The type menu has options of its own */
+    async function suggested() {
+      const list = await screen.findByRole('listbox')
+      return within(list)
+        .getAllByRole('option')
+        .map((option) => option.textContent)
+    }
+
+    async function typeTitle(text: string) {
+      await open()
+      const form = await openForm()
+      const input = form.getByLabelText('Title')
+      fireEvent.focus(input)
+      fireEvent.change(input, { target: { value: text } })
+      return { form, input }
+    }
+
+    it('suggests titles of past blocks', async () => {
+      await typeTitle('wa')
+
+      expect(await suggested()).toEqual(['Water plants', 'Walk the dog'])
+    })
+
+    it('fills in the title when one is chosen', async () => {
+      const { input } = await typeTitle('wa')
+
+      fireEvent.click(
+        within(await screen.findByRole('listbox')).getByRole('option', { name: 'Walk the dog' }),
+      )
+
+      expect(input).toHaveValue('Walk the dog')
+      expect(screen.queryByRole('listbox')).toBeNull()
+    })
+
+    it('suggests nothing for a title that is already typed in full', async () => {
+      await typeTitle('Pay rent')
+      await vi.waitFor(() => expect(suggestionsData.listTitles).toHaveBeenCalled())
+
+      expect(screen.queryByRole('listbox')).toBeNull()
+    })
+
+    it('removes a title from the suggestions', async () => {
+      suggestionsData.hideTitle.mockResolvedValue(undefined)
+      await typeTitle('wa')
+
+      fireEvent.click(await screen.findByRole('button', { name: /Remove “Water plants”/ }))
+
+      await vi.waitFor(() => expect(suggestionsData.hideTitle).toHaveBeenCalledWith('water plants'))
+      // Reloads what was hidden
+      await vi.waitFor(() => expect(suggestionsData.listHidden).toHaveBeenCalledTimes(2))
+    })
+
+    it('does not suggest titles that were removed', async () => {
+      suggestionsData.listHidden.mockResolvedValue(['water plants'])
+      await typeTitle('wa')
+
+      expect(await suggested()).toEqual(['Walk the dog'])
+    })
+
+    it('works with the keyboard', async () => {
+      suggestionsData.hideTitle.mockResolvedValue(undefined)
+      const { input } = await typeTitle('wa')
+      await screen.findByRole('listbox')
+
+      // The first press highlights Water plants. Delete removes it
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      fireEvent.keyDown(input, { key: 'Delete' })
+      await vi.waitFor(() => expect(suggestionsData.hideTitle).toHaveBeenCalledWith('water plants'))
+      // The removal finishes by refreshing the list and clearing the highlight
+      await vi.waitFor(() => expect(input).not.toHaveAttribute('aria-activedescendant'))
+
+      // Enter chooses the highlighted one instead of saving the form
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(input).toHaveValue('Walk the dog')
+      expect(blocksData.create).not.toHaveBeenCalled()
+    })
+
+    it('closes with Escape', async () => {
+      const { input } = await typeTitle('wa')
+      await screen.findByRole('listbox')
+
+      fireEvent.keyDown(input, { key: 'Escape' })
+
+      expect(screen.queryByRole('listbox')).toBeNull()
     })
   })
 

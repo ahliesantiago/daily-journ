@@ -88,4 +88,23 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+
+  /* Browsers show a plain arrow over buttons. These show a hand over what can be clicked */
+  button,
+  [role='button'],
+  [role='option'],
+  summary,
+  select,
+  a[href],
+  input[type='checkbox'],
+  input[type='radio'],
+  label:has(> input[type='checkbox']),
+  label:has(> input[type='radio']) {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
 }
