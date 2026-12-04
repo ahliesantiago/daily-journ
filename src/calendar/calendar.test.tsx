@@ -86,6 +86,9 @@ const undated = {
   time_zone: null,
 }
 
+/** A block's box on the hours, which carries its place and colors */
+const boxOf = (button: HTMLElement) => button.closest<HTMLElement>('[data-testid="grid-block"]')!
+
 async function open(path = `/calendar?date=${monday}`) {
   renderApp(path)
   await screen.findByRole('navigation', { name: 'Sidebar' })
@@ -135,29 +138,31 @@ describe('Calendar', () => {
     it('shows blocks at their times, with their length', async () => {
       await open()
 
-      const dentist = await screen.findByRole('button', { name: /Dentist/ })
+      const dentist = await screen.findByRole('button', { name: /^Dentist/ })
       // 9:00 is 9 hours of 56 pixels down, and the block lasts an hour and a half
-      expect(dentist.style.top).toBe(`${9 * 56 + 1}px`)
-      expect(dentist.style.height).toBe(`${1.5 * 56 - 2}px`)
+      expect(boxOf(dentist).style.top).toBe(`${9 * 56 + 1}px`)
+      expect(boxOf(dentist).style.height).toBe(`${1.5 * 56 - 2}px`)
       expect(dentist).toHaveTextContent(/9:00.*10:30/)
     })
 
     it('puts overlapping blocks side by side, most important on the left', async () => {
       await open()
 
-      const dentist = await screen.findByRole('button', { name: /Dentist/ })
-      const mum = screen.getByRole('button', { name: /Call mum/ })
-      expect(dentist.style.left).toContain('0%')
-      expect(dentist.style.width).toContain('50%')
-      expect(mum.style.left).toContain('50%')
-      expect(mum.style.width).toContain('50%')
+      const dentist = await screen.findByRole('button', { name: /^Dentist/ })
+      const mum = screen.getByRole('button', { name: /^Call mum/ })
+      expect(boxOf(dentist).style.left).toContain('0%')
+      expect(boxOf(dentist).style.width).toContain('50%')
+      expect(boxOf(mum).style.left).toContain('50%')
+      expect(boxOf(mum).style.width).toContain('50%')
     })
 
     it('uses the color of the first category', async () => {
       await open()
 
-      expect(await screen.findByRole('button', { name: /Dentist/ })).toHaveClass('bg-green-100')
-      expect(screen.getByRole('button', { name: /Call mum/ })).toHaveClass('bg-primary/15')
+      expect(boxOf(await screen.findByRole('button', { name: /^Dentist/ }))).toHaveClass(
+        'bg-green-100',
+      )
+      expect(boxOf(screen.getByRole('button', { name: /^Call mum/ }))).toHaveClass('bg-primary/15')
     })
 
     it('lists blocks with no times under No Fixed Schedule, not on the hours', async () => {
@@ -173,7 +178,7 @@ describe('Calendar', () => {
     it('hides No Fixed Schedule when it has nothing', async () => {
       blocksData.listForDay.mockResolvedValue([block])
       await open()
-      await screen.findByRole('button', { name: /Dentist/ })
+      await screen.findByRole('button', { name: /^Dentist/ })
 
       expect(screen.queryByText(/No Fixed Schedule/)).not.toBeInTheDocument()
     })
@@ -214,7 +219,7 @@ describe('Calendar', () => {
   describe('moving between days', () => {
     it('goes to the next and previous day', async () => {
       await open()
-      await screen.findByRole('button', { name: /Dentist/ })
+      await screen.findByRole('button', { name: /^Dentist/ })
 
       click('Next day')
       await vi.waitFor(() => expect(blocksData.listForDay).toHaveBeenCalledWith('2026-12-08'))
@@ -262,20 +267,22 @@ describe('Calendar', () => {
     it('grays out a cancelled block, much lighter than the rest', async () => {
       await open()
 
-      const old = await screen.findByRole('button', { name: /Old plan/ })
-      expect(old).toHaveClass('opacity-30', 'grayscale')
+      const old = await screen.findByRole('button', { name: /^Old plan/ })
+      expect(boxOf(old)).toHaveClass('opacity-30', 'grayscale')
       expect(screen.queryByLabelText(/Show hidden blocks/)).not.toBeInTheDocument()
     })
 
     it('hides a block set to be hidden, and brings it back on request', async () => {
       settingsData.getSettings.mockResolvedValue({ ...testSettings, cancelledDisplay: 'hide' })
       await open()
-      await screen.findByRole('button', { name: /Dentist/ })
-      expect(screen.queryByRole('button', { name: /Old plan/ })).not.toBeInTheDocument()
+      await screen.findByRole('button', { name: /^Dentist/ })
+      expect(screen.queryByRole('button', { name: /^Old plan/ })).not.toBeInTheDocument()
 
       fireEvent.click(screen.getByLabelText('Show hidden blocks (1)'))
 
-      expect(await screen.findByRole('button', { name: /Old plan/ })).toHaveClass('opacity-30')
+      expect(boxOf(await screen.findByRole('button', { name: /^Old plan/ }))).toHaveClass(
+        'opacity-30',
+      )
     })
 
     it('crosses out when asked', async () => {
@@ -283,7 +290,9 @@ describe('Calendar', () => {
       await open()
 
       await vi.waitFor(() =>
-        expect(screen.getByRole('button', { name: /Old plan/ })).toHaveClass('line-through'),
+        expect(boxOf(screen.getByRole('button', { name: /^Old plan/ }))).toHaveClass(
+          'line-through',
+        ),
       )
     })
   })
@@ -291,7 +300,7 @@ describe('Calendar', () => {
   describe('adding and changing blocks', () => {
     it('opens a new block at the time clicked, rounded to a quarter of an hour', async () => {
       const grid = await open()
-      await screen.findByRole('button', { name: /Dentist/ })
+      await screen.findByRole('button', { name: /^Dentist/ })
 
       // 20 pixels past 9:00 is a little over 21 minutes
       fireEvent.click(grid, { clientY: 9 * 56 + 20 })
@@ -305,7 +314,7 @@ describe('Calendar', () => {
     it('saves the new block and closes', async () => {
       blocksData.create.mockResolvedValue(undefined)
       const grid = await open()
-      await screen.findByRole('button', { name: /Dentist/ })
+      await screen.findByRole('button', { name: /^Dentist/ })
       fireEvent.click(grid, { clientY: 14 * 56 })
 
       const dialog = await screen.findByRole('dialog', { name: 'New block' })
@@ -329,7 +338,7 @@ describe('Calendar', () => {
 
     it('opens a new block from the button, at 9:00 on the day shown', async () => {
       await open()
-      await screen.findByRole('button', { name: /Dentist/ })
+      await screen.findByRole('button', { name: /^Dentist/ })
       await vi.waitFor(() =>
         expect(screen.getByRole('button', { name: 'New block' })).toBeEnabled(),
       )
@@ -342,7 +351,7 @@ describe('Calendar', () => {
 
     it('opens a block to change it, without starting a new one', async () => {
       await open()
-      fireEvent.click(await screen.findByRole('button', { name: /Dentist/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /^Dentist/ }))
 
       const dialog = await screen.findByRole('dialog', { name: 'Edit block' })
       expect(within(dialog).getByLabelText('Title')).toHaveValue('Dentist')
@@ -362,7 +371,7 @@ describe('Calendar', () => {
     it('saves changes to a block', async () => {
       blocksData.update.mockResolvedValue(undefined)
       await open()
-      fireEvent.click(await screen.findByRole('button', { name: /Dentist/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /^Dentist/ }))
 
       const dialog = await screen.findByRole('dialog', { name: 'Edit block' })
       fireEvent.change(within(dialog).getByLabelText('Title'), {
@@ -382,15 +391,15 @@ describe('Calendar', () => {
     it('asks before deleting a block', async () => {
       blocksData.remove.mockResolvedValue(undefined)
       await open()
-      fireEvent.click(await screen.findByRole('button', { name: /Dentist/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /^Dentist/ }))
       const dialog = await screen.findByRole('dialog', { name: 'Edit block' })
 
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Delete block' }))
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
       expect(blocksData.remove).not.toHaveBeenCalled()
       fireEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }))
-      expect(within(dialog).getByRole('button', { name: 'Delete block' })).toBeInTheDocument()
+      expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeInTheDocument()
 
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Delete block' }))
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
       fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm delete' }))
 
       await vi.waitFor(() => expect(blocksData.remove).toHaveBeenCalledWith('b1'))
@@ -399,7 +408,7 @@ describe('Calendar', () => {
 
     it('closes without saving', async () => {
       const grid = await open()
-      await screen.findByRole('button', { name: /Dentist/ })
+      await screen.findByRole('button', { name: /^Dentist/ })
       fireEvent.click(grid, { clientY: 100 })
       await screen.findByRole('dialog')
 
@@ -407,6 +416,193 @@ describe('Calendar', () => {
 
       await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       expect(blocksData.create).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('status actions', () => {
+    const gym = {
+      ...block,
+      id: 'r1',
+      title: 'Gym',
+      start_time: '18:00:00',
+      end_time: '19:00:00',
+      recurrence_kind: 'schedule',
+      recurrence_rule: 'FREQ=DAILY',
+      end_date: monday,
+      occurrences: [],
+    }
+
+    beforeEach(() => {
+      blocksData.patch.mockResolvedValue(undefined)
+      blocksData.saveOccurrence.mockResolvedValue(undefined)
+    })
+
+    async function openBlock(title: string) {
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${title}`) }))
+      return within(await screen.findByRole('dialog', { name: 'Edit block' }))
+    }
+
+    const actionNames = (dialog: ReturnType<typeof within>) =>
+      within(dialog.getByRole('group', { name: 'Actions' }))
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+
+    it('completes a block with its check mark, without opening it', async () => {
+      await open()
+      const check = await screen.findByRole('button', { name: 'Complete “Dentist”' })
+      expect(check).toHaveAttribute('aria-pressed', 'false')
+
+      fireEvent.click(check)
+
+      await vi.waitFor(() =>
+        expect(blocksData.patch).toHaveBeenCalledWith('b1', { status: 'completed' }),
+      )
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('takes a completion back with the same check mark', async () => {
+      blocksData.listForDay.mockResolvedValue([{ ...block, status: 'completed' }])
+      await open()
+
+      const check = await screen.findByRole('button', { name: 'Complete “Dentist”' })
+      expect(check).toHaveAttribute('aria-pressed', 'true')
+      fireEvent.click(check)
+
+      await vi.waitFor(() => expect(blocksData.patch).toHaveBeenCalledWith('b1', { status: null }))
+    })
+
+    it('completes blocks in the side lists', async () => {
+      await open()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Complete “Water plants”' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.patch).toHaveBeenCalledWith('b3', { status: 'completed' }),
+      )
+    })
+
+    it('offers complete, postpone, cancel and delete for a one-time block', async () => {
+      const dialog = await openBlock('Dentist')
+
+      expect(actionNames(dialog)).toEqual(['Complete', 'Cancel block', 'Postpone', 'Delete'])
+    })
+
+    it('offers skip for habits', async () => {
+      templatesData.types.list.mockResolvedValue([
+        { id: 'appointments', name: 'Habits', description: '', is_default: true, ...stamps },
+      ])
+      const dialog = await openBlock('Dentist')
+
+      expect(actionNames(dialog)).toContain('Skip')
+    })
+
+    it('cancels a block and closes', async () => {
+      const dialog = await openBlock('Dentist')
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Cancel block' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.patch).toHaveBeenCalledWith('b1', { status: 'cancelled' }),
+      )
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    })
+
+    it('postpones by taking the date away, keeping the status and times', async () => {
+      const dialog = await openBlock('Dentist')
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Postpone' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.patch).toHaveBeenCalledWith('b1', { start_date: null, end_date: null }),
+      )
+    })
+
+    it('gives a repeating block a status for that day only', async () => {
+      blocksData.listForDay.mockResolvedValue([gym])
+      const dialog = await openBlock('Gym')
+      expect(actionNames(dialog)).toEqual(['Complete', 'Skip', 'Cancel block', 'Delete'])
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Skip' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.saveOccurrence).toHaveBeenCalledWith(
+          'r1',
+          { on: monday, at: '00:00' },
+          { status: 'skipped' },
+        ),
+      )
+      expect(blocksData.patch).not.toHaveBeenCalled()
+    })
+
+    it('shows the status and time saved for a day of a repeating block', async () => {
+      blocksData.listForDay.mockResolvedValue([
+        {
+          ...gym,
+          occurrences: [
+            {
+              occurs_on: monday,
+              occurs_at: '00:00:00',
+              status: 'skipped',
+              start_time: '07:00:00',
+              duration_minutes: 90,
+              pane_position: null,
+            },
+          ],
+        },
+      ])
+      const dialog = await openBlock('Gym')
+
+      expect(dialog.getByRole('button', { name: 'Skip' })).toHaveAttribute('aria-pressed', 'true')
+      const box = boxOf(screen.getByRole('button', { name: /^Gym/, hidden: true }))
+      expect(box.style.top).toBe(`${7 * 56 + 1}px`)
+      expect(box).toHaveClass('line-through')
+    })
+
+    it('says that deleting a repeating block removes all its repeats', async () => {
+      blocksData.listForDay.mockResolvedValue([gym])
+      const dialog = await openBlock('Gym')
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+
+      expect(dialog.getByText(/and all its repeats/)).toBeInTheDocument()
+    })
+
+    it('keeps the times of a postponed block when it is edited, and gives it a new date', async () => {
+      blocksData.update.mockResolvedValue(undefined)
+      blocksData.list.mockResolvedValue([
+        { ...undated, start_time: '22:00:00', end_time: '06:00:00', time_zone: 'UTC' },
+      ])
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: 'Unscheduled (1)' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Buy milk' }))
+      const dialog = within(await screen.findByRole('dialog', { name: 'Edit block' }))
+      expect(dialog.getByText(/Postponed. It keeps its time/)).toBeInTheDocument()
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+      await vi.waitFor(() =>
+        expect(blocksData.update).toHaveBeenLastCalledWith(
+          'b5',
+          expect.objectContaining({ startDate: null, startTime: '22:00', endTime: '06:00' }),
+        ),
+      )
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Buy milk' }))
+      const again = within(await screen.findByRole('dialog', { name: 'Edit block' }))
+      fireEvent.change(again.getByLabelText('Reschedule to'), { target: { value: '2026-12-10' } })
+
+      expect(again.getByLabelText('Start')).toHaveValue('2026-12-10T22:00')
+      // The times cross midnight, so it ends the next day
+      expect(again.getByLabelText('End')).toHaveValue('2026-12-11T06:00')
+    })
+
+    it('shows a problem saving', async () => {
+      blocksData.patch.mockRejectedValue(new Error('Could not save'))
+      await open()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Complete “Dentist”' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not save')
     })
   })
 })

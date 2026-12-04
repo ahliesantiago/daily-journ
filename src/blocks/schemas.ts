@@ -85,7 +85,8 @@ export const blockSchema = z
       return problem('The end date is before the start date')
     }
     if (endTime && !startTime) return problem('Add a start time before an end time')
-    const sameDay = !endDate || endDate === startDate
+    // A postponed block keeps its times without a date, and they may cross midnight
+    const sameDay = startDate && (!endDate || endDate === startDate)
     if (endTime && startTime && sameDay && endTime <= startTime) {
       return problem('A block must end after it starts. For overnight blocks, set an end date')
     }

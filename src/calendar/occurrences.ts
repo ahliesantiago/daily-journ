@@ -1,5 +1,5 @@
 import { RRule } from 'rrule'
-import type { Block } from '@/data/blocks'
+import type { Block, Slot } from '@/data/blocks'
 
 const minute = 60_000
 const dayLength = 24 * 60 * minute
@@ -8,7 +8,7 @@ const dayLength = 24 * 60 * minute
  * Dates and times are worked out as if the clock were UTC, so days are always 24 hours,
  * whatever the device's time zone or daylight saving does. The rrule library works the same way
  */
-function clock(day: string, time: string | null) {
+export function clock(day: string, time: string | null) {
   const [year, month, date] = day.split('-').map(Number)
   const [hours, minutes] = (time ?? '00:00').split(':').map(Number)
   return new Date(Date.UTC(year!, month! - 1, date, hours, minutes))
@@ -23,7 +23,26 @@ export interface Placement {
   /** Minutes after midnight. Blocks that cross midnight are cut at the day's edges */
   startMinutes: number
   endMinutes: number
+  /** When this instance starts, on the UTC clock described above */
+  from: Date
+  /** Minutes from its start to its end. For blocks without an end, the default duration */
+  length: number
+  /** Whether it has an end of its own */
+  hasEnd: boolean
+  status: string | null
+  /** The column the user put it in, when blocks overlap */
+  pane: number | null
+  /** Which instance of a repeating block this is. Empty for one-time blocks */
+  slot: (Slot & { hourly: boolean }) | null
 }
+
+const pad = (value: number) => String(value).padStart(2, '0')
+
+export const dayOf = (date: Date) =>
+  `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`
+
+/** HH:MM */
+export const timeOf = (date: Date) => `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`
 
 /** Where a block lands on a day. Repeating blocks can land more than once. Often not at all */
 export function placementsOnDay(block: Block, day: string, defaultDuration: number): Placement[] {
@@ -47,40 +66,75 @@ export function placementsOnDay(block: Block, day: string, defaultDuration: numb
   const dayStart = clock(day, null)
   const dayEnd = new Date(dayStart.getTime() + dayLength)
 
+  const repeats = block.recurrence_kind === 'schedule' && Boolean(block.recurrence_rule)
+  const hourly = repeats && block.recurrence_rule!.includes('FREQ=HOURLY')
+  const changed = repeats ? (block.occurrences ?? []) : []
+
   let starts = [start]
-  if (block.recurrence_kind === 'schedule' && block.recurrence_rule) {
+  if (repeats) {
+    // A day made longer than the series can reach further into the next
+    const longest = Math.max(length, ...changed.map((row) => (row.duration_minutes ?? 0) * minute))
     try {
       const rule = new RRule({
-        ...RRule.parseString(block.recurrence_rule),
+        ...RRule.parseString(block.recurrence_rule!),
         dtstart: start,
         until: block.repeat_until ? clock(block.repeat_until, '23:59') : null,
       })
       // Starts from before the day count too, when the block lasts into it
-      starts = rule.between(new Date(dayStart.getTime() - length), dayEnd, true)
+      starts = rule.between(new Date(dayStart.getTime() - longest), dayEnd, true)
     } catch {
       return []
     }
   }
 
-  return starts.flatMap((from): Placement[] => {
-    const key = `${block.id}-${from.getTime()}`
+  return starts.flatMap((planned): Placement[] => {
+    const key = `${block.id}-${planned.getTime()}`
+    const slot = repeats
+      ? { on: dayOf(planned), at: hourly ? timeOf(planned) : '00:00', hourly }
+      : null
+    const row = slot
+      ? changed.find((item) => item.occurs_on === slot.on && item.occurs_at.slice(0, 5) === slot.at)
+      : undefined
+    const shared = {
+      block,
+      key,
+      slot,
+      status: repeats ? (row?.status ?? null) : block.status,
+      pane: row?.pane_position ?? block.pane_position,
+    }
+
     if (timed) {
-      const to = new Date(from.getTime() + length)
+      // This instance may have been moved or resized on its own
+      const from = row?.start_time ? clock(dayOf(planned), row.start_time) : planned
+      const lasts = row?.duration_minutes ? row.duration_minutes * minute : length
+      const to = new Date(from.getTime() + lasts)
       if (from >= dayEnd || to <= dayStart) return []
       return [
         {
-          block,
-          key,
+          ...shared,
           kind: 'timed',
           startMinutes: Math.max(0, (from.getTime() - dayStart.getTime()) / minute),
           endMinutes: Math.min(24 * 60, (to.getTime() - dayStart.getTime()) / minute),
+          from,
+          length: lasts / minute,
+          hasEnd: Boolean(block.end_time) || Boolean(row?.duration_minutes),
         },
       ]
     }
     // Without times, a block takes its dates, whole
-    const first = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()))
+    const first = clock(dayOf(planned), null)
     const last = new Date(first.getTime() + length)
     if (dayStart < first || dayStart > last) return []
-    return [{ block, key, kind: 'unfixed', startMinutes: 0, endMinutes: 24 * 60 }]
+    return [
+      {
+        ...shared,
+        kind: 'unfixed',
+        startMinutes: 0,
+        endMinutes: 24 * 60,
+        from: first,
+        length: 24 * 60,
+        hasEnd: false,
+      },
+    ]
   })
 }

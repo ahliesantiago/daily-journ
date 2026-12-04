@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Block } from '@/data/blocks'
 import { cn } from '@/lib/utils'
@@ -7,6 +8,7 @@ import { EditorForm, Field } from '@/templates/fields'
 import { parse } from '@/templates/helpers'
 import { CompletionFields, type CompletionDraft } from './CompletionFields'
 import { addMinutes, join, minutesBetween, split } from './datetime'
+import { formatTime } from './format'
 import { draftFrom, resolveMonthDay, resolveWeekdays } from './recurrence'
 import { RecurrenceFields } from './RecurrenceFields'
 import { TitleInput } from './TitleInput'
@@ -96,7 +98,12 @@ export function BlockForm({
   const [priorityId, setPriorityId] = useState(block?.priority_id ?? noPriority?.id ?? '')
   // A block with a date but no time takes part of the day, not a set time
   const [noTime, setNoTime] = useState(Boolean(block?.start_date && !block.start_time))
-  // A block can have a time but no date once postponed. Saving it here drops the time
+  // A postponed block has times but no date. They are kept until it gets a new start
+  const [kept, setKept] = useState(
+    block && !block.start_date && block.start_time
+      ? { start: block.start_time.slice(0, 5), end: block.end_time?.slice(0, 5) ?? '' }
+      : null,
+  )
   const [start, setStart] = useState(
     block ? join(block.start_date, block.start_time) : (startAt ?? ''),
   )
@@ -126,6 +133,21 @@ export function BlockForm({
     lastStart.current = next
     if (!end) setEnd(addMinutes(next, defaultDuration))
     else if (previous) setEnd(addMinutes(end, minutesBetween(previous, next)))
+  }
+
+  /** Gives a postponed block a date again, at the times it kept */
+  function reschedule(date: string) {
+    if (!date || !kept) return
+    const next = `${date}T${kept.start}`
+    setStart(next)
+    if (kept.end) {
+      // Times that cross midnight end the next day
+      const endDay = kept.end > kept.start ? date : split(addMinutes(`${date}T00:00`, 24 * 60)).date
+      setEnd(`${endDay}T${kept.end}`)
+    } else {
+      setEnd(addMinutes(next, defaultDuration))
+    }
+    lastStart.current = next
   }
 
   function changeNoTime(checked: boolean) {
@@ -185,8 +207,8 @@ export function BlockForm({
             priorityId,
             startDate: split(start).date,
             endDate: split(end).date,
-            startTime: noTime ? '' : split(start).time,
-            endTime: noTime ? '' : split(end).time,
+            startTime: !start && !end && kept ? kept.start : noTime ? '' : split(start).time,
+            endTime: !start && !end && kept ? kept.end : noTime ? '' : split(end).time,
             description,
             tagIds,
             categoryIds,
@@ -257,6 +279,27 @@ export function BlockForm({
             </label>
           ))}
         </fieldset>
+      )}
+      {kept && !start && !end && (
+        <div className="flex flex-col gap-3 rounded-lg border bg-muted p-3">
+          <p className="text-sm">
+            Postponed. It keeps its time, {formatTime(kept.start)}
+            {kept.end && ` – ${formatTime(kept.end)}`}, until it gets a new start.
+          </p>
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label="Reschedule to" htmlFor={`${id}-reschedule`}>
+              <Input
+                id={`${id}-reschedule`}
+                type="date"
+                value=""
+                onChange={(event) => reschedule(event.target.value)}
+              />
+            </Field>
+            <Button type="button" variant="outline" onClick={() => setKept(null)}>
+              Clear time
+            </Button>
+          </div>
+        </div>
       )}
       <Row>
         <Field label="Start" htmlFor={`${id}-start`}>

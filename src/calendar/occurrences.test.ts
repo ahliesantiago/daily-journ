@@ -12,6 +12,8 @@ const base = {
   recurrence_kind: 'none',
   recurrence_rule: null,
   repeat_until: null,
+  pane_position: null,
+  status: null,
 } as unknown as Block
 
 const block = (changes: Partial<Block>): Block => ({ ...base, ...changes })
@@ -145,6 +147,68 @@ describe('placementsOnDay', () => {
 
     it('ignores a rule it cannot read', () => {
       expect(on({ ...at, recurrence_rule: 'NOT A RULE' }, '2026-12-07')).toEqual([])
+    })
+  })
+
+  describe('days that differ from the series', () => {
+    const series = {
+      start_time: '18:00:00',
+      end_time: '19:00:00',
+      recurrence_kind: 'schedule',
+      recurrence_rule: 'FREQ=DAILY',
+    } as const
+    const row = (changes: object) => ({
+      occurs_on: '2026-12-08',
+      occurs_at: '00:00:00',
+      status: null,
+      start_time: null,
+      duration_minutes: null,
+      pane_position: null,
+      ...changes,
+    })
+    const first = (changes: object, day = '2026-12-08') =>
+      placementsOnDay(
+        block({ ...series, occurrences: [row(changes)] as Block['occurrences'] }),
+        day,
+        30,
+      )[0]!
+
+    it('uses the time and length saved for the day', () => {
+      expect(first({ start_time: '07:00:00', duration_minutes: 90 })).toMatchObject({
+        startMinutes: 420,
+        endMinutes: 510,
+      })
+    })
+
+    it('has the status and column saved for the day, and only that day', () => {
+      const changes = { status: 'skipped', pane_position: 2 }
+
+      expect(first(changes)).toMatchObject({ status: 'skipped', pane: 2 })
+      expect(first(changes, '2026-12-09')).toMatchObject({ status: null, pane: null })
+    })
+
+    it('ignores the status of the block itself', () => {
+      expect(
+        placementsOnDay(block({ ...series, status: 'completed' }), '2026-12-08', 30)[0],
+      ).toMatchObject({ status: null, slot: { on: '2026-12-08', at: '00:00', hourly: false } })
+    })
+
+    it('tells hourly instances apart by their time', () => {
+      const hourly = placementsOnDay(
+        block({
+          start_time: '08:00:00',
+          end_time: '08:10:00',
+          recurrence_kind: 'schedule',
+          recurrence_rule: 'FREQ=HOURLY;INTERVAL=4',
+          occurrences: [
+            row({ occurs_at: '12:00:00', status: 'completed' }),
+          ] as Block['occurrences'],
+        }),
+        '2026-12-08',
+        30,
+      )
+
+      expect(hourly.filter((item) => item.status).map((item) => item.slot?.at)).toEqual(['12:00'])
     })
   })
 })

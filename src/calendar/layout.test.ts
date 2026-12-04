@@ -58,6 +58,24 @@ describe('layoutDay', () => {
     })
   })
 
+  it('puts a block in the column the user chose, ahead of its rank', () => {
+    const low = { ...item('low', 0, 60, 3), pane: 0 }
+
+    expect(where([item('high', 0, 60, 1), low])).toEqual({ low: '0/2', high: '1/2' })
+  })
+
+  it('keeps a chosen column on the right', () => {
+    const high = { ...item('high', 0, 60, 1), pane: 1 }
+
+    expect(where([high, item('low', 0, 60, 3)])).toEqual({ low: '0/2', high: '1/2' })
+  })
+
+  it('leaves no empty column when the chosen one is further than needed', () => {
+    const alone = { ...item('a', 0, 60), pane: 3 }
+
+    expect(where([alone])).toEqual({ a: '0/1' })
+  })
+
   it('handles no blocks', () => {
     expect(layoutDay([])).toEqual([])
   })

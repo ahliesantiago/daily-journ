@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { signIn } from './database'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { signIn, type FakeData } from './database'
 
 const day = '2026-12-07'
 
@@ -56,8 +56,8 @@ const blocks = [
 test('lays out the day in a real browser', async ({ page, isMobile }, testInfo) => {
   await signIn(page, `/calendar?date=${day}`, { blocks })
 
-  const dentist = page.getByRole('button', { name: /Dentist/ })
-  const mum = page.getByRole('button', { name: /Call mum/ })
+  const dentist = page.getByRole('button', { name: /^Dentist/ })
+  const mum = page.getByRole('button', { name: /^Call mum/ })
   await expect(dentist).toBeVisible()
   await expect(mum).toBeVisible()
 
@@ -83,7 +83,7 @@ test('lays out the day in a real browser', async ({ page, isMobile }, testInfo) 
 
 test('opens a new block where the hours are clicked', async ({ page }) => {
   await signIn(page, `/calendar?date=${day}`, { blocks })
-  await expect(page.getByRole('button', { name: /Dentist/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Dentist/ })).toBeVisible()
 
   await page.getByTestId('day-grid').click({ position: { x: 20, y: 14 * 56 + 5 } })
 
@@ -94,4 +94,149 @@ test('opens a new block where the hours are clicked', async ({ page }) => {
 
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
+})
+
+/** Drags with the mouse from the middle of a spot, by some pixels */
+async function drag(page: Page, from: Locator, x: number, y: number) {
+  const box = (await from.boundingBox())!
+  const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(start.x + x / 2, start.y + y / 2, { steps: 5 })
+  await page.mouse.move(start.x + x, start.y + y, { steps: 5 })
+  await page.mouse.up()
+  // The drag library ignores clicks for a moment after a drop, quicker than a person can click
+  await page.waitForTimeout(100)
+}
+
+const hour = 56
+
+test.describe('dragging', () => {
+  // Phones drag by pressing and holding, which the mouse here doesn't stand in for
+  test.skip(({ isMobile }) => isMobile, 'mouse dragging')
+
+  async function openDay(page: Page, rows: ReturnType<typeof row>[]) {
+    const saved: NonNullable<FakeData['saved']> = []
+    await signIn(page, `/calendar?date=${day}`, { blocks: rows, saved })
+    await expect(page.getByTestId('grid-block').first()).toBeVisible()
+    return saved
+  }
+
+  const button = (page: Page, title: string) =>
+    page.getByRole('button', { name: new RegExp(`^${title}`) })
+
+  test('moves a block in quarter hours', async ({ page }) => {
+    const saved = await openDay(page, [blocks[0]!])
+
+    await drag(page, button(page, 'Dentist'), 0, hour + 3)
+
+    await expect.poll(() => saved.length).toBe(1)
+    expect(saved[0]).toMatchObject({
+      method: 'PATCH',
+      path: '/rest/v1/blocks',
+      body: { start_time: '10:00', end_time: '11:30', end_date: day },
+    })
+    // A drag doesn't also open the block, or start a new one
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  test('resizes a block from its bottom edge', async ({ page }) => {
+    const saved = await openDay(page, [blocks[0]!])
+
+    await drag(page, page.getByRole('button', { name: 'Resize “Dentist”' }), 0, hour / 2)
+
+    await expect.poll(() => saved.length).toBe(1)
+    expect(saved[0]!.body).toMatchObject({ start_time: '09:00', end_time: '11:00' })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  test('moves a block into another column', async ({ page }) => {
+    const saved = await openDay(page, blocks.slice(0, 2))
+    const width = (await page.getByTestId('day-grid').boundingBox())!.width
+
+    await drag(page, button(page, 'Dentist'), width / 2, 0)
+
+    await expect.poll(() => saved.length).toBe(1)
+    expect(saved[0]!.body).toEqual({ pane_position: 1 })
+  })
+
+  test('asks which repeats to change', async ({ page }) => {
+    const gym = row({
+      id: 'r',
+      title: 'Gym',
+      start_date: '2026-12-01',
+      end_date: '2026-12-01',
+      start_time: '09:00:00',
+      end_time: '10:00:00',
+      time_zone: 'UTC',
+      recurrence_kind: 'schedule',
+      recurrence_rule: 'FREQ=DAILY',
+      occurrences: [],
+    })
+    const saved = await openDay(page, [gym])
+
+    await drag(page, button(page, 'Gym'), 0, hour)
+    const question = page.getByRole('dialog', { name: 'Change repeating block' })
+    await expect(question).toBeVisible()
+    expect(saved).toHaveLength(0)
+    await question.getByRole('button', { name: 'This and future' }).click()
+
+    await expect.poll(() => saved.length).toBe(1)
+    expect(saved[0]).toMatchObject({
+      path: '/rest/v1/rpc/change_series',
+      body: { target: 'r', from_day: day, change_time: true, new_start: '10:00', new_end: '11:00' },
+    })
+  })
+
+  test('puts a block back when the question is cancelled', async ({ page }) => {
+    const gym = row({
+      id: 'r',
+      title: 'Gym',
+      start_time: '09:00:00',
+      end_time: '10:00:00',
+      time_zone: 'UTC',
+      recurrence_kind: 'schedule',
+      recurrence_rule: 'FREQ=DAILY',
+      occurrences: [],
+    })
+    const saved = await openDay(page, [gym])
+    // Its place within the day, whatever the scroll position
+    const box = page.getByTestId('grid-block')
+    const place = () => box.evaluate((element: HTMLElement) => element.style.top)
+    const before = await place()
+
+    await drag(page, button(page, 'Gym'), 0, hour)
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+
+    await expect.poll(place).toBe(before)
+    expect(saved).toHaveLength(0)
+  })
+
+  test('moves a block with the keyboard', async ({ page }) => {
+    const saved = await openDay(page, [blocks[0]!])
+
+    await button(page, 'Dentist').focus()
+    await page.keyboard.press('Space')
+    // Said to screen readers once the block is picked up, with its title
+    await expect(page.getByText('Started moving Dentist')).toBeAttached()
+    // The drag library starts listening for the arrows a moment later
+    await page.waitForTimeout(100)
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Space')
+
+    await expect.poll(() => saved.length).toBe(1)
+    expect(saved[0]!.body).toMatchObject({ start_time: '09:30', end_time: '11:00' })
+  })
+})
+
+test('completes a block from its check mark', async ({ page }) => {
+  const saved: NonNullable<FakeData['saved']> = []
+  await signIn(page, `/calendar?date=${day}`, { blocks, saved })
+
+  await page.getByRole('button', { name: 'Complete “Dentist”' }).click()
+
+  await expect.poll(() => saved.length).toBe(1)
+  expect(saved[0]!.body).toEqual({ status: 'completed' })
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })

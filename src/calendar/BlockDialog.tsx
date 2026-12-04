@@ -1,13 +1,14 @@
-import { useState } from 'react'
 import { BlockForm } from '@/blocks/BlockForm'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
-import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { blocks, type Block } from '@/data/blocks'
 import { useChange } from '@/templates/helpers'
+import type { Placement } from './occurrences'
+import { StatusActions } from './StatusActions'
 
 /** What the dialog is for: a new block starting at a time, or a block to change */
-export type BlockDialogState = { mode: 'new'; startAt: string } | { mode: 'edit'; block: Block }
+export type BlockDialogState =
+  { mode: 'new'; startAt: string } | { mode: 'edit'; block: Block; placement?: Placement }
 
 export function BlockDialog({
   state,
@@ -22,44 +23,29 @@ export function BlockDialog({
 }) {
   const create = useChange('blocks', blocks.create)
   const update = useChange('blocks', blocks.update)
-  const remove = useChange('blocks', blocks.remove)
-  const [confirming, setConfirming] = useState(false)
-  const [error, setError] = useState('')
-
-  async function deleteBlock(block: Block) {
-    setError('')
-    try {
-      await remove(block.id)
-      onClose()
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Something went wrong')
-    }
-  }
-
-  const editing = state?.mode === 'edit' ? state.block : undefined
+  const editing = state?.mode === 'edit' ? state : undefined
 
   return (
-    <Dialog
-      open={state !== null}
-      onOpenChange={(open) => {
-        if (!open) {
-          setConfirming(false)
-          setError('')
-          onClose()
-        }
-      }}
-    >
+    <Dialog open={state !== null} onOpenChange={(open) => !open && onClose()}>
       {state && (
         <DialogContent
           title={editing ? 'Edit block' : 'New block'}
-          description={editing ? 'Change this block or delete it' : 'Add a block to the calendar'}
+          description={editing ? 'Change this block or its status' : 'Add a block to the calendar'}
         >
           {!lists ? (
             <p className="text-muted-foreground">Loading…</p>
           ) : (
             <>
+              {editing && (
+                <StatusActions
+                  block={editing.block}
+                  placement={editing.placement}
+                  lists={lists}
+                  onDone={onClose}
+                />
+              )}
               <BlockForm
-                block={editing}
+                block={editing?.block}
                 startAt={state.mode === 'new' ? state.startAt : undefined}
                 lists={lists}
                 defaultDuration={defaultDuration}
@@ -71,32 +57,6 @@ export function BlockDialog({
                   onClose()
                 }}
               />
-              {editing && (
-                <div className="mt-6 border-t pt-4">
-                  {confirming ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm text-muted-foreground">
-                        Delete “{editing.title}”? It can't be undone.
-                      </span>
-                      <Button variant="destructive" size="sm" onClick={() => deleteBlock(editing)}>
-                        Confirm delete
-                      </Button>
-                      <Button variant="outline" size="sm" onClick={() => setConfirming(false)}>
-                        Keep it
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button variant="outline" onClick={() => setConfirming(true)}>
-                      Delete block
-                    </Button>
-                  )}
-                  {error && (
-                    <p role="alert" className="mt-2 text-sm text-destructive">
-                      {error}
-                    </p>
-                  )}
-                </div>
-              )}
             </>
           )}
         </DialogContent>

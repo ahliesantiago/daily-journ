@@ -334,6 +334,57 @@ export type Database = {
         }
         Relationships: []
       }
+      occurrences: {
+        Row: {
+          block_id: string
+          created_at: string
+          duration_minutes: number | null
+          id: string
+          occurs_at: string
+          occurs_on: string
+          pane_position: number | null
+          start_time: string | null
+          status: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          block_id: string
+          created_at?: string
+          duration_minutes?: number | null
+          id?: string
+          occurs_at?: string
+          occurs_on: string
+          pane_position?: number | null
+          start_time?: string | null
+          status?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          block_id?: string
+          created_at?: string
+          duration_minutes?: number | null
+          id?: string
+          occurs_at?: string
+          occurs_on?: string
+          pane_position?: number | null
+          start_time?: string | null
+          status?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'occurrences_block_id_fkey'
+            columns: ['block_id']
+            isOneToOne: false
+            referencedRelation: 'blocks'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       priorities: {
         Row: {
           created_at: string
@@ -494,6 +545,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      change_series: {
+        Args: {
+          change_pane?: boolean
+          change_time?: boolean
+          from_day?: string
+          new_end?: string
+          new_end_days?: number
+          new_pane?: number
+          new_start?: string
+          target: string
+        }
+        Returns: undefined
+      }
       is_setup_complete: { Args: Record<PropertyKey, never>; Returns: boolean }
       seed_frequency_defaults: { Args: { target: string }; Returns: undefined }
       seed_template_defaults: { Args: { target: string }; Returns: undefined }

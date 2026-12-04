@@ -2,6 +2,8 @@ import { ChevronDown } from 'lucide-react'
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Block } from '@/data/blocks'
 import { cn } from '@/lib/utils'
+import { CompleteButton } from './CompleteButton'
+import type { Placement } from './occurrences'
 
 function Collapsible({
   title,
@@ -56,6 +58,16 @@ export interface SideItem {
   key: string
   block: Block
   className: string
+  /** The block's place on the day. Unscheduled blocks have none */
+  placement?: Placement
+  done: boolean
+  /** A repeating block with no day has nothing to complete */
+  completable: boolean
+}
+
+interface Actions {
+  onOpen: (item: SideItem) => void
+  onToggle: (item: SideItem) => void
 }
 
 function List({
@@ -63,28 +75,35 @@ function List({
   label,
   className,
   onOpen,
+  onToggle,
 }: {
   items: SideItem[]
   label: string
   className?: string
-  onOpen: (block: Block) => void
-}) {
+} & Actions) {
   return (
     <ul aria-label={label} className={cn('flex flex-col gap-1 overflow-y-auto', className)}>
-      {items.map(({ key, block, className: look }) => (
-        <li key={key}>
+      {items.map((item) => (
+        <li
+          key={item.key}
+          className={cn('flex h-9 shrink-0 items-center rounded-md border', item.className)}
+        >
           <button
             type="button"
-            onClick={() => onOpen(block)}
-            className={cn(
-              // One line each, with long titles cut short
-              'h-9 w-full truncate rounded-md border px-3 text-left text-sm',
-              'focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
-              look,
-            )}
+            onClick={() => onOpen(item)}
+            // One line each, with long titles cut short
+            className="h-full min-w-0 flex-1 truncate rounded-md px-3 text-left text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
           >
-            {block.title}
+            {item.block.title}
           </button>
+          {item.completable && (
+            <CompleteButton
+              title={item.block.title}
+              done={item.done}
+              onToggle={() => onToggle(item)}
+              className="mr-2"
+            />
+          )}
         </li>
       ))}
     </ul>
@@ -92,13 +111,7 @@ function List({
 }
 
 /** Blocks with dates but no times. Above the hours on phones, beside them on larger screens */
-export function NoFixedSchedule({
-  items,
-  onOpen,
-}: {
-  items: SideItem[]
-  onOpen: (block: Block) => void
-}) {
+export function NoFixedSchedule({ items, ...actions }: { items: SideItem[] } & Actions) {
   // With none, the hours take the whole height
   if (items.length === 0) return null
   return (
@@ -113,20 +126,14 @@ export function NoFixedSchedule({
         items={items}
         label="No Fixed Schedule"
         className="max-h-[calc(3*2.25rem+0.5rem)] md:max-h-72"
-        onOpen={onOpen}
+        {...actions}
       />
     </Collapsible>
   )
 }
 
 /** Blocks without a date, postponed ones included */
-export function Unscheduled({
-  items,
-  onOpen,
-}: {
-  items: SideItem[]
-  onOpen: (block: Block) => void
-}) {
+export function Unscheduled({ items, ...actions }: { items: SideItem[] } & Actions) {
   if (items.length === 0) return null
   return (
     <Collapsible
@@ -135,7 +142,7 @@ export function Unscheduled({
       defaultOpen={false}
       style={{ gridArea: 'unscheduled' }}
     >
-      <List items={items} label="Unscheduled" className="max-h-72" onOpen={onOpen} />
+      <List items={items} label="Unscheduled" className="max-h-72" {...actions} />
     </Collapsible>
   )
 }

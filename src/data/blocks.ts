@@ -1,4 +1,5 @@
 import type { BlockInput } from '@/blocks/schemas'
+import { addDays } from '@/calendar/dates'
 import type { Database } from './database.types'
 import { buildRule } from '@/blocks/recurrence'
 import { unwrap, unwrapList } from './query'
@@ -6,10 +7,37 @@ import { getSupabase } from './supabase'
 
 type BlockRow = Database['public']['Tables']['blocks']['Row']
 
+export type Occurrence = Database['public']['Tables']['occurrences']['Row']
+
 export interface Block extends BlockRow {
   tag_ids: string[]
   category_ids: string[]
+  /** For repeating blocks fetched for a day: the days around it that differ from the series */
+  occurrences?: Occurrence[]
 }
+
+/** What can change about a block outside its form */
+export type BlockChanges = Partial<
+  Pick<BlockRow, 'status' | 'start_date' | 'end_date' | 'start_time' | 'end_time' | 'pane_position'>
+>
+
+/** Which instance of a repeating block: its day, and its time for hourly blocks */
+export interface Slot {
+  on: string
+  at: string
+}
+
+export type OccurrenceChanges = Partial<
+  Pick<Occurrence, 'status' | 'start_time' | 'duration_minutes' | 'pane_position'>
+>
+
+export interface SeriesChanges {
+  time?: { start: string; end: string | null; endDays: number | null }
+  pane?: number
+}
+
+/** How far back to look for days that were changed, for blocks lasting into the day shown */
+const lookBack = 62
 
 export type BlockFilter = 'latest' | 'unscheduled' | 'completed' | 'cancelled'
 
@@ -101,10 +129,15 @@ export const blocks = {
     const [spanning, single, repeating] = await Promise.all([
       from().eq('recurrence_kind', 'none').lte('start_date', day).gte('end_date', day),
       from().eq('recurrence_kind', 'none').eq('start_date', day).is('end_date', null),
-      from()
+      db()
+        .from('blocks')
+        .select(`${withLinks}, occurrences(*)`)
         .eq('recurrence_kind', 'schedule')
         .lte('start_date', day)
-        .or(`repeat_until.is.null,repeat_until.gte.${day}`),
+        .or(`repeat_until.is.null,repeat_until.gte.${day}`)
+        // Limits the changed days that come along, not the blocks
+        .gte('occurrences.occurs_on', addDays(day, -lookBack))
+        .lte('occurrences.occurs_on', day),
     ])
     const found = new Map<string, Block>()
     for (const result of [spanning, single, repeating]) {
@@ -134,4 +167,31 @@ export const blocks = {
     await saveLinks(id, values)
   },
   remove: async (id: string) => unwrap(await db().from('blocks').delete().eq('id', id)),
+  /** Changes some of a block, such as its status */
+  patch: async (id: string, changes: BlockChanges) =>
+    unwrap(await db().from('blocks').update(changes).eq('id', id)),
+  /** Changes one instance of a repeating block */
+  saveOccurrence: async (blockId: string, { on, at }: Slot, changes: OccurrenceChanges) =>
+    unwrap(
+      await db()
+        .from('occurrences')
+        .upsert(
+          { block_id: blockId, occurs_on: on, occurs_at: at, ...changes },
+          { onConflict: 'block_id,occurs_on,occurs_at' },
+        ),
+    ),
+  /** Changes a repeating block's time or position, from a day on, or all of it without one */
+  changeSeries: async (id: string, fromDay: string | null, { time, pane }: SeriesChanges) =>
+    unwrap(
+      await db().rpc('change_series', {
+        target: id,
+        from_day: fromDay ?? undefined,
+        change_time: Boolean(time),
+        new_start: time?.start,
+        new_end: time?.end ?? undefined,
+        new_end_days: time?.endDays ?? undefined,
+        change_pane: pane !== undefined,
+        new_pane: pane,
+      }),
+    ),
 }

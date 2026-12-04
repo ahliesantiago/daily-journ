@@ -11,11 +11,29 @@ import { useSettings } from '@/data/useSettings'
 import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
 import { BlockDialog, type BlockDialogState } from './BlockDialog'
+import { planChange, type Change, type Scope } from './changes'
 import { addDays, longDay, toDay } from './dates'
 import { DayGrid, type GridItem } from './DayGrid'
-import { placementsOnDay } from './occurrences'
+import { placementsOnDay, type Placement } from './occurrences'
+import { ScopeDialog } from './ScopeDialog'
 import { NoFixedSchedule, Unscheduled, type SideItem } from './SideSections'
+import { useBlockActions } from './useBlockActions'
 import { useNow } from './useNow'
+
+/** A block as it will look once a drag is saved */
+function preview(placement: Placement, change: Change): Placement {
+  const start = Math.max(0, placement.startMinutes + (change.moved ?? 0))
+  const end =
+    change.length !== undefined
+      ? placement.startMinutes + change.length
+      : placement.endMinutes + (change.moved ?? 0)
+  return {
+    ...placement,
+    startMinutes: start,
+    endMinutes: Math.min(24 * 60, end),
+    pane: change.pane ?? placement.pane,
+  }
+}
 
 /** Without a priority, a block counts as the least important */
 const unranked = 999
@@ -39,6 +57,11 @@ export function DailyView({
   const now = useNow()
   const [dialog, setDialog] = useState<BlockDialogState | null>(null)
   const [showHidden, setShowHidden] = useState(false)
+  /** A drag that is being saved, or waits to hear which repeats it is for */
+  const [pending, setPending] = useState<{ placement: Placement; change: Change } | null>(null)
+  const [asking, setAsking] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const actions = useBlockActions()
 
   const dayQuery = useQuery({
     queryKey: ['blocks', 'day', day],
@@ -53,43 +76,91 @@ export function DailyView({
   const ranks = new Map(lists?.priorities.map((priority) => [priority.id, priority.position]))
   const rankOf = (block: Block) => (block.priority_id && ranks.get(block.priority_id)) || unranked
 
-  /** How a block looks, or null when the settings hide it */
-  function look(block: Block) {
+  /** The classes for a block with a status: its colors, and how the settings say it looks */
+  function look(block: Block, status: string | null) {
     const category = lists?.categories.find((item) => block.category_ids.includes(item.id))
     const colors = category ? colorClass(category.color) : 'bg-primary/15 text-foreground'
-    const status = block.status as BlockStatus | null
-    if (!status) return `${colors} border-black/10 dark:border-white/10`
+    const base = `${colors} border-black/10 dark:border-white/10`
+    if (!status) return base
 
-    const display = settings[displayKeys[status]]
+    const display = settings[displayKeys[status as BlockStatus]]
     // A hidden block that is shown anyway looks set aside
-    const status_ = statusClass(display === 'hide' ? 'gray_out' : display, status)
-    return `${colors} border-black/10 dark:border-white/10 ${status_}`
+    const faded = statusClass(display === 'hide' ? 'gray_out' : display, status as BlockStatus)
+    return `${base} ${faded}`
   }
 
-  const isHidden = (block: Block) =>
-    Boolean(block.status && settings[displayKeys[block.status as BlockStatus]] === 'hide')
+  const isHidden = (status: string | null) =>
+    Boolean(status && settings[displayKeys[status as BlockStatus]] === 'hide')
+  const shown = (status: string | null) => showHidden || !isHidden(status)
 
   const placements = (dayQuery.data ?? []).flatMap((block) =>
     placementsOnDay(block, day, settings.defaultDurationMinutes),
   )
   const unscheduled = unscheduledQuery.data ?? []
+  // A repeating block without a date has no day for a status to belong to
+  const unscheduledStatus = (block: Block) =>
+    block.recurrence_kind === 'none' ? block.status : null
   const hiddenCount =
-    placements.filter(({ block }) => isHidden(block)).length + unscheduled.filter(isHidden).length
-  const shown = (block: Block) => showHidden || !isHidden(block)
+    placements.filter(({ status }) => isHidden(status)).length +
+    unscheduled.filter((block) => isHidden(unscheduledStatus(block))).length
 
   const gridItems: GridItem[] = placements
-    .filter(({ kind, block }) => kind === 'timed' && shown(block))
+    .filter(({ kind, status }) => kind === 'timed' && shown(status))
     .map((placement) => ({
-      placement,
+      placement:
+        pending?.placement.key === placement.key ? preview(placement, pending.change) : placement,
       rank: rankOf(placement.block),
-      className: look(placement.block),
+      className: look(placement.block, placement.status),
     }))
   const unfixed: SideItem[] = placements
-    .filter(({ kind, block }) => kind === 'unfixed' && shown(block))
-    .map(({ key, block }) => ({ key, block, className: look(block) }))
+    .filter(({ kind, status }) => kind === 'unfixed' && shown(status))
+    .map((placement) => ({
+      key: placement.key,
+      block: placement.block,
+      placement,
+      className: look(placement.block, placement.status),
+      done: placement.status === 'completed',
+      completable: true,
+    }))
   const unscheduledItems: SideItem[] = unscheduled
-    .filter(shown)
-    .map((block) => ({ key: block.id, block, className: look(block) }))
+    .filter((block) => shown(unscheduledStatus(block)))
+    .map((block) => ({
+      key: block.id,
+      block,
+      className: look(block, unscheduledStatus(block)),
+      done: unscheduledStatus(block) === 'completed',
+      completable: block.recurrence_kind === 'none',
+    }))
+
+  async function attempt(change: () => Promise<unknown>) {
+    setSaveError('')
+    try {
+      await change()
+    } catch (caught) {
+      setSaveError(caught instanceof Error ? caught.message : 'Something went wrong')
+    }
+  }
+
+  async function save(placement: Placement, change: Change, scope: Scope) {
+    setAsking(false)
+    await attempt(() => actions.apply(planChange(placement, change, scope)))
+    setPending(null)
+  }
+
+  function drag(placement: Placement, change: Change) {
+    // The block shows where it was dropped until the change is saved or given up
+    setPending({ placement, change })
+    if (placement.slot) setAsking(true)
+    else void save(placement, change, 'all')
+  }
+
+  const toggle = (block: Block, placement: Placement | undefined, done: boolean) =>
+    void attempt(() => actions.setStatus(block, placement?.slot ?? null, done ? null : 'completed'))
+
+  const sideActions = {
+    onOpen: ({ block, placement }: SideItem) => setDialog({ mode: 'edit', block, placement }),
+    onToggle: ({ block, placement, done }: SideItem) => toggle(block, placement, done),
+  }
 
   const today = toDay(now)
   const nowMinutes = day === today ? now.getHours() * 60 + now.getMinutes() : undefined
@@ -146,8 +217,13 @@ export function DailyView({
           </label>
         )}
       </div>
+      {saveError && (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          {saveError}
+        </p>
+      )}
       <div className="calendar-layout">
-        <NoFixedSchedule items={unfixed} onOpen={(block) => setDialog({ mode: 'edit', block })} />
+        <NoFixedSchedule items={unfixed} {...sideActions} />
         <div style={{ gridArea: 'hours' }} className="min-w-0">
           {dayQuery.isPending && <p className="text-muted-foreground">Loading…</p>}
           {dayQuery.isError && <p role="alert">{dayQuery.error.message}</p>}
@@ -159,20 +235,31 @@ export function DailyView({
               items={gridItems}
               nowMinutes={nowMinutes}
               onAdd={(startAt) => lists && setDialog({ mode: 'new', startAt })}
-              onOpen={(block) => setDialog({ mode: 'edit', block })}
+              onOpen={(placement) => setDialog({ mode: 'edit', block: placement.block, placement })}
+              onToggle={(placement) =>
+                toggle(placement.block, placement, placement.status === 'completed')
+              }
+              onChange={drag}
             />
           )}
         </div>
-        <Unscheduled
-          items={unscheduledItems}
-          onOpen={(block) => setDialog({ mode: 'edit', block })}
-        />
+        <Unscheduled items={unscheduledItems} {...sideActions} />
       </div>
       <BlockDialog
         state={dialog}
         lists={lists}
         defaultDuration={settings.defaultDurationMinutes}
         onClose={() => setDialog(null)}
+      />
+      <ScopeDialog
+        open={asking}
+        title={pending?.placement.block.title ?? ''}
+        hourly={pending?.placement.slot?.hourly ?? false}
+        onChoose={(scope) => pending && void save(pending.placement, pending.change, scope)}
+        onCancel={() => {
+          setAsking(false)
+          setPending(null)
+        }}
       />
     </>
   )

@@ -42,7 +42,13 @@ export const templatesData = {
 }
 
 /** Stands in for `src/data/blocks` */
-export const blocksData = { ...table(), listForDay: vi.fn() }
+export const blocksData = {
+  ...table(),
+  listForDay: vi.fn(),
+  patch: vi.fn(),
+  saveOccurrence: vi.fn(),
+  changeSeries: vi.fn(),
+}
 
 /** Stands in for `src/data/settings` */
 export const settingsData = {

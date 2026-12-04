@@ -17,6 +17,8 @@ function token() {
 export interface FakeData {
   /** Rows for the blocks table, as the database returns them. Undated ones are found by their filter */
   blocks?: { start_date: string | null }[]
+  /** Collects what the app saves */
+  saved?: { method: string; path: string; body: unknown }[]
 }
 
 /** Answers the app's database requests, for an app that is already set up */
@@ -35,6 +37,11 @@ export async function fakeDatabase(page: Page, data: FakeData = {}) {
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     if (pathname === '/rest/v1/rpc/is_setup_complete') return json(true)
     if (pathname === '/rest/v1/profiles') return json([{ name: 'Sam', username: 'sam' }])
+    const saves = ['/rest/v1/blocks', '/rest/v1/occurrences', '/rest/v1/rpc/change_series']
+    if (saves.includes(pathname) && request.method() !== 'GET') {
+      data.saved?.push({ method: request.method(), path: pathname, body: request.postDataJSON() })
+      return json(null, 201)
+    }
     if (pathname === '/rest/v1/blocks') {
       const undated = new URL(request.url()).search.includes('start_date=is.null')
       return json((data.blocks ?? []).filter((block) => (block.start_date === null) === undated))

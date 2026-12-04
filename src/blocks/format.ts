@@ -10,7 +10,7 @@ const formatDay = (value: string) =>
   day(value).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
 
 /** Times are saved as HH:MM:SS */
-function formatTime(value: string) {
+export function formatTime(value: string) {
   const [hours, minutes] = value.split(':').map(Number)
   return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, {
     hour: 'numeric',
