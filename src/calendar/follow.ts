@@ -64,7 +64,8 @@ export function followDrag(child: Placement, change: Change, scope: Scope): Acti
   const current = hours! * 60 + minutes!
   const start = Math.min(dayMinutes - step, Math.max(0, current + moved))
   const own: Change = { start, moved: start - current, ...(days ? { days } : {}) }
-  return planChange(child, own, scopesFor(child, own).scopes.includes(scope) ? scope : 'one')
+  const fits = !child.slot.added && scopesFor(child, own).scopes.includes(scope)
+  return planChange(child, own, fits ? scope : 'one')
 }
 
 /** The first day from `day` on that a repeating block falls on. Null when it has ended */

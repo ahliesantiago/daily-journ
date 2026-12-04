@@ -49,6 +49,10 @@ export async function fakeDatabase(page: Page, data: FakeData = {}) {
     }
     if (pathname === '/rest/v1/blocks') {
       const search = new URL(request.url()).search
+      // Blocks that can be planned: the undated and repeating ones
+      if (search.includes('recurrence_kind.neq.none')) {
+        return json((data.blocks ?? []).filter((block) => block.start_date === null))
+      }
       if (search.includes('parent_id=not.is.null')) {
         return json((data.blocks ?? []).filter((block) => block.parent_id))
       }

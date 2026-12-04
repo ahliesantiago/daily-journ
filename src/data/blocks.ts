@@ -21,7 +21,14 @@ export interface Block extends BlockRow {
 export type BlockChanges = Partial<
   Pick<
     BlockRow,
-    'status' | 'start_date' | 'end_date' | 'start_time' | 'end_time' | 'pane_position' | 'parent_id'
+    | 'status'
+    | 'start_date'
+    | 'end_date'
+    | 'start_time'
+    | 'end_time'
+    | 'pane_position'
+    | 'parent_id'
+    | 'time_zone'
   >
 >
 
@@ -159,23 +166,29 @@ export const blocks = {
    */
   listForRange: async (first: string, last: string): Promise<Block[]> => {
     const from = () => db().from('blocks').select(withLinks).eq('recurrence_kind', 'none')
-    const [spanning, single, repeating, movedIn] = await Promise.all([
+    const [spanning, single, repeating, elsewhere] = await Promise.all([
       from().lte('start_date', last).gte('end_date', first),
       from().is('end_date', null).gte('start_date', first).lte('start_date', last),
       withDays(first, last)
         .eq('recurrence_kind', 'schedule')
         .lte('start_date', last)
         .or(`repeat_until.is.null,repeat_until.gte.${first}`),
-      db().from('occurrences').select('block_id').gte('moved_to', first).lte('moved_to', last),
+      // Days added or moved here can belong to blocks the others don't find
+      db()
+        .from('occurrences')
+        .select('block_id')
+        .or(
+          `and(added.is.true,occurs_on.gte.${first},occurs_on.lte.${last}),` +
+            `and(moved_to.gte.${first},moved_to.lte.${last})`,
+        ),
     ])
     const found = new Map<string, Block>()
     for (const result of [spanning, single, repeating]) {
       for (const row of unwrapList(result)) found.set(row.id, toBlock(row))
     }
-    // A day moved here can belong to a series that has ended, or not yet started
-    const missing = unwrapList(movedIn)
-      .map((row) => row.block_id)
-      .filter((id) => !found.has(id))
+    const missing = [...new Set(unwrapList(elsewhere).map((row) => row.block_id))].filter(
+      (id) => !found.has(id),
+    )
     if (missing.length) {
       for (const row of unwrapList(await withDays(first, last).in('id', missing))) {
         found.set(row.id, toBlock(row))
@@ -263,6 +276,75 @@ export const blocks = {
     if (!part) throw new Error('The block was not moved')
     return part
   },
+  /** The blocks that can be planned: repeating ones, undated ones and habits */
+  listPlannable: async (habitTypeId: string | undefined): Promise<Block[]> => {
+    const kinds = ['recurrence_kind.neq.none', 'start_date.is.null']
+    if (habitTypeId) kinds.push(`type_id.eq.${habitTypeId}`)
+    return unwrapList(
+      await db()
+        .from('blocks')
+        .select(withLinks)
+        .or(kinds.join(','))
+        .order('created_at', { ascending: false })
+        .limit(familyLimit),
+    ).map(toBlock)
+  },
+  /** The instances added between two days */
+  listAdded: async (first: string, last: string) =>
+    unwrapList(
+      await db()
+        .from('occurrences')
+        .select('block_id, occurs_on, moved_to')
+        .eq('added', true)
+        .gte('occurs_on', first)
+        .lte('occurs_on', last),
+    ),
+  /** Puts another instance of a block on a day, beside any its repeat rule gives */
+  addInstance: async (
+    blockId: string,
+    day: string,
+    startTime: string | null,
+    duration: number | null,
+  ) => {
+    const taken = unwrapList(
+      await db()
+        .from('occurrences')
+        .select('occurs_at')
+        .eq('block_id', blockId)
+        .eq('occurs_on', day)
+        .eq('added', true),
+    )
+    // Told apart by seconds past midnight
+    const highest = Math.max(
+      0,
+      ...taken.map((row) => {
+        const [, minutes, seconds] = row.occurs_at.split(':').map(Number)
+        return minutes! * 60 + seconds!
+      }),
+    )
+    const next = highest + 1
+    const pad = (value: number) => String(value).padStart(2, '0')
+    unwrap(
+      await db()
+        .from('occurrences')
+        .insert({
+          block_id: blockId,
+          occurs_on: day,
+          occurs_at: `00:${pad(Math.floor(next / 60))}:${pad(next % 60)}`,
+          added: true,
+          start_time: startTime,
+          duration_minutes: duration,
+        }),
+    )
+  },
+  /** Takes an added instance off its day */
+  removeInstance: async (blockId: string, { on, at }: Slot) =>
+    unwrap(
+      await db()
+        .from('occurrences')
+        .delete()
+        .match({ block_id: blockId, occurs_on: on, occurs_at: at, added: true }),
+    ),
   /** Splits a repeating block at a day. Gives the id of the part from that day on */
   splitSeries: async (id: string, fromDay: string): Promise<string> => {
     const part = unwrap(await db().rpc('split_series', { target: id, from_day: fromDay }))

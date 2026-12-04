@@ -33,7 +33,7 @@ export interface Placement {
   /** The column the user put it in, when blocks overlap */
   pane: number | null
   /** Which instance of a repeating block this is. Empty for one-time blocks */
-  slot: (Slot & { hourly: boolean }) | null
+  slot: (Slot & { hourly: boolean; added?: boolean }) | null
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -44,8 +44,60 @@ export const dayOf = (date: Date) =>
 /** HH:MM */
 export const timeOf = (date: Date) => `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`
 
+/** The instances added by hand that land on a day */
+function addedOnDay(block: Block, day: string, defaultDuration: number): Placement[] {
+  const dayStart = clock(day, null)
+  const dayEnd = new Date(dayStart.getTime() + dayLength)
+
+  return (block.occurrences ?? []).flatMap((row): Placement[] => {
+    if (!row.added) return []
+    const date = row.moved_to ?? row.occurs_on
+    const shared = {
+      block,
+      key: `${block.id}-added-${row.occurs_on}-${row.occurs_at}`,
+      slot: { on: row.occurs_on, at: row.occurs_at, hourly: false, added: true },
+      status: row.status,
+      pane: row.pane_position,
+    }
+    if (!row.start_time) {
+      if (date !== day) return []
+      return [
+        {
+          ...shared,
+          kind: 'unfixed',
+          startMinutes: 0,
+          endMinutes: 24 * 60,
+          from: dayStart,
+          length: 24 * 60,
+          hasEnd: false,
+        },
+      ]
+    }
+    const from = clock(date, row.start_time)
+    const length = row.duration_minutes ?? defaultDuration
+    const to = new Date(from.getTime() + length * minute)
+    if (from >= dayEnd || to <= dayStart) return []
+    return [
+      {
+        ...shared,
+        kind: 'timed',
+        startMinutes: Math.max(0, (from.getTime() - dayStart.getTime()) / minute),
+        endMinutes: Math.min(24 * 60, (to.getTime() - dayStart.getTime()) / minute),
+        from,
+        length,
+        hasEnd: row.duration_minutes !== null,
+      },
+    ]
+  })
+}
+
 /** Where a block lands on a day. Repeating blocks can land more than once. Often not at all */
 export function placementsOnDay(block: Block, day: string, defaultDuration: number): Placement[] {
+  return [...ownPlacements(block, day, defaultDuration), ...addedOnDay(block, day, defaultDuration)]
+}
+
+/** Where the block's own dates and repeat rule put it */
+function ownPlacements(block: Block, day: string, defaultDuration: number): Placement[] {
   if (!block.start_date) return []
   // These repeat without a day. The Planning page puts them on one
   if (block.recurrence_kind === 'per_period' || block.recurrence_kind === 'general') return []
@@ -68,7 +120,7 @@ export function placementsOnDay(block: Block, day: string, defaultDuration: numb
 
   const repeats = block.recurrence_kind === 'schedule' && Boolean(block.recurrence_rule)
   const hourly = repeats && block.recurrence_rule!.includes('FREQ=HOURLY')
-  const changed = repeats ? (block.occurrences ?? []) : []
+  const changed = repeats ? (block.occurrences ?? []).filter((row) => !row.added) : []
 
   let starts = [start]
   if (repeats) {
@@ -112,10 +164,12 @@ export function placementsOnDay(block: Block, day: string, defaultDuration: numb
 
     // This instance may have been moved to another day
     const date = row?.moved_to ?? dayOf(planned)
-    if (timed) {
+    // A day of a series without times can still be given one
+    if (timed || row?.start_time) {
       // And moved or resized within it
       const from = clock(date, row?.start_time ?? timeOf(planned))
-      const lasts = row?.duration_minutes ? row.duration_minutes * minute : length
+      const usual = timed ? length : defaultDuration * minute
+      const lasts = row?.duration_minutes ? row.duration_minutes * minute : usual
       const to = new Date(from.getTime() + lasts)
       if (from >= dayEnd || to <= dayStart) return []
       return [

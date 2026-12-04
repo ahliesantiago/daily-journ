@@ -89,7 +89,9 @@ export function useDragging(placementsOn: (day: string) => Placement[], subBlock
     drag: (placement: Placement, change: Change, day: string) => {
       const next = { placement, change, day }
       setPending(next)
-      if (placement.slot) setAsking(true)
+      // An instance added by hand is only itself, so there is nothing to ask
+      if (placement.slot?.added) void save(next, 'one')
+      else if (placement.slot) setAsking(true)
       else void save(next, 'all')
     },
     /** Props for the dialog that asks which repeats */

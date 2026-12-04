@@ -13,6 +13,7 @@ import {
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { carriesBlock, droppedBlock } from '@/planning/dragData'
 import { moveChange, resizeChange, step, type Change } from './changes'
 import { CompleteButton } from './CompleteButton'
 import { formatHour, formatMinutes } from './dates'
@@ -236,7 +237,13 @@ export function DayGrid({
   isCollapsed,
   onCollapse,
   carriedBy,
+  placing,
+  onDropBlock,
 }: {
+  /** While a block waits to be placed, taps reach the hours even over other blocks */
+  placing?: boolean
+  /** Called when a block from the planning list is dropped on a time */
+  onDropBlock?: (blockId: string, startAt: string) => void
   columns: DayColumn[]
   /** What goes above each day's hours. Shown with more than one day */
   header?: (day: string) => ReactNode
@@ -379,13 +386,14 @@ export function DayGrid({
       'Press Enter to open. To move or resize, press Space, use the arrow keys, then press Space again. Escape cancels.',
   }
 
-  function add(day: string, event: React.MouseEvent<HTMLDivElement>) {
+  /** The time at a point on a day's hours, as YYYY-MM-DDTHH:mm */
+  function timeAt(day: string, event: React.MouseEvent<HTMLDivElement>) {
     const y = event.clientY - event.currentTarget.getBoundingClientRect().top
     const minutes = Math.min(
       24 * 60 - snap,
       Math.max(0, Math.floor(((y / hourHeight) * 60) / snap) * snap),
     )
-    onAdd(`${day}T${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`)
+    return `${day}T${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
   }
 
   return (
@@ -441,8 +449,20 @@ export function DayGrid({
                 }}
                 data-testid="day-grid"
                 data-day={column.day}
-                onClick={(event) => add(column.day, event)}
-                className="relative min-w-0 flex-1 cursor-pointer border-r last:border-r-0"
+                onClick={(event) => onAdd(timeAt(column.day, event))}
+                onDragOver={(event) => {
+                  if (onDropBlock && carriesBlock(event.dataTransfer)) event.preventDefault()
+                }}
+                onDrop={(event) => {
+                  const id = droppedBlock(event.dataTransfer)
+                  if (!id || !onDropBlock) return
+                  event.preventDefault()
+                  onDropBlock(id, timeAt(column.day, event))
+                }}
+                className={cn(
+                  'relative min-w-0 flex-1 cursor-pointer border-r last:border-r-0',
+                  placing && '[&_[data-testid=grid-block]]:pointer-events-none',
+                )}
               >
                 {Array.from({ length: 24 }, (_, hour) => (
                   <div

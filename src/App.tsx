@@ -6,12 +6,13 @@ import { CalendarPage } from '@/calendar/CalendarPage'
 import { AppLayout } from '@/layout/AppLayout'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { Page } from '@/pages/Page'
-import { journal, planning } from '@/pages/pages'
+import { journal } from '@/pages/pages'
 import { SettingsPage } from '@/pages/SettingsPage'
+import { PlanningPage } from '@/planning/PlanningPage'
 import { TemplateSectionPage, TemplatesPage } from '@/templates/TemplatesPage'
 import { ThemeProvider } from '@/theme/ThemeProvider'
 
-const emptyPages = [planning, journal]
+const emptyPages = [journal]
 
 export function App() {
   return (
@@ -25,6 +26,7 @@ export function App() {
             ))}
             <Route path="blocks" element={<BlocksPage />} />
             <Route path="calendar" element={<CalendarPage />} />
+            <Route path="planning" element={<PlanningPage />} />
             <Route path="templates">
               <Route index element={<TemplatesPage />} />
               <Route path=":section" element={<TemplateSectionPage />} />

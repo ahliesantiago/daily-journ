@@ -22,11 +22,24 @@ import { useDragging } from './useDragging'
 import { useNow } from './useNow'
 import { useUnscheduled } from './useUnscheduled'
 
+/** What the Planning page adds to the day */
+export interface Planning {
+  /** Whether a block from the list waits to be placed */
+  placing: boolean
+  /** Puts the waiting block at a start (YYYY-MM-DDTHH:mm), or on the day without a time */
+  onPlace: (startAt: string | null) => void
+  /** Puts a block dropped from the list there */
+  onDropBlock: (blockId: string, startAt: string | null) => void
+}
+
 export function DailyView({
   day,
   onDayChange,
   lists,
+  planning,
 }: {
+  /** While planning, the list of blocks beside the day takes the place of Unscheduled */
+  planning?: Planning
   day: string
   onDayChange: (day: string) => void
   lists: TemplateLists | undefined
@@ -56,7 +69,8 @@ export function DailyView({
 
   const shown = (status: string | null) => showHidden || !isHidden(settings, status)
   const hiddenCount =
-    placements.filter(({ status }) => isHidden(settings, status)).length + unscheduled.hiddenCount
+    placements.filter(({ status }) => isHidden(settings, status)).length +
+    (planning ? 0 : unscheduled.hiddenCount)
 
   const gridItems = dragging
     .preview(new Map([[day, placements.filter(({ kind }) => kind === 'timed')]]))
@@ -144,8 +158,18 @@ export function DailyView({
           {dragging.error || completion.error}
         </p>
       )}
-      <div className="calendar-layout">
-        <NoFixedSchedule items={unfixed} {...sideActions} />
+      <div className={planning ? 'flex flex-col gap-4' : 'calendar-layout'}>
+        <NoFixedSchedule
+          items={unfixed}
+          target={
+            planning && {
+              placing: planning.placing,
+              onPlace: () => planning.onPlace(null),
+              onDropBlock: (id) => planning.onDropBlock(id, null),
+            }
+          }
+          {...sideActions}
+        />
         <div style={{ gridArea: 'hours' }} className="min-w-0">
           {dayQuery.isPending && <p className="text-muted-foreground">Loading…</p>}
           {dayQuery.isError && <p role="alert">{dayQuery.error.message}</p>}
@@ -154,7 +178,12 @@ export function DailyView({
               // Starts at the right time of day again for each day
               key={day}
               columns={[{ day, items: gridItems, nowMinutes }]}
-              onAdd={(startAt) => lists && setDialog({ mode: 'new', startAt })}
+              onAdd={(startAt) => {
+                if (planning?.placing) planning.onPlace(startAt)
+                else if (lists) setDialog({ mode: 'new', startAt })
+              }}
+              placing={planning?.placing}
+              onDropBlock={planning?.onDropBlock}
               onOpen={(placement) => setDialog({ mode: 'edit', block: placement.block, placement })}
               onToggle={(placement) =>
                 toggle(placement.block, placement, placement.status === 'completed')
@@ -167,7 +196,7 @@ export function DailyView({
             />
           )}
         </div>
-        <Unscheduled items={unscheduled.items} {...sideActions} />
+        {!planning && <Unscheduled items={unscheduled.items} {...sideActions} />}
       </div>
       <BlockDialog
         state={dialog}

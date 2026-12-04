@@ -1,4 +1,4 @@
-import { CalendarClock, Check, SkipForward, Trash2, X } from 'lucide-react'
+import { CalendarClock, CalendarMinus, Check, SkipForward, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import type { BlockStatus } from '@/blocks/statusStyles'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
@@ -101,6 +101,16 @@ export function StatusActions({
           >
             <CalendarClock aria-hidden />
             Postpone
+          </Button>
+        )}
+        {slot?.added && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => run(() => actions.removeInstance(block, slot))}
+          >
+            <CalendarMinus aria-hidden />
+            Remove from this day
           </Button>
         )}
         <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>

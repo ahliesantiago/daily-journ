@@ -13,6 +13,7 @@ export function useBlockActions() {
   const postpone = useChange('blocks', savePostpone)
   const remove = useChange('blocks', blocks.remove)
   const removeTree = useChange('blocks', blocks.removeTree)
+  const removeInstance = useChange('blocks', blocks.removeInstance)
   const completeAll = useChange('blocks', async (targets: Target[]) => {
     for (const { block, slot } of targets) {
       if (slot) {
@@ -36,6 +37,8 @@ export function useBlockActions() {
     /** Deletes a block. Its sub-blocks stay as ordinary blocks */
     remove: (block: Block) => remove(block.id),
     removeTree: (block: Block) => removeTree(block.id),
+    /** Takes an instance that was added by hand off its day */
+    removeInstance: (block: Block, slot: Slot) => removeInstance(block.id, slot),
     completeAll,
   }
 }

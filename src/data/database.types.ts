@@ -389,6 +389,7 @@ export type Database = {
       }
       occurrences: {
         Row: {
+          added: boolean
           block_id: string
           created_at: string
           duration_minutes: number | null
@@ -404,6 +405,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          added?: boolean
           block_id: string
           created_at?: string
           duration_minutes?: number | null
@@ -418,6 +420,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          added?: boolean
           block_id?: string
           created_at?: string
           duration_minutes?: number | null

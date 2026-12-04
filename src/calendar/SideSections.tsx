@@ -2,6 +2,8 @@ import { ChevronDown } from 'lucide-react'
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Block } from '@/data/blocks'
 import { cn } from '@/lib/utils'
+import { carriesBlock, droppedBlock } from '@/planning/dragData'
+import { Button } from '@/components/ui/button'
 import { CompleteButton } from './CompleteButton'
 import type { Placement } from './occurrences'
 
@@ -117,11 +119,23 @@ function List({
   )
 }
 
+/** For planning: the section then also takes blocks, dropped or placed on it */
+export interface DropTarget {
+  /** Whether a block waits to be placed */
+  placing: boolean
+  onPlace: () => void
+  onDropBlock: (blockId: string) => void
+}
+
 /** Blocks with dates but no times. Above the hours on phones, beside them on larger screens */
-export function NoFixedSchedule({ items, ...actions }: { items: SideItem[] } & Actions) {
-  // With none, the hours take the whole height
-  if (items.length === 0) return null
-  return (
+export function NoFixedSchedule({
+  items,
+  target,
+  ...actions
+}: { items: SideItem[]; target?: DropTarget } & Actions) {
+  // With none, the hours take the whole height. While planning it stays, to be dropped on
+  if (items.length === 0 && !target) return null
+  const section = (
     <Collapsible
       title="No Fixed Schedule"
       count={items.length}
@@ -135,7 +149,35 @@ export function NoFixedSchedule({ items, ...actions }: { items: SideItem[] } & A
         className="max-h-[calc(3*2.25rem+0.5rem)] md:max-h-72"
         {...actions}
       />
+      {target &&
+        (target.placing ? (
+          <Button variant="outline" className="mt-1 w-full border-dashed" onClick={target.onPlace}>
+            Place here, without a time
+          </Button>
+        ) : (
+          <p className="px-2 py-1 text-xs text-muted-foreground">
+            Drop a block here to put it on this day without a time.
+          </p>
+        ))}
     </Collapsible>
+  )
+  if (!target) return section
+
+  return (
+    <div
+      data-testid="unfixed-target"
+      onDragOver={(event) => {
+        if (carriesBlock(event.dataTransfer)) event.preventDefault()
+      }}
+      onDrop={(event) => {
+        const id = droppedBlock(event.dataTransfer)
+        if (!id) return
+        event.preventDefault()
+        target.onDropBlock(id)
+      }}
+    >
+      {section}
+    </div>
   )
 }
 

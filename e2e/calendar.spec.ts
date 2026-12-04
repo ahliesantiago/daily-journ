@@ -443,3 +443,61 @@ test.describe('weekly view', () => {
     })
   })
 })
+
+test.describe('planning', () => {
+  const rows = [
+    row({ id: 'm', title: 'Buy milk', start_date: null, end_date: null }),
+    row({
+      id: 'a',
+      title: 'Dentist',
+      start_time: '09:00:00',
+      end_time: '10:00:00',
+      time_zone: 'UTC',
+    }),
+  ]
+
+  test('drags a block from the list onto the day', async ({ page, isMobile }, testInfo) => {
+    test.skip(isMobile, 'phones tap to place')
+    const saved: NonNullable<FakeData['saved']> = []
+    await signIn(page, `/planning?date=${day}`, { blocks: rows, saved })
+    const item = page.getByRole('list', { name: 'Available blocks' }).getByRole('listitem')
+    await expect(item).toContainText('Buy milk')
+    await expect(page.getByRole('button', { name: /^Dentist/ })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('planning.png') })
+
+    // 9:00 is at the top of the hours. Drops two hours below it
+    const nine = (await page.getByRole('button', { name: /^Dentist/ }).boundingBox())!
+    const grid = page.getByTestId('day-grid')
+    const box = (await grid.boundingBox())!
+    await item.dragTo(grid, { targetPosition: { x: 40, y: nine.y - box.y + 2 * 56 + 3 } })
+
+    await expect.poll(() => saved.length).toBe(1)
+    expect(saved[0]!.body).toMatchObject({
+      start_date: day,
+      start_time: '11:00',
+      end_time: '11:30',
+    })
+  })
+
+  test('places a block by tapping it, then a time', async ({ page, isMobile }, testInfo) => {
+    const saved: NonNullable<FakeData['saved']> = []
+    await signIn(page, `/planning?date=${day}`, { blocks: rows, saved })
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Blocks (1)' }).click()
+      await expect(page.getByRole('dialog', { name: 'Blocks to plan' })).toBeVisible()
+      await page.waitForTimeout(300)
+      await page.screenshot({ path: testInfo.outputPath('sheet.png') })
+    }
+    await page.getByRole('button', { name: /^Buy milk/ }).click()
+    await expect(page.getByRole('status', { name: 'Placing' })).toContainText('Buy milk')
+
+    // Over the Dentist block, which lets the tap through while placing
+    await page
+      .getByRole('button', { name: /^Dentist/ })
+      .click({ force: true, position: { x: 30, y: 10 } })
+
+    await expect.poll(() => saved.length).toBe(1)
+    expect(saved[0]!.body).toMatchObject({ start_date: day, start_time: '09:00' })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+})
