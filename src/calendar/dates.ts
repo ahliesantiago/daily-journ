@@ -38,3 +38,42 @@ export function formatMinutes(minutes: number) {
 
 export const formatHour = (hour: number) =>
   new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: 'numeric' })
+
+/** The same day some months away, or that month's last day when it is shorter */
+export function addMonths(day: string, count: number) {
+  const date = parseDay(day)
+  const target = new Date(date.getFullYear(), date.getMonth() + count, 1)
+  const last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate()
+  target.setDate(Math.min(date.getDate(), last))
+  return toDay(target)
+}
+
+export const monthTitle = (day: string) =>
+  parseDay(day).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+
+export const shortWeekday = (day: string) =>
+  parseDay(day).toLocaleDateString(undefined, { weekday: 'short' })
+
+/** The first day of the week a day is in */
+export function startOfWeek(day: string, weekStartsOn: 'monday' | 'sunday') {
+  const weekday = parseDay(day).getDay()
+  return addDays(day, -(weekStartsOn === 'monday' ? (weekday + 6) % 7 : weekday))
+}
+
+/** The days a month's grid shows: whole weeks that cover the month */
+export function monthGrid(day: string, weekStartsOn: 'monday' | 'sunday') {
+  const month = day.slice(0, 7)
+  const days: string[] = []
+  let current = startOfWeek(`${month}-01`, weekStartsOn)
+  do {
+    for (let index = 0; index < 7; index += 1) {
+      days.push(current)
+      current = addDays(current, 1)
+    }
+  } while (current.slice(0, 7) === month)
+  return days
+}
+
+/** `count` days from `first` */
+export const daysFrom = (first: string, count: number) =>
+  Array.from({ length: count }, (_, index) => addDays(first, index))

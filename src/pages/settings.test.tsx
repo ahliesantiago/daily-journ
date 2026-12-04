@@ -136,6 +136,18 @@ describe('Settings', () => {
       )
     })
 
+    it('starts weeks on Monday, and saves another day', async () => {
+      await open()
+      const select = screen.getByLabelText('Week starts on')
+      expect(select).toHaveValue('monday')
+
+      fireEvent.change(select, { target: { value: 'sunday' } })
+
+      await vi.waitFor(() =>
+        expect(settingsData.saveSettings).toHaveBeenCalledWith({ weekStartsOn: 'sunday' }),
+      )
+    })
+
     it('previews the choice', async () => {
       settingsData.getSettings.mockResolvedValue({ ...testSettings, completedDisplay: 'hide' })
       renderApp('/settings')

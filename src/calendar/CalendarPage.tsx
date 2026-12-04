@@ -4,7 +4,9 @@ import { Button } from '@/components/ui/button'
 import { Page } from '@/pages/Page'
 import { calendar } from '@/pages/pages'
 import { isDay, toDay } from './dates'
+import { AgendaView } from './AgendaView'
 import { DailyView } from './DailyView'
+import { MonthlyView } from './MonthlyView'
 
 const views = [
   { value: 'daily', label: 'Daily' },
@@ -51,14 +53,30 @@ export function CalendarPage() {
         ))}
       </div>
       {listsError && <p role="alert">{listsError.message}</p>}
-      {view === 'daily' ? (
+      {view === 'daily' && (
         <DailyView day={day} onDayChange={(next) => update({ date: next })} lists={lists} />
-      ) : (
+      )}
+      {view === 'monthly' && (
+        <MonthlyView
+          day={day}
+          onDayChange={(next) => update({ date: next })}
+          onOpenDay={(next) => update({ view: 'daily', date: next })}
+          lists={lists}
+        />
+      )}
+      {view === 'agenda' && (
+        <AgendaView
+          // Starts at 30 days again from a new date
+          key={day}
+          day={day}
+          onDayChange={(next) => update({ date: next })}
+          lists={lists}
+        />
+      )}
+      {view === 'weekly' && (
         <div className="max-w-2xl rounded-xl border bg-card p-6">
           <p className="font-medium">Coming soon</p>
-          <p className="mt-1 text-muted-foreground">
-            The {views.find((item) => item.value === view)?.label} view arrives in a later step.
-          </p>
+          <p className="mt-1 text-muted-foreground">The Weekly view arrives next.</p>
         </div>
       )}
     </Page>

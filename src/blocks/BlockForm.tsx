@@ -80,7 +80,10 @@ export function BlockForm({
   onCancel,
 }: {
   block?: Block
-  /** For a new block: when it starts, as YYYY-MM-DDTHH:mm. The end follows from the default duration */
+  /**
+   * For a new block: when it starts, as YYYY-MM-DDTHH:mm. The end follows from the default
+   * duration. A date alone gives a block with no specific time
+   */
   startAt?: string
   lists: TemplateLists
   /** Minutes. Fills in the end when a start is set */
@@ -97,7 +100,8 @@ export function BlockForm({
   const [habitDirection, setHabitDirection] = useState(block?.habit_direction ?? 'positive')
   const [priorityId, setPriorityId] = useState(block?.priority_id ?? noPriority?.id ?? '')
   // A block with a date but no time takes part of the day, not a set time
-  const [noTime, setNoTime] = useState(Boolean(block?.start_date && !block.start_time))
+  const dateOnly = !block && startAt?.length === 10
+  const [noTime, setNoTime] = useState(dateOnly || Boolean(block?.start_date && !block.start_time))
   // A postponed block has times but no date. They are kept until it gets a new start
   const [kept, setKept] = useState(
     block && !block.start_date && block.start_time
@@ -110,7 +114,7 @@ export function BlockForm({
   const [end, setEnd] = useState(
     block
       ? join(block.end_date ?? (block.end_time ? block.start_date : null), block.end_time)
-      : startAt
+      : startAt && !dateOnly
         ? addMinutes(startAt, defaultDuration)
         : '',
   )

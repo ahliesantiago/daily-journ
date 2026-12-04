@@ -1,15 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { statusClass, type BlockStatus } from '@/blocks/statusStyles'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { blocks, type Block } from '@/data/blocks'
-import { defaultSettings, type Settings } from '@/data/settings'
+import { defaultSettings } from '@/data/settings'
 import { useSettings } from '@/data/useSettings'
 import { cn } from '@/lib/utils'
-import { colorClass } from '@/templates/colors'
+import { blockLook, isHidden } from './look'
 import { BlockDialog, type BlockDialogState } from './BlockDialog'
 import type { Change, Scope } from './changes'
 import { useCollapsed } from './collapsed'
@@ -19,9 +18,10 @@ import { DayGrid, type GridItem } from './DayGrid'
 import { carried } from './follow'
 import { placementsOnDay, type Placement } from './occurrences'
 import { ScopeDialog } from './ScopeDialog'
-import { progressOf, unfinishedWithin, type Target } from './subBlocks'
+import { progressOf } from './subBlocks'
 import { NoFixedSchedule, Unscheduled, type SideItem } from './SideSections'
 import { useBlockActions } from './useBlockActions'
+import { useCompletion } from './useCompletion'
 import { useFamily } from './useFamily'
 import { useNow } from './useNow'
 
@@ -43,12 +43,6 @@ function preview(placement: Placement, change: Change): Placement {
 /** Without a priority, a block counts as the least important */
 const unranked = 999
 
-const displayKeys = {
-  completed: 'completedDisplay',
-  skipped: 'skippedDisplay',
-  cancelled: 'cancelledDisplay',
-} as const satisfies Record<BlockStatus, keyof Settings>
-
 export function DailyView({
   day,
   onDayChange,
@@ -68,9 +62,8 @@ export function DailyView({
   const [saveError, setSaveError] = useState('')
   const actions = useBlockActions()
   const family = useFamily(day)
+  const completion = useCompletion(settings.defaultDurationMinutes)
   const { isCollapsed, toggle: collapse } = useCollapsed(settings.subblocksCollapsed)
-  /** A block waiting to hear whether its sub-blocks are completed with it */
-  const [completing, setCompleting] = useState<{ target: Target; others: Target[] } | null>(null)
 
   const dayQuery = useQuery({
     queryKey: ['blocks', 'day', day],
@@ -85,22 +78,9 @@ export function DailyView({
   const ranks = new Map(lists?.priorities.map((priority) => [priority.id, priority.position]))
   const rankOf = (block: Block) => (block.priority_id && ranks.get(block.priority_id)) || unranked
 
-  /** The classes for a block with a status: its colors, and how the settings say it looks */
-  function look(block: Block, status: string | null) {
-    const category = lists?.categories.find((item) => block.category_ids.includes(item.id))
-    const colors = category ? colorClass(category.color) : 'bg-primary/15 text-foreground'
-    const base = `${colors} border-black/10 dark:border-white/10`
-    if (!status) return base
-
-    const display = settings[displayKeys[status as BlockStatus]]
-    // A hidden block that is shown anyway looks set aside
-    const faded = statusClass(display === 'hide' ? 'gray_out' : display, status as BlockStatus)
-    return `${base} ${faded}`
-  }
-
-  const isHidden = (status: string | null) =>
-    Boolean(status && settings[displayKeys[status as BlockStatus]] === 'hide')
-  const shown = (status: string | null) => showHidden || !isHidden(status)
+  const look = (block: Block, status: string | null) => blockLook(block, status, lists, settings)
+  const hidden = (status: string | null) => isHidden(settings, status)
+  const shown = (status: string | null) => showHidden || !hidden(status)
 
   const placements = (dayQuery.data ?? []).flatMap((block) =>
     placementsOnDay(block, day, settings.defaultDurationMinutes),
@@ -110,8 +90,8 @@ export function DailyView({
   const unscheduledStatus = (block: Block) =>
     block.recurrence_kind === 'none' ? block.status : null
   const hiddenCount =
-    placements.filter(({ status }) => isHidden(status)).length +
-    unscheduled.filter((block) => isHidden(unscheduledStatus(block))).length
+    placements.filter(({ status }) => hidden(status)).length +
+    unscheduled.filter((block) => hidden(unscheduledStatus(block))).length
 
   const parentName = (block: Block) =>
     family.directory.find((entry) => entry.id === block.parent_id)?.title
@@ -202,24 +182,8 @@ export function DailyView({
     else void save(placement, change, 'all')
   }
 
-  function toggle(block: Block, placement: Placement | undefined, done: boolean) {
-    const target = { block, slot: placement?.slot ?? null }
-    const others = unfinishedWithin(
-      family.subBlocks,
-      block.id,
-      day,
-      settings.defaultDurationMinutes,
-    )
-    if (!done && others.length > 0) setCompleting({ target, others })
-    else void attempt(() => actions.setStatus(block, target.slot, done ? null : 'completed'))
-  }
-
-  function complete(withSubBlocks: boolean) {
-    if (!completing) return
-    const { target, others } = completing
-    setCompleting(null)
-    void attempt(() => actions.completeAll(withSubBlocks ? [target, ...others] : [target]))
-  }
+  const toggle = (block: Block, placement: Placement | undefined, done: boolean) =>
+    void completion.toggle(block, placement, day, done)
 
   const sideActions = {
     onOpen: ({ block, placement }: SideItem) => setDialog({ mode: 'edit', block, placement }),
@@ -281,9 +245,9 @@ export function DailyView({
           </label>
         )}
       </div>
-      {saveError && (
+      {(saveError || completion.error) && (
         <p role="alert" className="mb-3 text-sm text-destructive">
-          {saveError}
+          {saveError || completion.error}
         </p>
       )}
       <div className="calendar-layout">
@@ -320,12 +284,7 @@ export function DailyView({
         day={day}
         onChange={setDialog}
       />
-      <CompleteDialog
-        open={completing !== null}
-        title={completing?.target.block.title ?? ''}
-        onChoose={complete}
-        onCancel={() => setCompleting(null)}
-      />
+      <CompleteDialog {...completion.dialog} />
       <ScopeDialog
         open={asking}
         title={pending?.placement.block.title ?? ''}

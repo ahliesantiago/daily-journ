@@ -509,6 +509,7 @@ export type Database = {
           theme_color: string
           updated_at: string
           user_id: string
+          week_starts_on: string
         }
         ComputedFields: never
         Insert: {
@@ -522,6 +523,7 @@ export type Database = {
           theme_color?: string
           updated_at?: string
           user_id?: string
+          week_starts_on?: string
         }
         Update: {
           cancelled_display?: string
@@ -534,6 +536,7 @@ export type Database = {
           theme_color?: string
           updated_at?: string
           user_id?: string
+          week_starts_on?: string
         }
         Relationships: []
       }

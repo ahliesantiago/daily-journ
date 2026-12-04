@@ -2,6 +2,8 @@ import { defaultDisplays, type Display } from '@/blocks/statusStyles'
 import type { ThemeColor } from '@/theme/theme'
 import { getSupabase } from './supabase'
 
+export type WeekStart = 'monday' | 'sunday'
+
 export interface Settings {
   defaultDurationMinutes: number
   themeColor: ThemeColor
@@ -10,6 +12,7 @@ export interface Settings {
   cancelledDisplay: Display
   /** Whether the Daily view starts with sub-blocks tucked into their parent */
   subblocksCollapsed: boolean
+  weekStartsOn: WeekStart
 }
 
 /** What applies until a setting is changed. The database uses the same values */
@@ -20,6 +23,7 @@ export const defaultSettings: Settings = {
   skippedDisplay: defaultDisplays.skipped,
   cancelledDisplay: defaultDisplays.cancelled,
   subblocksCollapsed: true,
+  weekStartsOn: 'monday',
 }
 
 export const fallbackDuration = defaultSettings.defaultDurationMinutes
@@ -37,6 +41,7 @@ export async function getSettings(): Promise<Settings> {
     skippedDisplay: data.skipped_display as Display,
     cancelledDisplay: data.cancelled_display as Display,
     subblocksCollapsed: data.subblocks_collapsed,
+    weekStartsOn: data.week_starts_on as WeekStart,
   }
 }
 
@@ -49,6 +54,7 @@ export async function saveSettings(changes: Partial<Settings>) {
     skipped_display: changes.skippedDisplay,
     cancelled_display: changes.cancelledDisplay,
     subblocks_collapsed: changes.subblocksCollapsed,
+    week_starts_on: changes.weekStartsOn,
   }
   // Leaves out what wasn't given, so those keep their saved value
   const defined = Object.fromEntries(

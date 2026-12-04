@@ -144,23 +144,24 @@ function toBlock({
 
 export const blocks = {
   /**
-   * The blocks that can appear on a day: one-time blocks whose dates include it, and blocks
-   * that repeat on a schedule from before it. The calendar then works out which fall on it
+   * The blocks that can appear between two days: one-time blocks whose dates reach into them,
+   * and blocks that repeat on a schedule from before the end. The calendar works out where
+   * each one falls
    */
-  listForDay: async (day: string): Promise<Block[]> => {
-    const from = () => db().from('blocks').select(withLinks)
+  listForRange: async (first: string, last: string): Promise<Block[]> => {
+    const from = () => db().from('blocks').select(withLinks).eq('recurrence_kind', 'none')
     const [spanning, single, repeating] = await Promise.all([
-      from().eq('recurrence_kind', 'none').lte('start_date', day).gte('end_date', day),
-      from().eq('recurrence_kind', 'none').eq('start_date', day).is('end_date', null),
+      from().lte('start_date', last).gte('end_date', first),
+      from().is('end_date', null).gte('start_date', first).lte('start_date', last),
       db()
         .from('blocks')
         .select(`${withLinks}, occurrences(*)`)
         .eq('recurrence_kind', 'schedule')
-        .lte('start_date', day)
-        .or(`repeat_until.is.null,repeat_until.gte.${day}`)
+        .lte('start_date', last)
+        .or(`repeat_until.is.null,repeat_until.gte.${first}`)
         // Limits the changed days that come along, not the blocks
-        .gte('occurrences.occurs_on', addDays(day, -lookBack))
-        .lte('occurrences.occurs_on', day),
+        .gte('occurrences.occurs_on', addDays(first, -lookBack))
+        .lte('occurrences.occurs_on', last),
     ])
     const found = new Map<string, Block>()
     for (const result of [spanning, single, repeating]) {
@@ -168,6 +169,8 @@ export const blocks = {
     }
     return [...found.values()]
   },
+  /** The blocks that can appear on a day */
+  listForDay: (day: string): Promise<Block[]> => blocks.listForRange(day, day),
   /** Newest first. Unscheduled blocks are the ones without a date */
   list: async (filter: BlockFilter): Promise<Block[]> => {
     let query = db()

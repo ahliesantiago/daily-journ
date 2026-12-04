@@ -8,7 +8,7 @@ import {
   type Display,
 } from '@/blocks/statusStyles'
 import { forgetCollapsed } from '@/calendar/collapsed'
-import { saveSettings, type Settings } from '@/data/settings'
+import { saveSettings, type Settings, type WeekStart } from '@/data/settings'
 import { cn } from '@/lib/utils'
 
 const rows: { status: BlockStatus; key: keyof Settings }[] = [
@@ -79,6 +79,20 @@ export function CalendarSection({ settings }: { settings: Settings }) {
           </div>
         ))}
         <div className="grid items-center gap-2 border-t pt-3 sm:grid-cols-[10rem_12rem_1fr]">
+          <label htmlFor={`${id}-week`} className="text-sm font-medium">
+            Week starts on
+          </label>
+          <select
+            id={`${id}-week`}
+            value={settings.weekStartsOn}
+            onChange={(event) => void change({ weekStartsOn: event.target.value as WeekStart })}
+            className="h-9 w-full rounded-md border border-input bg-card px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm"
+          >
+            <option value="monday">Monday</option>
+            <option value="sunday">Sunday</option>
+          </select>
+        </div>
+        <div className="grid items-center gap-2 sm:grid-cols-[10rem_12rem_1fr]">
           <label htmlFor={`${id}-sub-blocks`} className="text-sm font-medium">
             Sub-blocks start
           </label>

@@ -313,3 +313,36 @@ test('takes sub-blocks along when their parent is dragged', async ({ page, isMob
     { start_time: '09:00', end_time: '09:30' },
   ])
 })
+
+test('shows the month and the agenda in a real browser', async ({ page, isMobile }, testInfo) => {
+  const at = (start_time: string, end_time: string) => ({ start_time, end_time, time_zone: 'UTC' })
+  const month = [
+    row({ id: 'a', title: 'Dentist appointment', ...at('09:00:00', '10:30:00') }),
+    row({ id: 'b', title: 'Call mum', ...at('11:00:00', '11:30:00') }),
+    row({ id: 'c', title: 'Water plants' }),
+    row({ id: 'e', title: 'Lunch', ...at('12:00:00', '13:00:00') }),
+    row({ id: 'd', title: 'Trip', start_date: '2026-12-10', end_date: '2026-12-11' }),
+  ]
+  await signIn(page, `/calendar?view=monthly&date=${day}`, { blocks: month })
+  const grid = page.getByRole('list', { name: 'December 2026' })
+  await expect(grid).toBeVisible()
+  if (isMobile)
+    await expect(page.getByRole('region', { name: 'Selected day' })).toContainText('Lunch')
+  else await expect(grid.getByText('+1 more')).toBeVisible()
+
+  // The grid fits the screen
+  const box = (await grid.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  await page.screenshot({ path: testInfo.outputPath('month.png'), fullPage: true })
+
+  await page.getByRole('button', { name: 'Agenda' }).click()
+  await expect(page.getByRole('list', { name: /December 7, 2026/ })).toContainText('Dentist')
+  await expect(page.getByRole('button', { name: 'Agenda' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Monthly' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
+  // Lets the buttons finish changing color before the picture
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: testInfo.outputPath('agenda.png'), fullPage: true })
+})

@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(9);
+select plan(11);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a', 'a@example.com');
 
@@ -50,6 +50,17 @@ select throws_ok(
   '23502',
   null,
   'a display choice cannot be empty'
+);
+
+update public.settings set week_starts_on = 'sunday';
+select is(
+  (select week_starts_on from public.settings), 'sunday', 'weeks can start on Sunday'
+);
+select throws_ok(
+  $$ update public.settings set week_starts_on = 'friday' $$,
+  '23514',
+  null,
+  'weeks start on Monday or Sunday'
 );
 
 select * from finish();

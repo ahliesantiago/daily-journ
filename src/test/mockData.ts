@@ -45,6 +45,7 @@ export const templatesData = {
 export const blocksData = {
   ...table(),
   listForDay: vi.fn(),
+  listForRange: vi.fn(),
   patch: vi.fn(),
   saveOccurrence: vi.fn(),
   changeSeries: vi.fn(),
@@ -69,6 +70,7 @@ export const settingsData = {
     skippedDisplay: 'cross_out',
     cancelledDisplay: 'gray_out',
     subblocksCollapsed: true,
+    weekStartsOn: 'monday',
   },
 }
 
@@ -80,6 +82,7 @@ export const testSettings = {
   skippedDisplay: 'cross_out',
   cancelledDisplay: 'gray_out',
   subblocksCollapsed: true,
+  weekStartsOn: 'monday',
 }
 
 /** Stands in for `src/data/suggestions` */
