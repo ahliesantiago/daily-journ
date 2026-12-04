@@ -1,0 +1,183 @@
+import { useQuery } from '@tanstack/react-query'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useState } from 'react'
+import { childrenOf } from '@/blocks/family'
+import { describeRecurrence } from '@/blocks/recurrence'
+import type { TemplateLists } from '@/blocks/useTemplateLists'
+import { BlockDialog, type BlockDialogState } from '@/calendar/BlockDialog'
+import { CompleteButton } from '@/calendar/CompleteButton'
+import { CompleteDialog } from '@/calendar/CompleteDialog'
+import { addDays, longDay, toDay } from '@/calendar/dates'
+import { useCompletion } from '@/calendar/useCompletion'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { blocks, type Block } from '@/data/blocks'
+import { defaultSettings } from '@/data/settings'
+import { useSettings } from '@/data/useSettings'
+import { cn } from '@/lib/utils'
+import { Counter } from './Counter'
+import { dueOn, habitTypeOf, standing } from './habit'
+import { useLogging, useProgress } from './useProgress'
+
+/**
+ * The habits of a day, with their counts and sub-habits. It keeps to itself, so the
+ * Journal can show it too
+ */
+export function HabitsList({ lists }: { lists: TemplateLists }) {
+  const today = toDay(new Date())
+  const [day, setDay] = useState(today)
+  const settings = useSettings().data ?? defaultSettings
+  const habitType = habitTypeOf(lists.types)
+  const habits = useQuery({
+    queryKey: ['blocks', 'habits', day],
+    queryFn: () => blocks.listByType(habitType!, day),
+    enabled: habitType !== undefined,
+  })
+  const directory = useQuery({ queryKey: ['blocks', 'directory'], queryFn: blocks.directory })
+  const progress = useProgress(day, day, settings.weekStartsOn)
+  const completion = useCompletion(settings.defaultDurationMinutes)
+  const log = useLogging(habitType)
+  const [dialog, setDialog] = useState<BlockDialogState | null>(null)
+  const [error, setError] = useState('')
+
+  const due = (habits.data ?? []).filter((block) => dueOn(block, day, progress.data ?? []))
+  const stand = (block: Block) =>
+    standing(block, day, progress.data ?? [], habitType, settings.weekStartsOn)
+  // A habit inside another listed habit is shown under it
+  const roots = due.filter((block) => !due.some((other) => other.id === block.parent_id))
+
+  async function toggle(block: Block) {
+    const { marked, done, placements } = stand(block)
+    setError('')
+    try {
+      if (marked) return await log(block, day, { amount: done ? 0 : 1 })
+      const open =
+        placements.find((item) => (item.status === 'completed') === done) ?? placements[0]
+      await completion.toggle(block, open, day, done)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Something went wrong')
+    }
+  }
+
+  function row(block: Block) {
+    const { tracking, amount, done, placements } = stand(block)
+    const subHabits = childrenOf(due, block.id)
+    const parent = directory.data?.find((entry) => entry.id === block.parent_id)
+    const nested = due.some((other) => other.id === block.parent_id)
+    // Habits to kick are counted, not completed. Counts over a week or month complete themselves
+    const checkable =
+      !tracking?.negative &&
+      !(tracking && tracking.period !== 'day') &&
+      !(block.recurrence_kind === 'per_period' && placements.length === 0)
+    const details = [
+      tracking?.negative ? 'To kick' : null,
+      describeRecurrence(block, lists.frequencies),
+      parent && !nested && `in ${parent.title}`,
+      subHabits.length > 0 &&
+        `${subHabits.filter((child) => stand(child).done).length}/${subHabits.length} sub-habits, ${block.parent_rule === 'any' ? 'any one' : 'all'} needed`,
+    ].filter(Boolean)
+
+    return (
+      <li key={block.id} className="rounded-xl border bg-card p-3">
+        <div className="flex items-start gap-3">
+          {checkable ? (
+            <CompleteButton
+              title={block.title}
+              done={done}
+              onToggle={() => void toggle(block)}
+              className="mt-0.5 size-6"
+            />
+          ) : (
+            <span aria-hidden className="size-6 shrink-0" />
+          )}
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <button
+              type="button"
+              onClick={() => setDialog({ mode: 'edit', block, placement: placements[0] })}
+              className={cn(
+                'self-start rounded text-left font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+                done && checkable && 'text-muted-foreground line-through',
+              )}
+            >
+              {block.title}
+            </button>
+            {details.length > 0 && (
+              <p className="text-sm text-muted-foreground">{details.join(' · ')}</p>
+            )}
+            {tracking && (
+              <Counter
+                block={block}
+                day={day}
+                tracking={tracking}
+                amount={amount}
+                habitType={habitType}
+              />
+            )}
+          </div>
+        </div>
+        {subHabits.length > 0 && (
+          <ul aria-label={`Sub-habits of ${block.title}`} className="mt-2 ml-6 flex flex-col gap-2">
+            {subHabits.map(row)}
+          </ul>
+        )}
+      </li>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Previous day"
+          onClick={() => setDay(addDays(day, -1))}
+        >
+          <ChevronLeft aria-hidden />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Next day"
+          onClick={() => setDay(addDays(day, 1))}
+        >
+          <ChevronRight aria-hidden />
+        </Button>
+        <Button variant="outline" disabled={day === today} onClick={() => setDay(today)}>
+          Today
+        </Button>
+        <Input
+          type="date"
+          aria-label="Habits on"
+          value={day}
+          onChange={(event) => event.target.value && setDay(event.target.value)}
+          className="w-auto min-w-0"
+        />
+      </div>
+      <h2 className="text-lg font-medium">{longDay(day)}</h2>
+      {(error || completion.error) && (
+        <p role="alert" className="text-sm text-destructive">
+          {error || completion.error}
+        </p>
+      )}
+      {habits.isError && <p role="alert">{habits.error.message}</p>}
+      {habits.isPending && <p className="text-muted-foreground">Loading…</p>}
+      {habits.isSuccess &&
+        (roots.length === 0 ? (
+          <p className="text-muted-foreground">No habits on this day.</p>
+        ) : (
+          <ul aria-label="Habits" className="flex flex-col gap-2">
+            {roots.map(row)}
+          </ul>
+        ))}
+      <BlockDialog
+        state={dialog}
+        lists={lists}
+        defaultDuration={settings.defaultDurationMinutes}
+        day={day}
+        onChange={setDialog}
+      />
+      <CompleteDialog {...completion.dialog} />
+    </div>
+  )
+}

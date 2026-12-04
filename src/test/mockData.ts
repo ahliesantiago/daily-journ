@@ -60,6 +60,10 @@ export const blocksData = {
   addInstance: vi.fn(),
   removeInstance: vi.fn(),
   listByIds: vi.fn(),
+  listByType: vi.fn(),
+  listProgress: vi.fn(),
+  addProgress: vi.fn(),
+  setProgress: vi.fn(),
 }
 
 export const relationsData = { list: vi.fn(), add: vi.fn(), remove: vi.fn() }

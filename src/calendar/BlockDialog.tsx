@@ -4,6 +4,8 @@ import { BlockForm } from '@/blocks/BlockForm'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { blocks, type Block } from '@/data/blocks'
+import { DialogProgress } from '@/habits/DialogProgress'
+import { habitTypeOf } from '@/habits/habit'
 import { useChange } from '@/templates/helpers'
 import { dayOf, timeOf, type Placement } from './occurrences'
 import { openBlock } from './openBlock'
@@ -71,6 +73,13 @@ function Content({
           onDone={close}
         />
       )}
+      {editing && (
+        <DialogProgress
+          block={editing.block}
+          day={editing.placement?.slot?.on ?? day}
+          lists={lists}
+        />
+      )}
       {state.mode === 'new' && state.parent && (
         <p className="mb-4 text-sm text-muted-foreground">Inside “{state.parent.title}”</p>
       )}
@@ -94,6 +103,7 @@ function Content({
           day={day}
           onOpen={(id) => void open(id)}
           onNewSubBlock={() => newSubBlock(editing.block, editing.placement)}
+          habitType={habitTypeOf(lists.types)}
         />
       )}
       {error && (

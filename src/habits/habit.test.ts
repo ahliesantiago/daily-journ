@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest'
+import type { Block, Progress } from '@/data/blocks'
+import {
+  amountFor,
+  describeAmount,
+  dueOn,
+  meetsRule,
+  overLimit,
+  progressWindow,
+  reached,
+  shortAmount,
+  standing,
+  trackingOf,
+} from './habit'
+
+const day = '2026-12-09'
+
+const habit = (changes: object = {}) =>
+  ({
+    id: 'h',
+    type_id: 'habits',
+    habit_direction: 'positive',
+    start_date: null,
+    end_date: null,
+    start_time: null,
+    end_time: null,
+    status: null,
+    pane_position: null,
+    recurrence_kind: 'none',
+    recurrence_rule: null,
+    repeat_until: null,
+    completion_kind: 'simple',
+    goal_amount: null,
+    goal_unit: null,
+    times_per_period: null,
+    period: null,
+    ...changes,
+  }) as unknown as Block
+
+const goal = { completion_kind: 'goal', goal_amount: 10, goal_unit: 'minutes' }
+const weekly = { recurrence_kind: 'per_period', times_per_period: 3, period: 'week' }
+const kick = { habit_direction: 'negative' }
+const log = (logged_on: string, amount: number, block_id = 'h'): Progress => ({
+  block_id,
+  logged_on,
+  amount,
+})
+
+describe('what is counted', () => {
+  it('is a goal by the day', () => {
+    expect(trackingOf(habit(goal), 'habits')).toEqual({
+      target: 10,
+      unit: 'minutes',
+      period: 'day',
+      negative: false,
+    })
+  })
+
+  it('is the times per period', () => {
+    expect(trackingOf(habit(weekly), 'habits')).toMatchObject({ target: 3, period: 'week' })
+  })
+
+  it('is every occurrence of a habit to kick, with a goal as its limit', () => {
+    expect(trackingOf(habit(kick), 'habits')).toMatchObject({ target: null, negative: true })
+    expect(trackingOf(habit({ ...kick, ...goal }), 'habits')).toMatchObject({
+      target: 10,
+      negative: true,
+    })
+  })
+
+  it('is nothing for a block that is simply completed', () => {
+    expect(trackingOf(habit(), 'habits')).toBeNull()
+    // A direction only means something for habits
+    expect(trackingOf(habit({ ...kick, type_id: 'tasks' }), 'habits')).toBeNull()
+  })
+})
+
+describe('amounts', () => {
+  const rows = [log('2026-12-07', 1), log(day, 0.1), log(day, 0.2, 'other'), log('2026-12-02', 5)]
+
+  it('add up over the day, week or month', () => {
+    expect(amountFor('h', rows, 'day', day, 'monday')).toBe(0.1)
+    expect(amountFor('h', rows, 'week', day, 'monday')).toBe(1.1)
+    expect(amountFor('h', rows, 'month', day, 'monday')).toBe(6.1)
+  })
+
+  it('are read for a window that covers every period', () => {
+    expect(progressWindow('2026-12-01', '2026-12-01', 'monday')).toEqual({
+      first: '2026-11-30',
+      last: '2026-12-31',
+    })
+    expect(progressWindow('2026-12-31', '2026-12-31', 'monday')).toEqual({
+      first: '2026-12-01',
+      last: '2027-01-03',
+    })
+  })
+
+  it('are described against their goal or limit', () => {
+    const toward = trackingOf(habit(goal), 'habits')!
+    const limited = trackingOf(habit({ ...kick, ...goal }), 'habits')!
+
+    expect(describeAmount(4, toward)).toBe('4 of 10 minutes today')
+    expect(describeAmount(2, trackingOf(habit(kick), 'habits')!)).toBe('2 times today')
+    expect(describeAmount(12, limited)).toBe('12 minutes today, limit 10')
+    expect(reached(10, toward)).toBe(true)
+    expect(reached(10, limited)).toBe(false)
+    expect(overLimit(10, limited)).toBe(false)
+    expect(overLimit(11, limited)).toBe(true)
+    expect(shortAmount(4, toward)).toBe('4/10')
+    expect(shortAmount(2, limited)).toBe('×2')
+  })
+})
+
+describe('habits of a day', () => {
+  it('are the ones falling on it, without a set day, or recorded on it', () => {
+    const monday = {
+      start_date: '2026-12-07',
+      recurrence_kind: 'schedule',
+      recurrence_rule: 'FREQ=WEEKLY;BYDAY=MO',
+    }
+    expect(dueOn(habit(monday), '2026-12-14', [])).toBe(true)
+    expect(dueOn(habit(monday), day, [])).toBe(false)
+    expect(dueOn(habit(monday), day, [log(day, 1)])).toBe(true)
+    expect(dueOn(habit(weekly), day, [])).toBe(true)
+    expect(dueOn(habit({ recurrence_kind: 'general' }), day, [])).toBe(true)
+    expect(dueOn(habit(), day, [])).toBe(true)
+    expect(dueOn(habit({ status: 'completed' }), day, [])).toBe(false)
+    expect(dueOn(habit({ ...weekly, start_date: '2027-01-01' }), day, [])).toBe(false)
+    expect(dueOn(habit({ ...weekly, repeat_until: '2026-12-01' }), day, [])).toBe(false)
+  })
+
+  it('are done by their status or by reaching their count', () => {
+    expect(standing(habit({ status: 'completed' }), day, [], 'habits', 'monday').done).toBe(true)
+    expect(standing(habit(weekly), day, [log('2026-12-07', 3)], 'habits', 'monday').done).toBe(true)
+    expect(standing(habit(weekly), day, [log('2026-12-07', 2)], 'habits', 'monday').done).toBe(
+      false,
+    )
+  })
+
+  it('are marked by an amount when there is no status to hold it', () => {
+    const general = habit({ recurrence_kind: 'general' })
+
+    expect(standing(general, day, [], 'habits', 'monday')).toMatchObject({
+      marked: true,
+      done: false,
+    })
+    expect(standing(general, day, [log(day, 1)], 'habits', 'monday').done).toBe(true)
+  })
+
+  it('complete their parent by its rule, leaving set-aside ones out', () => {
+    const done = { done: true, setAside: false }
+    const open = { done: false, setAside: false }
+    const skipped = { done: false, setAside: true }
+
+    expect(meetsRule('all', [done, open])).toBe(false)
+    expect(meetsRule('any', [done, open])).toBe(true)
+    expect(meetsRule('all', [done, skipped])).toBe(true)
+    expect(meetsRule('all', [skipped])).toBeNull()
+    expect(meetsRule('any', [])).toBeNull()
+  })
+})

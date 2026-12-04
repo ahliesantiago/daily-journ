@@ -1,0 +1,159 @@
+import { addDays, addMonths, startOfWeek } from '@/calendar/dates'
+import { placementsOnDay } from '@/calendar/occurrences'
+import type { Block, Progress } from '@/data/blocks'
+import type { BlockType } from '@/data/templates'
+import type { WeekStart } from '@/data/settings'
+
+/** How habits are counted, and when they count as done */
+
+export type Period = 'day' | 'week' | 'month'
+
+/** The names of the default types can't change, so this finds the Habits type reliably */
+export const habitTypeOf = (types: BlockType[]) =>
+  types.find((type) => type.is_default && type.name === 'Habits')?.id
+
+/** What is counted for a block */
+export interface Tracking {
+  /** The goal, or the limit for a habit to kick. Null only counts */
+  target: number | null
+  unit: string
+  /** What the count covers */
+  period: Period
+  /** A habit to kick, where lower is better */
+  negative: boolean
+}
+
+/** Null when there is nothing to count, and the check mark is all */
+export function trackingOf(block: Block, habitType: string | undefined): Tracking | null {
+  const negative = block.type_id === habitType && block.habit_direction === 'negative'
+  if (block.completion_kind === 'goal' && block.goal_amount !== null) {
+    return { target: block.goal_amount, unit: block.goal_unit ?? 'times', period: 'day', negative }
+  }
+  if (block.recurrence_kind === 'per_period' && block.times_per_period !== null) {
+    return {
+      target: block.times_per_period,
+      unit: 'times',
+      period: block.period as Period,
+      negative,
+    }
+  }
+  return negative ? { target: null, unit: 'times', period: 'day', negative } : null
+}
+
+export function periodRange(period: Period, day: string, weekStartsOn: WeekStart) {
+  if (period === 'week') {
+    const first = startOfWeek(day, weekStartsOn)
+    return { first, last: addDays(first, 6) }
+  }
+  if (period === 'month') {
+    const first = `${day.slice(0, 7)}-01`
+    return { first, last: addDays(addMonths(first, 1), -1) }
+  }
+  return { first: day, last: day }
+}
+
+/** The days to read amounts for, to count anything between two days over any period */
+export function progressWindow(first: string, last: string, weekStartsOn: WeekStart) {
+  const starts = [
+    periodRange('week', first, weekStartsOn).first,
+    periodRange('month', first, weekStartsOn).first,
+  ].sort()
+  const ends = [
+    periodRange('week', last, weekStartsOn).last,
+    periodRange('month', last, weekStartsOn).last,
+  ].sort()
+  return { first: starts[0]!, last: ends[1]! }
+}
+
+export function amountFor(
+  blockId: string,
+  progress: Progress[],
+  period: Period,
+  day: string,
+  weekStartsOn: WeekStart,
+) {
+  const { first, last } = periodRange(period, day, weekStartsOn)
+  const total = progress
+    .filter((row) => row.block_id === blockId && row.logged_on >= first && row.logged_on <= last)
+    .reduce((sum, row) => sum + row.amount, 0)
+  // Keeps sums of decimals, such as kilometres, from growing tails
+  return Math.round(total * 1000) / 1000
+}
+
+const periodNames: Record<Period, string> = {
+  day: 'today',
+  week: 'this week',
+  month: 'this month',
+}
+
+/** "3 of 8 times today", or "2 times today, limit 1" for a habit to kick */
+export function describeAmount(amount: number, tracking: Tracking) {
+  const { target, unit, period, negative } = tracking
+  const when = periodNames[period]
+  if (negative) {
+    return `${amount} ${unit} ${when}${target === null ? '' : `, limit ${target}`}`
+  }
+  return `${amount} of ${target} ${unit} ${when}`
+}
+
+export const overLimit = (amount: number, tracking: Tracking) =>
+  tracking.negative && tracking.target !== null && amount > tracking.target
+
+export const reached = (amount: number, tracking: Tracking) =>
+  !tracking.negative && tracking.target !== null && amount >= tracking.target
+
+/** Whether a habit belongs to a day: it falls on it, has no set day, or has an amount on it */
+export function dueOn(block: Block, day: string, progress: Progress[]) {
+  if (placementsOnDay(block, day, 30).length > 0) return true
+  if (progress.some((row) => row.block_id === block.id && row.logged_on === day)) return true
+
+  const begun = !block.start_date || block.start_date <= day
+  const ended = Boolean(block.repeat_until && block.repeat_until < day)
+  if (!begun || ended) return false
+  if (block.recurrence_kind === 'per_period' || block.recurrence_kind === 'general') return true
+  // Waiting without a date, and not finished
+  return !block.start_date && (block.recurrence_kind !== 'none' || !block.status)
+}
+
+/** How a habit stands on a day */
+export function standing(
+  block: Block,
+  day: string,
+  progress: Progress[],
+  habitType: string | undefined,
+  weekStartsOn: WeekStart,
+) {
+  const placements = placementsOnDay(block, day, 30)
+  const tracking = trackingOf(block, habitType)
+  const amount = amountFor(block.id, progress, tracking?.period ?? 'day', day, weekStartsOn)
+  // A repeating habit that has no day here has no status to hold, so an amount of 1 marks it
+  const marked = !tracking && placements.length === 0 && block.recurrence_kind !== 'none'
+  const statuses = placements.length
+    ? placements.map((item) => item.status)
+    : [block.recurrence_kind === 'none' ? block.status : null]
+
+  return {
+    placements,
+    tracking,
+    amount,
+    marked,
+    done: marked
+      ? amount >= 1
+      : statuses.every((status) => status === 'completed') ||
+        Boolean(tracking && reached(amount, tracking)),
+    /** Skipped or cancelled habits don't hold their parent back */
+    setAside: statuses.every((status) => status === 'skipped' || status === 'cancelled'),
+  }
+}
+
+/** The count in short, such as "3/8", or "×2" for a habit to kick */
+export function shortAmount(amount: number, tracking: Tracking) {
+  return tracking.negative ? `×${amount}` : `${amount}/${tracking.target}`
+}
+
+/** Whether sub-habits complete their parent. Null when none of them counts */
+export function meetsRule(rule: string, children: { done: boolean; setAside: boolean }[]) {
+  const counted = children.filter((child) => !child.setAside)
+  if (counted.length === 0) return null
+  return rule === 'any' ? counted.some((child) => child.done) : counted.every((child) => child.done)
+}

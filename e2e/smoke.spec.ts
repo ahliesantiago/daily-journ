@@ -45,3 +45,12 @@ test('signs out', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 })
+
+test('keeps every filter on the Blocks page on the screen', async ({ page }) => {
+  await signIn(page, '/blocks')
+
+  for (const name of ['Latest', 'Unscheduled', 'Completed', 'Cancelled', 'Habits']) {
+    const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  }
+})

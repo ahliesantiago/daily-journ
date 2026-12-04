@@ -323,7 +323,7 @@ describe('Planning', () => {
     await open()
 
     const unfixed = within(await screen.findByRole('list', { name: 'No Fixed Schedule' }))
-    fireEvent.click(unfixed.getByRole('button', { name: 'Drink water' }))
+    fireEvent.click(unfixed.getByRole('button', { name: /^Drink water/ }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit block' }))
     fireEvent.click(dialog.getByRole('button', { name: 'Remove from this day' }))
 

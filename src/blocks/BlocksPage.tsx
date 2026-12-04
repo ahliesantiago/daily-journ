@@ -8,6 +8,7 @@ import { openBlock } from '@/calendar/openBlock'
 import { Button } from '@/components/ui/button'
 import { blocks, type Block, type BlockFilter } from '@/data/blocks'
 import { fallbackDuration } from '@/data/settings'
+import { HabitsList } from '@/habits/HabitsList'
 import { childrenOf } from './family'
 import { useSettings } from '@/data/useSettings'
 import { Page } from '@/pages/Page'
@@ -23,11 +24,15 @@ import { describeRecurrence } from './recurrence'
 import { statusLabels, type BlockStatus } from './statusStyles'
 import { useTemplateLists, type TemplateLists } from './useTemplateLists'
 
-const filters: { value: BlockFilter; label: string }[] = [
+/** Habits have a list of their own, by day */
+type Filter = BlockFilter | 'habits'
+
+const filters: { value: Filter; label: string }[] = [
   { value: 'latest', label: 'Latest' },
   { value: 'unscheduled', label: 'Unscheduled' },
   { value: 'completed', label: 'Completed' },
   { value: 'cancelled', label: 'Cancelled' },
+  { value: 'habits', label: 'Habits' },
 ]
 
 const emptyMessages: Record<BlockFilter, string> = {
@@ -82,9 +87,10 @@ function BlockSummary({ block, lists }: { block: Block; lists: TemplateLists }) 
 }
 
 export function BlocksPage() {
-  const [filter, setFilter] = useState<BlockFilter>('latest')
+  const [filter, setFilter] = useState<Filter>('latest')
   const [adding, setAdding] = useState(false)
-  const query = useQuery({ queryKey: ['blocks', filter], queryFn: () => blocks.list(filter) })
+  const listed: BlockFilter = filter === 'habits' ? 'latest' : filter
+  const query = useQuery({ queryKey: ['blocks', listed], queryFn: () => blocks.list(listed) })
   const { ready: lists, error: listsError } = useTemplateLists()
   const defaultDuration = useSettings().data?.defaultDurationMinutes ?? fallbackDuration
   const create = useChange('blocks', blocks.create)
@@ -109,7 +115,7 @@ export function BlocksPage() {
     <Page page={blocksPage}>
       <div className="flex max-w-2xl flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="Show" className="flex gap-2">
+          <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
             {filters.map(({ value, label }) => (
               <Button
                 key={value}
@@ -145,61 +151,65 @@ export function BlocksPage() {
             />
           </section>
         )}
-        <Loaded query={query}>
-          {(items) =>
-            items.length === 0 ? (
-              <p className="text-muted-foreground">{emptyMessages[filter]}</p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {items.map((block) => (
-                  <ItemRow
-                    key={block.id}
-                    label={block.title}
-                    onRemove={() => remove(block.id)}
-                    onRemoveAll={
-                      childrenOf(directory.data ?? [], block.id).length > 0
-                        ? () => removeTree(block.id)
-                        : undefined
-                    }
-                    extraActions={
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Sub-blocks and related blocks of ${block.title}`}
-                        onClick={() => void showLinks(block.id)}
-                      >
-                        <Network aria-hidden />
-                      </Button>
-                    }
-                    edit={(close) =>
-                      lists ? (
-                        <BlockForm
-                          block={block}
-                          lists={lists}
-                          defaultDuration={defaultDuration}
-                          submitLabel="Save"
-                          onCancel={close}
-                          onSave={async (values) => {
-                            await update(block, values, defaultDuration, today)
-                            close()
-                          }}
-                        />
+        {filter === 'habits' ? (
+          lists && <HabitsList lists={lists} />
+        ) : (
+          <Loaded query={query}>
+            {(items) =>
+              items.length === 0 ? (
+                <p className="text-muted-foreground">{emptyMessages[listed]}</p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {items.map((block) => (
+                    <ItemRow
+                      key={block.id}
+                      label={block.title}
+                      onRemove={() => remove(block.id)}
+                      onRemoveAll={
+                        childrenOf(directory.data ?? [], block.id).length > 0
+                          ? () => removeTree(block.id)
+                          : undefined
+                      }
+                      extraActions={
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Sub-blocks and related blocks of ${block.title}`}
+                          onClick={() => void showLinks(block.id)}
+                        >
+                          <Network aria-hidden />
+                        </Button>
+                      }
+                      edit={(close) =>
+                        lists ? (
+                          <BlockForm
+                            block={block}
+                            lists={lists}
+                            defaultDuration={defaultDuration}
+                            submitLabel="Save"
+                            onCancel={close}
+                            onSave={async (values) => {
+                              await update(block, values, defaultDuration, today)
+                              close()
+                            }}
+                          />
+                        ) : (
+                          <p className="text-muted-foreground">Loading…</p>
+                        )
+                      }
+                    >
+                      {lists ? (
+                        <BlockSummary block={block} lists={lists} />
                       ) : (
-                        <p className="text-muted-foreground">Loading…</p>
-                      )
-                    }
-                  >
-                    {lists ? (
-                      <BlockSummary block={block} lists={lists} />
-                    ) : (
-                      <p className="font-medium">{block.title}</p>
-                    )}
-                  </ItemRow>
-                ))}
-              </ul>
-            )
-          }
-        </Loaded>
+                        <p className="font-medium">{block.title}</p>
+                      )}
+                    </ItemRow>
+                  ))}
+                </ul>
+              )
+            }
+          </Loaded>
+        )}
       </div>
       <BlockDialog
         state={dialog}

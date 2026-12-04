@@ -29,6 +29,7 @@ export type BlockChanges = Partial<
     | 'pane_position'
     | 'parent_id'
     | 'time_zone'
+    | 'parent_rule'
   >
 >
 
@@ -51,7 +52,10 @@ export interface SeriesChanges {
 const lookBack = 62
 
 /** Enough about any block to name it and to see where it sits among others */
-export type BlockEntry = Pick<BlockRow, 'id' | 'title' | 'parent_id' | 'recurrence_kind' | 'status'>
+export type BlockEntry = Pick<
+  BlockRow,
+  'id' | 'title' | 'type_id' | 'parent_id' | 'recurrence_kind' | 'status'
+>
 
 /** Two related blocks */
 export type Relation = Pick<
@@ -77,6 +81,12 @@ const withDays = (first: string, last: string) =>
     .select(`${withLinks}, occurrences(*)`)
     // Limits the saved days that come along, not the blocks
     .or(savedDays(first, last), { referencedTable: 'occurrences' })
+
+/** The amount recorded for a block on a day */
+export type Progress = Pick<
+  Database['public']['Tables']['block_progress']['Row'],
+  'block_id' | 'logged_on' | 'amount'
+>
 
 export type BlockFilter = 'latest' | 'unscheduled' | 'completed' | 'cancelled'
 
@@ -237,7 +247,7 @@ export const blocks = {
     unwrapList(
       await db()
         .from('blocks')
-        .select('id, title, parent_id, recurrence_kind, status')
+        .select('id, title, type_id, parent_id, recurrence_kind, status')
         .order('created_at', { ascending: false })
         .limit(familyLimit),
     ),
@@ -279,6 +289,37 @@ export const blocks = {
   /** Some blocks, with what differs from their series around a day */
   listByIds: async (ids: string[], day: string): Promise<Block[]> =>
     ids.length ? unwrapList(await withDays(day, day).in('id', ids)).map(toBlock) : [],
+  /** The blocks of a type, with what differs from their series around a day */
+  listByType: async (typeId: string, day: string): Promise<Block[]> =>
+    unwrapList(
+      await withDays(day, day)
+        .eq('type_id', typeId)
+        .order('created_at', { ascending: true })
+        .limit(familyLimit),
+    ).map(toBlock),
+  /** The amounts recorded between two days */
+  listProgress: async (first: string, last: string): Promise<Progress[]> =>
+    unwrapList(
+      await db()
+        .from('block_progress')
+        .select('block_id, logged_on, amount')
+        .gte('logged_on', first)
+        .lte('logged_on', last),
+    ),
+  /** Adds to a day's amount, or takes from it. Gives back the new amount */
+  addProgress: async (blockId: string, day: string, delta: number): Promise<number> =>
+    unwrap(await db().rpc('add_progress', { target: blockId, day, delta })) ?? 0,
+  setProgress: async (blockId: string, day: string, amount: number): Promise<number> => {
+    unwrap(
+      await db()
+        .from('block_progress')
+        .upsert(
+          { block_id: blockId, logged_on: day, amount },
+          { onConflict: 'block_id,logged_on' },
+        ),
+    )
+    return amount
+  },
   /** The blocks that can be planned: repeating ones, undated ones and habits */
   listPlannable: async (habitTypeId: string | undefined): Promise<Block[]> => {
     const kinds = ['recurrence_kind.neq.none', 'start_date.is.null']

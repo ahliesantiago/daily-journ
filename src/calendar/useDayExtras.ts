@@ -1,6 +1,8 @@
 import type { TemplateLists } from '@/blocks/useTemplateLists'
 import type { Block } from '@/data/blocks'
 import type { Settings } from '@/data/settings'
+import { amountFor, habitTypeOf, shortAmount, trackingOf } from '@/habits/habit'
+import { useProgress } from '@/habits/useProgress'
 import { useCollapsed } from './collapsed'
 import type { GridItem } from './DayGrid'
 import { blockLook } from './look'
@@ -25,8 +27,21 @@ export function useDayExtras(
   const look = (block: Block, status: string | null) => blockLook(block, status, lists, settings)
   const parentName = (block: Block) =>
     family.directory.find((entry) => entry.id === block.parent_id)?.title
-  const progress = (block: Block, day: string) =>
-    progressOf(family.subBlocks, block.id, day, settings.defaultDurationMinutes)
+  const amounts = useProgress(first, last, settings.weekStartsOn)
+  const habitType = lists && habitTypeOf(lists.types)
+  /** How many sub-blocks are done, and how far a counted block has got */
+  const progress = (block: Block, day: string) => {
+    const tracking = trackingOf(block, habitType)
+    const count =
+      tracking &&
+      shortAmount(
+        amountFor(block.id, amounts.data ?? [], tracking.period, day, settings.weekStartsOn),
+        tracking,
+      )
+    return [progressOf(family.subBlocks, block.id, day, settings.defaultDurationMinutes), count]
+      .filter(Boolean)
+      .join(' · ')
+  }
 
   return {
     family,

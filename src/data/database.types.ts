@@ -66,6 +66,45 @@ export type Database = {
           },
         ]
       }
+      block_progress: {
+        Row: {
+          amount: number
+          block_id: string
+          created_at: string
+          id: string
+          logged_on: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          block_id: string
+          created_at?: string
+          id?: string
+          logged_on: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          amount?: number
+          block_id?: string
+          created_at?: string
+          id?: string
+          logged_on?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'block_progress_block_id_fkey'
+            columns: ['block_id']
+            isOneToOne: false
+            referencedRelation: 'blocks'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       block_relations: {
         Row: {
           block_a: string
@@ -166,6 +205,7 @@ export type Database = {
           id: string
           pane_position: number | null
           parent_id: string | null
+          parent_rule: string
           period: string | null
           priority_id: string | null
           recurrence_kind: string
@@ -195,6 +235,7 @@ export type Database = {
           id?: string
           pane_position?: number | null
           parent_id?: string | null
+          parent_rule?: string
           period?: string | null
           priority_id?: string | null
           recurrence_kind?: string
@@ -223,6 +264,7 @@ export type Database = {
           id?: string
           pane_position?: number | null
           parent_id?: string | null
+          parent_rule?: string
           period?: string | null
           priority_id?: string | null
           recurrence_kind?: string
@@ -755,6 +797,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_progress: { Args: { day: string; delta: number; target: string }; Returns: number }
       change_series: {
         Args: {
           change_pane?: boolean

@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { ancestorsOf, attachable, canAddChild, childrenOf } from '@/blocks/family'
 import { Button } from '@/components/ui/button'
 import { blocks, relations, type Block, type BlockEntry } from '@/data/blocks'
+import { syncParents } from '@/habits/sync'
 import { useChange } from '@/templates/helpers'
 import { useFamily } from './useFamily'
 
@@ -107,7 +108,9 @@ export function Relationships({
   day,
   onOpen,
   onNewSubBlock,
+  habitType,
 }: {
+  habitType: string | undefined
   block: Block
   day: string
   onOpen: (id: string) => void
@@ -115,9 +118,21 @@ export function Relationships({
 }) {
   const family = useFamily(day)
   const patch = useChange('blocks', blocks.patch)
+  const resync = useChange('blocks', syncParents)
   const relate = useChange('block_relations', relations.add)
   const unrelate = useChange('block_relations', relations.remove)
   const [error, setError] = useState('')
+  const [rule, setRule] = useState(block.parent_rule)
+  const ruleId = useId()
+
+  async function changeRule(next: string) {
+    setRule(next)
+    await run(async () => {
+      await patch(block.id, { parent_rule: next })
+      // The new rule applies to the day being looked at straight away
+      await resync(block.id, day)
+    })
+  }
 
   async function run(change: () => Promise<unknown>) {
     setError('')
@@ -131,6 +146,9 @@ export function Relationships({
   const { directory } = family
   const parent = ancestorsOf(directory, block.id)[0]
   const children = childrenOf(directory, block.id)
+  // Only a habit with sub-habits is completed by them
+  const hasSubHabits =
+    block.type_id === habitType && children.some((child) => child.type_id === habitType)
   const relatedIds = new Set(
     family.relations.flatMap(({ block_a, block_b }) =>
       block_a === block.id ? [block_b] : block_b === block.id ? [block_a] : [],
@@ -162,6 +180,22 @@ export function Relationships({
             onOpen={onOpen}
             onRemove={(id) => void run(() => patch(id, { parent_id: null }))}
           />
+        )}
+        {hasSubHabits && (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={ruleId} className="text-sm text-muted-foreground">
+              This habit completes when
+            </label>
+            <select
+              id={ruleId}
+              value={rule}
+              onChange={(event) => void changeRule(event.target.value)}
+              className="h-9 w-full rounded-md border border-input bg-card px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm"
+            >
+              <option value="all">All its sub-habits are done</option>
+              <option value="any">Any one sub-habit is done</option>
+            </select>
+          </div>
         )}
         {canAddChild(directory, block.id) ? (
           <>
