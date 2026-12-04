@@ -7,10 +7,11 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragMoveEvent,
   type KeyboardCoordinateGetter,
 } from '@dnd-kit/core'
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { moveChange, resizeChange, step, type Change } from './changes'
 import { CompleteButton } from './CompleteButton'
@@ -51,7 +52,10 @@ function GridBlock({
   onOpen,
   onToggle,
   onCollapse,
+  alongWith,
 }: {
+  /** How far the block it is inside is being dragged */
+  alongWith?: { x: number; y: number }
   positioned: Boxed
   item: GridItem
   resizable: boolean
@@ -83,7 +87,8 @@ function GridBlock({
 
   // While dragging, the block follows in the steps it will be saved in
   const snapped = (pixels: number) => Math.round(pixels / stepHeight) * stepHeight
-  const shiftY = snapped(moveTransform?.y ?? 0)
+  const shiftX = moveTransform?.x ?? alongWith?.x
+  const shiftY = snapped(moveTransform?.y ?? alongWith?.y ?? 0)
   const stretch = snapped(resizeTransform?.y ?? 0)
   const lowered = headroom * (hourHeight / 60)
   // Starting lower keeps its end where it belongs, as far as it still has room to be read
@@ -106,7 +111,8 @@ function GridBlock({
         // Drawn over another block, which shows through a little
         depth > 0 && 'bg-clip-padding shadow-md backdrop-blur-sm',
         depth > 0 && !placement.status && 'opacity-90',
-        (moving || resizing) && 'z-20 shadow-lg',
+        (moving || resizing || alongWith) && 'shadow-lg',
+        (moving || resizing) && 'z-20',
         className,
       )}
       style={{
@@ -114,8 +120,8 @@ function GridBlock({
         height: height - 2,
         left: `calc(${left * 100}% + 2px)`,
         width: `calc(${width * 100}% - 4px)`,
-        zIndex: moving || resizing ? undefined : depth + 1,
-        transform: moveTransform ? `translateX(${moveTransform.x}px)` : undefined,
+        zIndex: moving || resizing ? undefined : alongWith ? 21 + depth : depth + 1,
+        transform: shiftX === undefined ? undefined : `translateX(${shiftX}px)`,
       }}
     >
       <button
@@ -210,7 +216,10 @@ export function DayGrid({
   related,
   isCollapsed,
   onCollapse,
+  carriedBy,
 }: {
+  /** The keys of the blocks that move when this one does */
+  carriedBy: (placement: Placement) => string[]
   day: string
   items: GridItem[]
   /** Whether two blocks are linked */
@@ -227,6 +236,8 @@ export function DayGrid({
   onChange: (placement: Placement, change: Change) => void
 }) {
   const grid = useRef<HTMLDivElement>(null)
+  /** A block being moved takes the ones inside it along, as it goes */
+  const [group, setGroup] = useState<{ keys: Set<string>; x: number; y: number } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const scrolled = useRef(false)
 
@@ -280,7 +291,16 @@ export function DayGrid({
     }),
   )
 
+  function follow({ active, delta }: DragMoveEvent) {
+    const id = String(active.id)
+    if (!id.startsWith('move:')) return
+    const placement = byKey.get(id.slice('move:'.length))?.placement
+    const keys = placement ? carriedBy(placement) : []
+    if (keys.length) setGroup({ keys: new Set(keys), x: delta.x, y: delta.y })
+  }
+
   function drop({ active, delta }: DragEndEvent) {
+    setGroup(null)
     const [kind, ...rest] = String(active.id).split(':')
     const key = rest.join(':')
     const spot = positioned.find((item) => item.key === key)
@@ -365,7 +385,9 @@ export function DayGrid({
           ))}
           <DndContext
             sensors={sensors}
+            onDragMove={follow}
             onDragEnd={drop}
+            onDragCancel={() => setGroup(null)}
             accessibility={{ announcements, screenReaderInstructions }}
           >
             {positioned.map((spot) => {
@@ -383,6 +405,7 @@ export function DayGrid({
                   onOpen={onOpen}
                   onToggle={onToggle}
                   onCollapse={onCollapse}
+                  alongWith={group?.keys.has(spot.key) ? group : undefined}
                 />
               )
             })}

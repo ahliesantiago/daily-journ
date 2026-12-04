@@ -10,6 +10,7 @@ import { openBlock } from './openBlock'
 import { Relationships } from './Relationships'
 import { StatusActions } from './StatusActions'
 import { unfinishedWithin } from './subBlocks'
+import { useBlockActions } from './useBlockActions'
 import { useFamily } from './useFamily'
 
 /** What the dialog is for: a new block, maybe inside another, or a block to change */
@@ -35,7 +36,7 @@ function Content({
   onChange,
 }: Props & { state: BlockDialogState; lists: TemplateLists }) {
   const create = useChange('blocks', blocks.create)
-  const update = useChange('blocks', blocks.update)
+  const actions = useBlockActions()
   const family = useFamily(day)
   const [error, setError] = useState('')
   const editing = state.mode === 'edit' ? state : undefined
@@ -66,6 +67,7 @@ function Content({
           lists={lists}
           unfinished={unfinishedWithin(family.subBlocks, editing.block.id, day, defaultDuration)}
           hasSubBlocks={childrenOf(family.directory, editing.block.id).length > 0}
+          defaultDuration={defaultDuration}
           onDone={close}
         />
       )}
@@ -80,7 +82,7 @@ function Content({
         submitLabel={editing ? 'Save' : 'Add block'}
         onCancel={close}
         onSave={async (values) => {
-          if (state.mode === 'edit') await update(state.block.id, values)
+          if (state.mode === 'edit') await actions.update(state.block, values, defaultDuration, day)
           else if (state.parent) await create(values, state.parent.id)
           else await create(values)
           close()

@@ -11,11 +11,12 @@ import { useSettings } from '@/data/useSettings'
 import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
 import { BlockDialog, type BlockDialogState } from './BlockDialog'
-import { planChange, type Change, type Scope } from './changes'
+import type { Change, Scope } from './changes'
 import { useCollapsed } from './collapsed'
 import { CompleteDialog } from './CompleteDialog'
 import { addDays, longDay, toDay } from './dates'
 import { DayGrid, type GridItem } from './DayGrid'
+import { carried } from './follow'
 import { placementsOnDay, type Placement } from './occurrences'
 import { ScopeDialog } from './ScopeDialog'
 import { progressOf, unfinishedWithin, type Target } from './subBlocks'
@@ -122,11 +123,23 @@ export function DailyView({
         (block_a === a && block_b === b) || (block_a === b && block_b === a),
     )
 
+  /** Where a block shows while a drag waits to be saved: sub-blocks follow their parent */
+  const following = new Set(
+    pending?.change.moved
+      ? carried(pending.placement, placements, family.subBlocks).map((item) => item.key)
+      : [],
+  )
+  function shownAt(placement: Placement) {
+    if (!pending) return placement
+    if (pending.placement.key === placement.key) return preview(placement, pending.change)
+    if (!following.has(placement.key)) return placement
+    return preview(placement, { moved: pending.change.moved })
+  }
+
   const gridItems: GridItem[] = placements
     .filter(({ kind, status }) => kind === 'timed' && shown(status))
     .map((placement) => ({
-      placement:
-        pending?.placement.key === placement.key ? preview(placement, pending.change) : placement,
+      placement: shownAt(placement),
       rank: rankOf(placement.block),
       className: look(placement.block, placement.status),
       parentName: parentName(placement.block),
@@ -165,9 +178,20 @@ export function DailyView({
     }
   }
 
+  /** The sub-blocks inside a block, which move when it does */
+  const inside = (placement: Placement) => carried(placement, placements, family.subBlocks)
+
   async function save(placement: Placement, change: Change, scope: Scope) {
     setAsking(false)
-    await attempt(() => actions.apply(planChange(placement, change, scope)))
+    await attempt(() =>
+      actions.drag({
+        placement,
+        change,
+        scope,
+        followers: inside(placement),
+        subBlocks: family.subBlocks,
+      }),
+    )
     setPending(null)
   }
 
@@ -280,6 +304,7 @@ export function DailyView({
                 toggle(placement.block, placement, placement.status === 'completed')
               }
               onChange={drag}
+              carriedBy={(placement) => inside(placement).map((item) => item.key)}
               related={related}
               isCollapsed={isCollapsed}
               onCollapse={collapse}

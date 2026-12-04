@@ -37,6 +37,11 @@ export async function fakeDatabase(page: Page, data: FakeData = {}) {
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     if (pathname === '/rest/v1/rpc/is_setup_complete') return json(true)
     if (pathname === '/rest/v1/profiles') return json([{ name: 'Sam', username: 'sam' }])
+    // Splitting a series answers with the id of its new part
+    if (pathname === '/rest/v1/rpc/split_series') {
+      data.saved?.push({ method: request.method(), path: pathname, body: request.postDataJSON() })
+      return json('later-part')
+    }
     const saves = ['/rest/v1/blocks', '/rest/v1/occurrences', '/rest/v1/rpc/change_series']
     if (saves.includes(pathname) && request.method() !== 'GET') {
       data.saved?.push({ method: request.method(), path: pathname, body: request.postDataJSON() })

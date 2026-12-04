@@ -1,14 +1,16 @@
 import { blocks, type Block, type Slot } from '@/data/blocks'
 import type { BlockStatus } from '@/blocks/statusStyles'
 import { useChange } from '@/templates/helpers'
-import type { Action } from './changes'
+import { saveDrag, saveForm, savePostpone } from './moveFamily'
 import type { Target } from './subBlocks'
 
 /** What can be done to a block from the calendar. Each change reloads the lists of blocks */
 export function useBlockActions() {
   const patch = useChange('blocks', blocks.patch)
   const saveOccurrence = useChange('blocks', blocks.saveOccurrence)
-  const changeSeries = useChange('blocks', blocks.changeSeries)
+  const drag = useChange('blocks', saveDrag)
+  const update = useChange('blocks', saveForm)
+  const postpone = useChange('blocks', savePostpone)
   const remove = useChange('blocks', blocks.remove)
   const removeTree = useChange('blocks', blocks.removeTree)
   const completeAll = useChange('blocks', async (targets: Target[]) => {
@@ -25,22 +27,15 @@ export function useBlockActions() {
       slot
         ? saveOccurrence(block.id, { on: slot.on, at: slot.at }, { status })
         : patch(block.id, { status }),
-    /** Takes away the date. The times stay, ready for a new one */
-    postpone: (block: Block) => patch(block.id, { start_date: null, end_date: null }),
+    /** Takes away the date. The times stay, ready for a new one. Sub-blocks go along */
+    postpone,
+    /** Saves the form of an existing block. Sub-blocks within its hours go along */
+    update,
+    /** Saves a move, resize or new position. Sub-blocks inside a moved block go along */
+    drag,
     /** Deletes a block. Its sub-blocks stay as ordinary blocks */
     remove: (block: Block) => remove(block.id),
     removeTree: (block: Block) => removeTree(block.id),
     completeAll,
-    /** Saves a move, resize or new position */
-    apply: (action: Action) => {
-      switch (action.kind) {
-        case 'block':
-          return patch(action.id, action.changes)
-        case 'occurrence':
-          return saveOccurrence(action.id, action.slot, action.changes)
-        case 'series':
-          return changeSeries(action.id, action.fromDay, action.changes)
-      }
-    },
   }
 }

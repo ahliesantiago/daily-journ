@@ -229,6 +229,12 @@ export const blocks = {
           { onConflict: 'block_id,occurs_on,occurs_at' },
         ),
     ),
+  /** Splits a repeating block at a day. Gives the id of the part from that day on */
+  splitSeries: async (id: string, fromDay: string): Promise<string> => {
+    const part = unwrap(await db().rpc('split_series', { target: id, from_day: fromDay }))
+    if (!part) throw new Error('The block was not split')
+    return part
+  },
   /** Changes a repeating block's time or position, from a day on, or all of it without one */
   changeSeries: async (id: string, fromDay: string | null, { time, pane }: SeriesChanges) =>
     unwrap(

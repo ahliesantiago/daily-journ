@@ -618,6 +618,7 @@ export type Database = {
       is_setup_complete: { Args: Record<PropertyKey, never>; Returns: boolean }
       seed_frequency_defaults: { Args: { target: string }; Returns: undefined }
       seed_template_defaults: { Args: { target: string }; Returns: undefined }
+      split_series: { Args: { from_day: string; target: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never

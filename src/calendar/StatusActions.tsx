@@ -21,6 +21,7 @@ export function StatusActions({
   lists,
   unfinished,
   hasSubBlocks,
+  defaultDuration,
   onDone,
 }: {
   block: Block
@@ -30,6 +31,7 @@ export function StatusActions({
   /** What inside the block has no status yet */
   unfinished: Target[]
   hasSubBlocks: boolean
+  defaultDuration: number
   onDone: () => void
 }) {
   const actions = useBlockActions()
@@ -92,7 +94,11 @@ export function StatusActions({
           )
         })}
         {canPostpone && (
-          <Button size="sm" variant="outline" onClick={() => run(() => actions.postpone(block))}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => run(() => actions.postpone(block, defaultDuration))}
+          >
             <CalendarClock aria-hidden />
             Postpone
           </Button>

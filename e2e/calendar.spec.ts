@@ -182,11 +182,14 @@ test.describe('dragging', () => {
     expect(saved).toHaveLength(0)
     await question.getByRole('button', { name: 'This and future' }).click()
 
-    await expect.poll(() => saved.length).toBe(1)
-    expect(saved[0]).toMatchObject({
-      path: '/rest/v1/rpc/change_series',
-      body: { target: 'r', from_day: day, change_time: true, new_start: '10:00', new_end: '11:00' },
-    })
+    await expect.poll(() => saved.length).toBe(2)
+    expect(saved).toMatchObject([
+      { path: '/rest/v1/rpc/split_series', body: { target: 'r', from_day: day } },
+      {
+        path: '/rest/v1/rpc/change_series',
+        body: { target: 'later-part', change_time: true, new_start: '10:00', new_end: '11:00' },
+      },
+    ])
   })
 
   test('puts a block back when the question is cancelled', async ({ page }) => {
@@ -279,4 +282,34 @@ test('draws sub-blocks inside their parent, collapsed until opened', async ({ pa
   await page.keyboard.press('Escape')
   await page.reload()
   await expect(page.getByRole('button', { name: /^Stretch/ })).toBeVisible()
+})
+
+test('takes sub-blocks along when their parent is dragged', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'mouse dragging')
+  const at = (start_time: string, end_time: string) => ({ start_time, end_time, time_zone: 'UTC' })
+  const saved: NonNullable<FakeData['saved']> = []
+  await signIn(page, `/calendar?date=${day}`, {
+    saved,
+    blocks: [
+      row({ id: 'p', title: 'Routine', ...at('07:00:00', '09:00:00') }),
+      row({ id: 'c', title: 'Stretch', parent_id: 'p', ...at('08:00:00', '08:30:00') }),
+    ],
+  })
+  await page.getByRole('button', { name: 'Expand sub-blocks of “Routine”' }).click()
+  const child = page.getByRole('button', { name: /^Stretch/ })
+  const before = (await child.boundingBox())!.y
+
+  // Holds the drag halfway to see that the sub-block comes along
+  const parent = (await page.getByRole('button', { name: /^Routine/ }).boundingBox())!
+  await page.mouse.move(parent.x + 20, parent.y + 30)
+  await page.mouse.down()
+  await page.mouse.move(parent.x + 20, parent.y + 30 + hour, { steps: 8 })
+  await expect.poll(async () => (await child.boundingBox())!.y - before).toBeCloseTo(hour, 0)
+  await page.mouse.up()
+
+  await expect.poll(() => saved.length).toBe(2)
+  expect(saved.map((item) => item.body)).toMatchObject([
+    { start_time: '08:00', end_time: '10:00' },
+    { start_time: '09:00', end_time: '09:30' },
+  ])
 })

@@ -3,6 +3,7 @@ import { Network, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { BlockDialog, type BlockDialogState } from '@/calendar/BlockDialog'
 import { toDay } from '@/calendar/dates'
+import { saveForm } from '@/calendar/moveFamily'
 import { openBlock } from '@/calendar/openBlock'
 import { Button } from '@/components/ui/button'
 import { blocks, type Block, type BlockFilter } from '@/data/blocks'
@@ -87,7 +88,7 @@ export function BlocksPage() {
   const { ready: lists, error: listsError } = useTemplateLists()
   const defaultDuration = useSettings().data?.defaultDurationMinutes ?? fallbackDuration
   const create = useChange('blocks', blocks.create)
-  const update = useChange('blocks', blocks.update)
+  const update = useChange('blocks', saveForm)
   const remove = useChange('blocks', blocks.remove)
   const removeTree = useChange('blocks', blocks.removeTree)
   const directory = useQuery({ queryKey: ['blocks', 'directory'], queryFn: blocks.directory })
@@ -179,7 +180,7 @@ export function BlocksPage() {
                           submitLabel="Save"
                           onCancel={close}
                           onSave={async (values) => {
-                            await update(block.id, values)
+                            await update(block, values, defaultDuration, today)
                             close()
                           }}
                         />
