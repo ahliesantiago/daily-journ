@@ -17,6 +17,7 @@ const row = (changes: Record<string, unknown>) => ({
   time_zone: null,
   status: null,
   pane_position: null,
+  parent_id: null,
   recurrence_kind: 'none',
   recurrence_rule: null,
   times_per_period: null,
@@ -239,4 +240,43 @@ test('completes a block from its check mark', async ({ page }) => {
   await expect.poll(() => saved.length).toBe(1)
   expect(saved[0]!.body).toEqual({ status: 'completed' })
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('draws sub-blocks inside their parent, collapsed until opened', async ({ page }, testInfo) => {
+  const at = (start_time: string, end_time: string) => ({ start_time, end_time, time_zone: 'UTC' })
+  await signIn(page, `/calendar?date=${day}`, {
+    blocks: [
+      row({ id: 'p', title: 'Routine', ...at('07:00:00', '09:00:00') }),
+      row({ id: 'c', title: 'Stretch', parent_id: 'p', ...at('07:00:00', '07:30:00') }),
+      row({ id: 'd', title: 'Breakfast', parent_id: 'p', ...at('08:00:00', '08:45:00') }),
+      row({ id: 'm', title: 'Call mum', ...at('07:00:00', '07:45:00') }),
+    ],
+  })
+  const expand = page.getByRole('button', { name: 'Expand sub-blocks of “Routine”' })
+  await expect(expand).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Stretch/ })).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('collapsed.png') })
+
+  await expand.click()
+  // Opening a parent doesn't open the block, or start a new one
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const parent = (await page.getByRole('button', { name: /^Routine/ }).boundingBox())!
+  const child = (await page.getByRole('button', { name: /^Stretch/ }).boundingBox())!
+  expect(child.x).toBeGreaterThan(parent.x)
+  expect(child.x + child.width).toBeLessThanOrEqual(parent.x + parent.width + 1)
+  // The parent's title line stays clear of a sub-block that starts when it does
+  expect(child.y - parent.y).toBeGreaterThanOrEqual(16)
+  await page.screenshot({ path: testInfo.outputPath('expanded.png') })
+
+  // Both stay clickable
+  await page.getByRole('button', { name: /^Stretch/ }).click()
+  await expect(page.getByRole('dialog').getByLabel('Title')).toHaveValue('Stretch')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: /^Routine/ }).click({ position: { x: 20, y: 60 } })
+  await expect(page.getByRole('dialog').getByLabel('Title')).toHaveValue('Routine')
+
+  // The choice is remembered
+  await page.keyboard.press('Escape')
+  await page.reload()
+  await expect(page.getByRole('button', { name: /^Stretch/ })).toBeVisible()
 })

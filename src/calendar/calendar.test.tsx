@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   account,
   blocksData,
+  relationsData,
   settingsData,
   suggestionsData,
   templatesData,
@@ -16,7 +17,10 @@ vi.mock('@/data/supabase', async () => (await import('../test/mockData')).databa
 vi.mock('@/data/templates', async () => (await import('../test/mockData')).templatesData)
 vi.mock('@/data/settings', async () => (await import('../test/mockData')).settingsData)
 vi.mock('@/data/suggestions', async () => (await import('../test/mockData')).suggestionsData)
-vi.mock('@/data/blocks', async () => ({ blocks: (await import('../test/mockData')).blocksData }))
+vi.mock('@/data/blocks', async () => {
+  const mocks = await import('../test/mockData')
+  return { blocks: mocks.blocksData, relations: mocks.relationsData }
+})
 
 const stamps = { created_at: '', updated_at: '', user_id: 'u' }
 const label = (id: string, name: string, color: string) => ({ id, name, color, ...stamps })
@@ -39,6 +43,7 @@ const block = {
   pane_position: null,
   tag_ids: [],
   category_ids: ['health'],
+  parent_id: null,
   recurrence_kind: 'none',
   recurrence_rule: null,
   times_per_period: null,
@@ -131,6 +136,9 @@ describe('Calendar', () => {
     blocksData.listForDay.mockImplementation(async (day: string) =>
       day === monday ? [block, overlapping, noTimes] : [],
     )
+    blocksData.listSubBlocks.mockResolvedValue([])
+    blocksData.directory.mockResolvedValue([])
+    relationsData.list.mockResolvedValue([])
     blocksData.list.mockResolvedValue([undated])
   })
 
@@ -603,6 +611,232 @@ describe('Calendar', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Complete “Dentist”' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Could not save')
+    })
+  })
+
+  describe('sub-blocks and related blocks', () => {
+    const routine = {
+      ...block,
+      id: 'p',
+      title: 'Routine',
+      start_time: '07:00:00',
+      end_time: '09:00:00',
+    }
+    const stretch = {
+      ...block,
+      id: 'c',
+      title: 'Stretch',
+      parent_id: 'p',
+      start_time: '07:00:00',
+      end_time: '07:30:00',
+    }
+    const done = {
+      ...stretch,
+      id: 'd',
+      title: 'Breakfast',
+      status: 'completed',
+      start_time: '08:00:00',
+      end_time: '08:45:00',
+    }
+    const entry = (item: typeof block) => ({
+      id: item.id,
+      title: item.title,
+      parent_id: item.parent_id,
+      recurrence_kind: item.recurrence_kind,
+      status: item.status,
+    })
+
+    beforeEach(() => {
+      localStorage.removeItem('sub-blocks')
+      blocksData.listForDay.mockResolvedValue([routine, stretch, done])
+      blocksData.listSubBlocks.mockResolvedValue([stretch, done])
+      blocksData.directory.mockResolvedValue(
+        [routine, stretch, done, noTimes].map((item) => entry(item as typeof block)),
+      )
+      blocksData.patch.mockResolvedValue(undefined)
+      blocksData.saveOccurrence.mockResolvedValue(undefined)
+    })
+
+    const parentButton = () => screen.findByRole('button', { name: /^Routine/ })
+    const expand = async () =>
+      fireEvent.click(await screen.findByRole('button', { name: 'Expand sub-blocks of “Routine”' }))
+
+    it('starts collapsed, showing progress and how many are hidden', async () => {
+      await open()
+
+      await vi.waitFor(async () => expect(await parentButton()).toHaveTextContent('1/2'))
+      expect(await parentButton()).toHaveTextContent('2 sub-blocks hidden')
+      expect(screen.queryByRole('button', { name: /^Stretch/ })).not.toBeInTheDocument()
+    })
+
+    it('expands and collapses a parent, and remembers it', async () => {
+      await open()
+      await expand()
+
+      expect(screen.getByRole('button', { name: /^Stretch/ })).toBeInTheDocument()
+      expect(boxOf(screen.getByRole('button', { name: /^Stretch/ })).style.left).toContain('30%')
+      expect(JSON.parse(localStorage.getItem('sub-blocks')!)).toEqual({ p: false })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse sub-blocks of “Routine”' }))
+      expect(screen.queryByRole('button', { name: /^Stretch/ })).not.toBeInTheDocument()
+    })
+
+    it('starts expanded when the settings say so', async () => {
+      settingsData.getSettings.mockResolvedValue({ ...testSettings, subblocksCollapsed: false })
+      await open()
+
+      expect(await screen.findByRole('button', { name: /^Stretch/ })).toBeInTheDocument()
+    })
+
+    it('names the parent of a sub-block outside its hours', async () => {
+      blocksData.listForDay.mockResolvedValue([
+        routine,
+        { ...stretch, start_time: '11:00:00', end_time: '12:00:00' },
+      ])
+      await open()
+
+      await vi.waitFor(async () =>
+        expect(await screen.findByRole('button', { name: /^Stretch/ })).toHaveTextContent(
+          'in Routine',
+        ),
+      )
+    })
+
+    it('asks before completing a parent with unfinished sub-blocks', async () => {
+      await open()
+      await vi.waitFor(async () => expect(await parentButton()).toHaveTextContent('1/2'))
+
+      click('Complete “Routine”')
+      const question = within(
+        await screen.findByRole('dialog', { name: 'Complete sub-blocks too?' }),
+      )
+      expect(blocksData.patch).not.toHaveBeenCalled()
+      fireEvent.click(question.getByRole('button', { name: 'This and its sub-blocks' }))
+
+      await vi.waitFor(() => expect(blocksData.patch).toHaveBeenCalledTimes(2))
+      expect(blocksData.patch).toHaveBeenCalledWith('p', { status: 'completed' })
+      expect(blocksData.patch).toHaveBeenCalledWith('c', { status: 'completed' })
+    })
+
+    it('completes only the parent when asked to', async () => {
+      await open()
+      await vi.waitFor(async () => expect(await parentButton()).toHaveTextContent('1/2'))
+
+      click('Complete “Routine”')
+      fireEvent.click(await screen.findByRole('button', { name: 'Only this' }))
+
+      await vi.waitFor(() => expect(blocksData.patch).toHaveBeenCalledTimes(1))
+      expect(blocksData.patch).toHaveBeenCalledWith('p', { status: 'completed' })
+    })
+
+    async function openParent() {
+      await open()
+      await vi.waitFor(async () => expect(await parentButton()).toHaveTextContent('1/2'))
+      fireEvent.click(await parentButton())
+      return within(await screen.findByRole('dialog', { name: 'Edit block' }))
+    }
+
+    it('asks the same from the dialog', async () => {
+      const dialog = await openParent()
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Complete' }))
+      expect(blocksData.patch).not.toHaveBeenCalled()
+      fireEvent.click(dialog.getByRole('button', { name: 'This and its sub-blocks' }))
+
+      await vi.waitFor(() => expect(blocksData.patch).toHaveBeenCalledTimes(2))
+    })
+
+    it('asks what happens to sub-blocks when deleting their parent', async () => {
+      blocksData.remove.mockResolvedValue(undefined)
+      blocksData.removeTree.mockResolvedValue(undefined)
+      const dialog = await openParent()
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+      expect(dialog.getByText(/keeps its sub-blocks/)).toBeInTheDocument()
+      fireEvent.click(dialog.getByRole('button', { name: 'Delete with sub-blocks' }))
+
+      await vi.waitFor(() => expect(blocksData.removeTree).toHaveBeenCalledWith('p'))
+      expect(blocksData.remove).not.toHaveBeenCalled()
+    })
+
+    it('can delete a parent and keep its sub-blocks', async () => {
+      blocksData.remove.mockResolvedValue(undefined)
+      const dialog = await openParent()
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+      fireEvent.click(dialog.getByRole('button', { name: 'Delete only this' }))
+
+      await vi.waitFor(() => expect(blocksData.remove).toHaveBeenCalledWith('p'))
+      expect(blocksData.removeTree).not.toHaveBeenCalled()
+    })
+
+    it('lists sub-blocks, and detaches and attaches them', async () => {
+      const dialog = await openParent()
+      const list = within(dialog.getByRole('list', { name: 'Sub-blocks' }))
+      expect(list.getByRole('button', { name: 'Stretch' })).toBeInTheDocument()
+
+      fireEvent.click(list.getByRole('button', { name: 'Detach “Stretch”' }))
+      await vi.waitFor(() =>
+        expect(blocksData.patch).toHaveBeenCalledWith('c', { parent_id: null }),
+      )
+
+      fireEvent.change(dialog.getByLabelText('Attach an existing block'), {
+        target: { value: 'b3' },
+      })
+      fireEvent.click(dialog.getByRole('button', { name: 'Attach' }))
+      await vi.waitFor(() =>
+        expect(blocksData.patch).toHaveBeenCalledWith('b3', { parent_id: 'p' }),
+      )
+    })
+
+    it('creates a new sub-block starting with its parent', async () => {
+      blocksData.create.mockResolvedValue(undefined)
+      const dialog = await openParent()
+
+      fireEvent.click(dialog.getByRole('button', { name: 'New sub-block' }))
+      const form = within(await screen.findByRole('dialog', { name: 'New block' }))
+      expect(form.getByText('Inside “Routine”')).toBeInTheDocument()
+      expect(form.getByLabelText('Start')).toHaveValue('2026-12-07T07:00')
+      fireEvent.change(form.getByLabelText('Title'), { target: { value: 'Journal' } })
+      fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.create).toHaveBeenCalledWith(
+          expect.objectContaining({ title: 'Journal' }),
+          'p',
+        ),
+      )
+    })
+
+    it('opens a sub-block from its parent, and goes back up', async () => {
+      blocksData.get.mockImplementation(async (id: string) => (id === 'c' ? stretch : routine))
+      const dialog = await openParent()
+
+      fireEvent.click(
+        within(dialog.getByRole('list', { name: 'Sub-blocks' })).getByRole('button', {
+          name: 'Stretch',
+        }),
+      )
+
+      await vi.waitFor(() => expect(screen.getByLabelText('Title')).toHaveValue('Stretch'))
+      const parents = within(screen.getByRole('list', { name: 'Parent block' }))
+      fireEvent.click(parents.getByRole('button', { name: 'Routine' }))
+      await vi.waitFor(() => expect(screen.getByLabelText('Title')).toHaveValue('Routine'))
+    })
+
+    it('relates and unlinks blocks', async () => {
+      relationsData.add.mockResolvedValue(undefined)
+      relationsData.remove.mockResolvedValue(undefined)
+      relationsData.list.mockResolvedValue([{ block_a: 'b3', block_b: 'p' }])
+      const dialog = await openParent()
+      const list = within(await screen.findByRole('list', { name: 'Related blocks' }))
+
+      fireEvent.click(list.getByRole('button', { name: 'Unlink “Water plants”' }))
+      await vi.waitFor(() => expect(relationsData.remove).toHaveBeenCalledWith('p', 'b3'))
+
+      fireEvent.change(dialog.getByLabelText('Relate another block'), { target: { value: 'c' } })
+      fireEvent.click(dialog.getByRole('button', { name: 'Relate' }))
+      await vi.waitFor(() => expect(relationsData.add).toHaveBeenCalledWith('p', 'c'))
     })
   })
 })

@@ -1,6 +1,13 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { account, blocksData, settingsData, suggestionsData, templatesData } from '../test/mockData'
+import {
+  account,
+  blocksData,
+  relationsData,
+  settingsData,
+  suggestionsData,
+  templatesData,
+} from '../test/mockData'
 import { lightDevice, renderApp, session } from '../test/renderApp'
 
 vi.mock('@/data/account', async () => (await import('../test/mockData')).account)
@@ -8,7 +15,10 @@ vi.mock('@/data/supabase', async () => (await import('../test/mockData')).databa
 vi.mock('@/data/templates', async () => (await import('../test/mockData')).templatesData)
 vi.mock('@/data/settings', async () => (await import('../test/mockData')).settingsData)
 vi.mock('@/data/suggestions', async () => (await import('../test/mockData')).suggestionsData)
-vi.mock('@/data/blocks', async () => ({ blocks: (await import('../test/mockData')).blocksData }))
+vi.mock('@/data/blocks', async () => {
+  const mocks = await import('../test/mockData')
+  return { blocks: mocks.blocksData, relations: mocks.relationsData }
+})
 
 const stamps = { created_at: '', updated_at: '', user_id: 'u' }
 const type = (id: string, name: string, is_default = true) => ({
@@ -116,6 +126,9 @@ describe('Blocks', () => {
       { id: 'occasionally', name: 'Occasionally', ...stamps },
       { id: 'regularly', name: 'Regularly', ...stamps },
     ])
+    blocksData.listSubBlocks.mockResolvedValue([])
+    blocksData.directory.mockResolvedValue([])
+    relationsData.list.mockResolvedValue([])
     blocksData.list.mockResolvedValue([block, unscheduled])
     settingsData.getSettings.mockResolvedValue({ defaultDurationMinutes: 30 })
     suggestionsData.listTitles.mockResolvedValue([])
@@ -685,6 +698,31 @@ describe('Blocks', () => {
         }),
       ),
     )
+  })
+
+  it('asks about sub-blocks when deleting a parent', async () => {
+    blocksData.directory.mockResolvedValue([{ id: 'x', title: 'Sub', parent_id: 'b1' }])
+    blocksData.removeTree.mockResolvedValue(undefined)
+    await open()
+    await screen.findByText('Dentist')
+    await vi.waitFor(() => expect(blocksData.directory).toHaveBeenCalled())
+
+    click('Delete Dentist')
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete with sub-blocks' }))
+
+    await vi.waitFor(() => expect(blocksData.removeTree).toHaveBeenCalledWith('b1'))
+    expect(blocksData.remove).not.toHaveBeenCalled()
+  })
+
+  it('opens the sub-blocks and related blocks of a block', async () => {
+    blocksData.get.mockResolvedValue(block)
+    await open()
+    await screen.findByText('Dentist')
+
+    click('Sub-blocks and related blocks of Dentist')
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit block' }))
+    expect(await dialog.findByRole('button', { name: 'New sub-block' })).toBeInTheDocument()
   })
 
   it('asks before deleting a block', async () => {

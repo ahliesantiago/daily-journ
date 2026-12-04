@@ -8,6 +8,8 @@ export interface Settings {
   completedDisplay: Display
   skippedDisplay: Display
   cancelledDisplay: Display
+  /** Whether the Daily view starts with sub-blocks tucked into their parent */
+  subblocksCollapsed: boolean
 }
 
 /** What applies until a setting is changed. The database uses the same values */
@@ -17,6 +19,7 @@ export const defaultSettings: Settings = {
   completedDisplay: defaultDisplays.completed,
   skippedDisplay: defaultDisplays.skipped,
   cancelledDisplay: defaultDisplays.cancelled,
+  subblocksCollapsed: true,
 }
 
 export const fallbackDuration = defaultSettings.defaultDurationMinutes
@@ -33,6 +36,7 @@ export async function getSettings(): Promise<Settings> {
     completedDisplay: data.completed_display as Display,
     skippedDisplay: data.skipped_display as Display,
     cancelledDisplay: data.cancelled_display as Display,
+    subblocksCollapsed: data.subblocks_collapsed,
   }
 }
 
@@ -44,6 +48,7 @@ export async function saveSettings(changes: Partial<Settings>) {
     completed_display: changes.completedDisplay,
     skipped_display: changes.skippedDisplay,
     cancelled_display: changes.cancelledDisplay,
+    subblocks_collapsed: changes.subblocksCollapsed,
   }
   // Leaves out what wasn't given, so those keep their saved value
   const defined = Object.fromEntries(

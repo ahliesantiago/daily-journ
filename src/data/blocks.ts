@@ -18,7 +18,10 @@ export interface Block extends BlockRow {
 
 /** What can change about a block outside its form */
 export type BlockChanges = Partial<
-  Pick<BlockRow, 'status' | 'start_date' | 'end_date' | 'start_time' | 'end_time' | 'pane_position'>
+  Pick<
+    BlockRow,
+    'status' | 'start_date' | 'end_date' | 'start_time' | 'end_time' | 'pane_position' | 'parent_id'
+  >
 >
 
 /** Which instance of a repeating block: its day, and its time for hourly blocks */
@@ -38,6 +41,26 @@ export interface SeriesChanges {
 
 /** How far back to look for days that were changed, for blocks lasting into the day shown */
 const lookBack = 62
+
+/** Enough about any block to name it and to see where it sits among others */
+export type BlockEntry = Pick<BlockRow, 'id' | 'title' | 'parent_id' | 'recurrence_kind' | 'status'>
+
+/** Two related blocks */
+export type Relation = Pick<
+  Database['public']['Tables']['block_relations']['Row'],
+  'block_a' | 'block_b'
+>
+
+/** The most blocks read when looking up families */
+const familyLimit = 1000
+
+/** Blocks with the days around `day` that differ from their series */
+const forDay = (day: string) =>
+  db()
+    .from('blocks')
+    .select(`${withLinks}, occurrences(*)`)
+    .gte('occurrences.occurs_on', addDays(day, -lookBack))
+    .lte('occurrences.occurs_on', day)
 
 export type BlockFilter = 'latest' | 'unscheduled' | 'completed' | 'cancelled'
 
@@ -157,11 +180,37 @@ export const blocks = {
 
     return unwrapList(await query).map(toBlock)
   },
-  create: async (values: BlockInput) => {
-    const created = unwrap(await db().from('blocks').insert(columns(values)).select('id').single())
+  create: async (values: BlockInput, parentId?: string) => {
+    const created = unwrap(
+      await db()
+        .from('blocks')
+        .insert({ ...columns(values), parent_id: parentId })
+        .select('id')
+        .single(),
+    )
     if (!created) throw new Error('The block was not saved')
     await saveLinks(created.id, values)
   },
+  /** One block, with what differs from its series around a day */
+  get: async (id: string, day: string): Promise<Block> => {
+    const row = unwrap(await forDay(day).eq('id', id).single())
+    if (!row) throw new Error('The block no longer exists')
+    return toBlock(row)
+  },
+  /** Every block that is inside another */
+  listSubBlocks: async (day: string): Promise<Block[]> =>
+    unwrapList(await forDay(day).not('parent_id', 'is', null).limit(familyLimit)).map(toBlock),
+  /** The newest blocks, briefly: for naming parents, and choosing blocks to attach or relate */
+  directory: async (): Promise<BlockEntry[]> =>
+    unwrapList(
+      await db()
+        .from('blocks')
+        .select('id, title, parent_id, recurrence_kind, status')
+        .order('created_at', { ascending: false })
+        .limit(familyLimit),
+    ),
+  /** Deletes a block along with everything inside it. `remove` keeps the sub-blocks */
+  removeTree: async (id: string) => unwrap(await db().rpc('delete_block_tree', { target: id })),
   update: async (id: string, values: BlockInput) => {
     unwrap(await db().from('blocks').update(columns(values)).eq('id', id))
     await saveLinks(id, values)
@@ -194,4 +243,17 @@ export const blocks = {
         new_pane: pane,
       }),
     ),
+}
+
+/** Ids in the order the database keeps a pair */
+const pair = (a: string, b: string) =>
+  a < b ? { block_a: a, block_b: b } : { block_a: b, block_b: a }
+
+export const relations = {
+  list: async (): Promise<Relation[]> =>
+    unwrapList(await db().from('block_relations').select('block_a, block_b')),
+  add: async (a: string, b: string) =>
+    unwrap(await db().from('block_relations').insert(pair(a, b))),
+  remove: async (a: string, b: string) =>
+    unwrap(await db().from('block_relations').delete().match(pair(a, b))),
 }

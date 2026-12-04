@@ -48,7 +48,13 @@ export const blocksData = {
   patch: vi.fn(),
   saveOccurrence: vi.fn(),
   changeSeries: vi.fn(),
+  get: vi.fn(),
+  listSubBlocks: vi.fn(),
+  directory: vi.fn(),
+  removeTree: vi.fn(),
 }
+
+export const relationsData = { list: vi.fn(), add: vi.fn(), remove: vi.fn() }
 
 /** Stands in for `src/data/settings` */
 export const settingsData = {
@@ -61,6 +67,7 @@ export const settingsData = {
     completedDisplay: 'gray_out',
     skippedDisplay: 'cross_out',
     cancelledDisplay: 'gray_out',
+    subblocksCollapsed: true,
   },
 }
 
@@ -71,6 +78,7 @@ export const testSettings = {
   completedDisplay: 'gray_out',
   skippedDisplay: 'cross_out',
   cancelledDisplay: 'gray_out',
+  subblocksCollapsed: true,
 }
 
 /** Stands in for `src/data/suggestions` */

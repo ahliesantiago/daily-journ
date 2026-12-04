@@ -5,6 +5,7 @@ import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
 import type { Block } from '@/data/blocks'
 import type { Placement } from './occurrences'
+import type { Target } from './subBlocks'
 import { useBlockActions } from './useBlockActions'
 
 const statusButtons = {
@@ -18,16 +19,22 @@ export function StatusActions({
   block,
   placement,
   lists,
+  unfinished,
+  hasSubBlocks,
   onDone,
 }: {
   block: Block
   /** The instance opened. Blocks opened without one have no day */
   placement: Placement | undefined
   lists: TemplateLists
+  /** What inside the block has no status yet */
+  unfinished: Target[]
+  hasSubBlocks: boolean
   onDone: () => void
 }) {
   const actions = useBlockActions()
   const [confirming, setConfirming] = useState(false)
+  const [askingComplete, setAskingComplete] = useState(false)
   const [error, setError] = useState('')
 
   const oneTime = block.recurrence_kind === 'none'
@@ -56,6 +63,15 @@ export function StatusActions({
     }
   }
 
+  function press(value: BlockStatus, active: boolean) {
+    // Completing a block with unfinished sub-blocks asks about them first
+    if (value === 'completed' && !active && unfinished.length > 0) setAskingComplete(true)
+    else void run(() => actions.setStatus(block, slot, active ? null : value))
+  }
+
+  const completeWithSubBlocks = () =>
+    run(() => actions.completeAll([{ block, slot }, ...unfinished]))
+
   return (
     <div className="mb-5 border-b pb-4">
       <div role="group" aria-label="Actions" className="flex flex-wrap gap-2">
@@ -68,7 +84,7 @@ export function StatusActions({
               size="sm"
               variant={active ? 'default' : 'outline'}
               aria-pressed={active}
-              onClick={() => run(() => actions.setStatus(block, slot, active ? null : value))}
+              onClick={() => press(value, active)}
             >
               <Icon aria-hidden />
               {label}
@@ -86,17 +102,44 @@ export function StatusActions({
           Delete
         </Button>
       </div>
+      {askingComplete && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-sm text-muted-foreground">
+            “{block.title}” has unfinished sub-blocks. Complete:
+          </span>
+          <Button size="sm" onClick={() => run(() => actions.setStatus(block, slot, 'completed'))}>
+            Only this
+          </Button>
+          <Button variant="outline" size="sm" onClick={completeWithSubBlocks}>
+            This and its sub-blocks
+          </Button>
+        </div>
+      )}
       {confirming && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="text-sm text-muted-foreground">
             Delete “{block.title}”{oneTime ? '' : ' and all its repeats'}? It can't be undone.
           </span>
           <Button variant="destructive" size="sm" onClick={() => run(() => actions.remove(block))}>
-            Confirm delete
+            {hasSubBlocks ? 'Delete only this' : 'Confirm delete'}
           </Button>
+          {hasSubBlocks && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => run(() => actions.removeTree(block))}
+            >
+              Delete with sub-blocks
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => setConfirming(false)}>
             Keep it
           </Button>
+          {hasSubBlocks && (
+            <p className="w-full text-sm text-muted-foreground">
+              Deleting only this keeps its sub-blocks as ordinary blocks.
+            </p>
+          )}
         </div>
       )}
       {!oneTime && (

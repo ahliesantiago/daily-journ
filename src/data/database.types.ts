@@ -66,6 +66,49 @@ export type Database = {
           },
         ]
       }
+      block_relations: {
+        Row: {
+          block_a: string
+          block_b: string
+          created_at: string
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          block_a: string
+          block_b: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          block_a?: string
+          block_b?: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'block_relations_block_a_fkey'
+            columns: ['block_a']
+            isOneToOne: false
+            referencedRelation: 'blocks'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'block_relations_block_b_fkey'
+            columns: ['block_b']
+            isOneToOne: false
+            referencedRelation: 'blocks'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       block_tags: {
         Row: {
           block_id: string
@@ -122,6 +165,7 @@ export type Database = {
           habit_direction: string | null
           id: string
           pane_position: number | null
+          parent_id: string | null
           period: string | null
           priority_id: string | null
           recurrence_kind: string
@@ -150,6 +194,7 @@ export type Database = {
           habit_direction?: string | null
           id?: string
           pane_position?: number | null
+          parent_id?: string | null
           period?: string | null
           priority_id?: string | null
           recurrence_kind?: string
@@ -177,6 +222,7 @@ export type Database = {
           habit_direction?: string | null
           id?: string
           pane_position?: number | null
+          parent_id?: string | null
           period?: string | null
           priority_id?: string | null
           recurrence_kind?: string
@@ -198,6 +244,13 @@ export type Database = {
             columns: ['frequency_id']
             isOneToOne: false
             referencedRelation: 'frequencies'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'blocks_parent_id_fkey'
+            columns: ['parent_id']
+            isOneToOne: false
+            referencedRelation: 'blocks'
             referencedColumns: ['id']
           },
           {
@@ -452,6 +505,7 @@ export type Database = {
           default_duration_minutes: number
           id: string
           skipped_display: string
+          subblocks_collapsed: boolean
           theme_color: string
           updated_at: string
           user_id: string
@@ -464,6 +518,7 @@ export type Database = {
           default_duration_minutes?: number
           id?: string
           skipped_display?: string
+          subblocks_collapsed?: boolean
           theme_color?: string
           updated_at?: string
           user_id?: string
@@ -475,6 +530,7 @@ export type Database = {
           default_duration_minutes?: number
           id?: string
           skipped_display?: string
+          subblocks_collapsed?: boolean
           theme_color?: string
           updated_at?: string
           user_id?: string
@@ -558,6 +614,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      delete_block_tree: { Args: { target: string }; Returns: undefined }
       is_setup_complete: { Args: Record<PropertyKey, never>; Returns: boolean }
       seed_frequency_defaults: { Args: { target: string }; Returns: undefined }
       seed_template_defaults: { Args: { target: string }; Returns: undefined }

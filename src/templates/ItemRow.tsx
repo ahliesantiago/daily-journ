@@ -12,6 +12,7 @@ export function ItemRow({
   extraActions,
   edit,
   onRemove,
+  onRemoveAll,
 }: {
   /** Names the item for screen readers */
   label: string
@@ -19,14 +20,16 @@ export function ItemRow({
   extraActions?: ReactNode
   edit: (close: () => void) => ReactNode
   onRemove?: () => Promise<void>
+  /** For an item with others inside: deletes them too. `onRemove` then keeps them */
+  onRemoveAll?: () => Promise<void>
 }) {
   const [mode, setMode] = useState<'view' | 'edit' | 'confirm'>('view')
   const [error, setError] = useState('')
 
-  async function remove() {
+  async function remove(action = onRemove) {
     setError('')
     try {
-      await onRemove?.()
+      await action?.()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Something went wrong')
     }
@@ -63,10 +66,15 @@ export function ItemRow({
             )}
           </div>
         ) : (
-          <div className="flex shrink-0 items-center gap-2">
-            <Button variant="destructive" size="sm" onClick={remove}>
-              Confirm delete
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button variant="destructive" size="sm" onClick={() => remove()}>
+              {onRemoveAll ? 'Delete only this' : 'Confirm delete'}
             </Button>
+            {onRemoveAll && (
+              <Button variant="outline" size="sm" onClick={() => remove(onRemoveAll)}>
+                Delete with sub-blocks
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={() => setMode('view')}>
               Cancel
             </Button>

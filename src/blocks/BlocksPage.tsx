@@ -1,9 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { Network, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { BlockDialog, type BlockDialogState } from '@/calendar/BlockDialog'
+import { toDay } from '@/calendar/dates'
+import { openBlock } from '@/calendar/openBlock'
 import { Button } from '@/components/ui/button'
 import { blocks, type Block, type BlockFilter } from '@/data/blocks'
 import { fallbackDuration } from '@/data/settings'
+import { childrenOf } from './family'
 import { useSettings } from '@/data/useSettings'
 import { Page } from '@/pages/Page'
 import { blocks as blocksPage } from '@/pages/pages'
@@ -85,6 +89,20 @@ export function BlocksPage() {
   const create = useChange('blocks', blocks.create)
   const update = useChange('blocks', blocks.update)
   const remove = useChange('blocks', blocks.remove)
+  const removeTree = useChange('blocks', blocks.removeTree)
+  const directory = useQuery({ queryKey: ['blocks', 'directory'], queryFn: blocks.directory })
+  const [dialog, setDialog] = useState<BlockDialogState | null>(null)
+  const [dialogError, setDialogError] = useState('')
+  const today = toDay(new Date())
+
+  async function showLinks(id: string) {
+    setDialogError('')
+    try {
+      setDialog(await openBlock(id, today, defaultDuration))
+    } catch (caught) {
+      setDialogError(caught instanceof Error ? caught.message : 'Something went wrong')
+    }
+  }
 
   return (
     <Page page={blocksPage}>
@@ -110,6 +128,7 @@ export function BlocksPage() {
           )}
         </div>
         {listsError && <p role="alert">{listsError.message}</p>}
+        {dialogError && <p role="alert">{dialogError}</p>}
         {adding && lists && (
           <section aria-label="Add a block" className="rounded-xl border bg-card p-4">
             <h2 className="mb-3 font-medium">New block</h2>
@@ -136,6 +155,21 @@ export function BlocksPage() {
                     key={block.id}
                     label={block.title}
                     onRemove={() => remove(block.id)}
+                    onRemoveAll={
+                      childrenOf(directory.data ?? [], block.id).length > 0
+                        ? () => removeTree(block.id)
+                        : undefined
+                    }
+                    extraActions={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Sub-blocks and related blocks of ${block.title}`}
+                        onClick={() => void showLinks(block.id)}
+                      >
+                        <Network aria-hidden />
+                      </Button>
+                    }
                     edit={(close) =>
                       lists ? (
                         <BlockForm
@@ -166,6 +200,13 @@ export function BlocksPage() {
           }
         </Loaded>
       </div>
+      <BlockDialog
+        state={dialog}
+        lists={lists}
+        defaultDuration={defaultDuration}
+        day={today}
+        onChange={setDialog}
+      />
     </Page>
   )
 }

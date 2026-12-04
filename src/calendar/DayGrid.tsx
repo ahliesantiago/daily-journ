@@ -9,12 +9,13 @@ import {
   type DragEndEvent,
   type KeyboardCoordinateGetter,
 } from '@dnd-kit/core'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { moveChange, resizeChange, step, type Change } from './changes'
 import { CompleteButton } from './CompleteButton'
 import { formatHour, formatMinutes } from './dates'
-import { layoutDay, type Positioned } from './layout'
+import { arrange, type Boxed } from './nesting'
 import { clock, type Placement } from './occurrences'
 
 /** Height of an hour, in pixels */
@@ -34,6 +35,10 @@ export interface GridItem {
   rank: number
   /** Colors and status styling */
   className: string
+  /** The name of the block it is inside, if any */
+  parentName?: string
+  /** How many of its sub-blocks are done, as "1/3" */
+  progress?: string
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -45,15 +50,19 @@ function GridBlock({
   resizable,
   onOpen,
   onToggle,
+  onCollapse,
 }: {
-  positioned: Positioned
+  positioned: Boxed
   item: GridItem
   resizable: boolean
   onOpen: (placement: Placement) => void
   onToggle: (placement: Placement) => void
+  onCollapse: (blockId: string) => void
 }) {
-  const { key, startMinutes, endMinutes, column, columns } = positioned
-  const { placement, className } = item
+  const { key, startMinutes, endMinutes, left, width, depth, inside, subBlocks, collapsed } =
+    positioned
+  const { covered, headroom } = positioned
+  const { placement, className, parentName, progress } = item
   const { title } = placement.block
   // Taken apart here, as the linter reads `move.setNodeRef` as a ref being used while rendering
   const {
@@ -63,20 +72,25 @@ function GridBlock({
     listeners: moveListeners,
     transform: moveTransform,
     isDragging: moving,
-  } = useDraggable({ id: `move:${key}`, data: { columns } })
+  } = useDraggable({ id: `move:${key}`, data: { width } })
   const {
     setNodeRef: setHandleRef,
     attributes: resizeAttributes,
     listeners: resizeListeners,
     transform: resizeTransform,
     isDragging: resizing,
-  } = useDraggable({ id: `resize:${key}`, data: { columns }, disabled: !resizable })
+  } = useDraggable({ id: `resize:${key}`, data: { width }, disabled: !resizable })
 
   // While dragging, the block follows in the steps it will be saved in
   const snapped = (pixels: number) => Math.round(pixels / stepHeight) * stepHeight
   const shiftY = snapped(moveTransform?.y ?? 0)
   const stretch = snapped(resizeTransform?.y ?? 0)
-  const baseHeight = Math.max(endMinutes - startMinutes, step) * (hourHeight / 60)
+  const lowered = headroom * (hourHeight / 60)
+  // Starting lower keeps its end where it belongs, as far as it still has room to be read
+  const baseHeight = Math.max(
+    Math.max(endMinutes - startMinutes, step) * (hourHeight / 60) - lowered,
+    lowered ? stepHeight + 4 : stepHeight,
+  )
   const height = Math.max(stepHeight, baseHeight + stretch)
   /** A quarter-hour block has room for its title and little else */
   const tiny = height < 24
@@ -89,14 +103,18 @@ function GridBlock({
       data-testid="grid-block"
       className={cn(
         'absolute overflow-hidden rounded-md border text-xs leading-tight',
+        // Drawn over another block, which shows through a little
+        depth > 0 && 'bg-clip-padding shadow-md backdrop-blur-sm',
+        depth > 0 && !placement.status && 'opacity-90',
         (moving || resizing) && 'z-20 shadow-lg',
         className,
       )}
       style={{
-        top: (startMinutes / 60) * hourHeight + 1 + shiftY,
+        top: (startMinutes / 60) * hourHeight + 1 + lowered + shiftY,
         height: height - 2,
-        left: `calc(${(column / columns) * 100}% + 2px)`,
-        width: `calc(${100 / columns}% - 4px)`,
+        left: `calc(${left * 100}% + 2px)`,
+        width: `calc(${width * 100}% - 4px)`,
+        zIndex: moving || resizing ? undefined : depth + 1,
         transform: moveTransform ? `translateX(${moveTransform.x}px)` : undefined,
       }}
     >
@@ -112,18 +130,48 @@ function GridBlock({
         }}
         // Buttons center their content, so this starts it at the top
         className={cn(
-          'flex size-full touch-manipulation flex-col pr-7 pl-2 text-left select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset',
+          subBlocks > 0 ? 'pl-7' : 'pl-2',
+          'flex size-full touch-manipulation flex-col pr-7 text-left select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset',
           tiny ? 'justify-center py-0 text-[10px] leading-none' : 'justify-start py-1',
         )}
       >
-        <span className="block w-full truncate font-medium">{title}</span>
-        {height >= 36 && (
+        <span className="block w-full truncate font-medium">
+          {title}
+          {progress && <span className="ml-1.5 font-normal opacity-70">{progress}</span>}
+        </span>
+        {height >= 36 && !covered && (
           <span className="block w-full truncate opacity-80">
             {formatMinutes(startMinutes + shiftMinutes)} –{' '}
             {formatMinutes(endMinutes + shiftMinutes + stretchMinutes)}
           </span>
         )}
+        {height >= 50 && collapsed && (
+          <span className="block w-full truncate opacity-80">
+            {subBlocks} {subBlocks === 1 ? 'sub-block' : 'sub-blocks'} hidden
+          </span>
+        )}
+        {height >= 50 && parentName && !inside && !covered && (
+          <span className="block w-full truncate opacity-80">in {parentName}</span>
+        )}
       </button>
+      {subBlocks > 0 && (
+        <button
+          type="button"
+          aria-label={`${collapsed ? 'Expand' : 'Collapse'} sub-blocks of “${title}”`}
+          aria-expanded={!collapsed}
+          onClick={(event) => {
+            event.stopPropagation()
+            onCollapse(placement.block.id)
+          }}
+          className="absolute top-0.5 left-1 flex size-5 items-center justify-center rounded focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          {collapsed ? (
+            <ChevronRight aria-hidden className="size-4" />
+          ) : (
+            <ChevronDown aria-hidden className="size-4" />
+          )}
+        </button>
+      )}
       <CompleteButton
         title={title}
         done={placement.status === 'completed'}
@@ -159,9 +207,16 @@ export function DayGrid({
   onOpen,
   onToggle,
   onChange,
+  related,
+  isCollapsed,
+  onCollapse,
 }: {
   day: string
   items: GridItem[]
+  /** Whether two blocks are linked */
+  related: (a: string, b: string) => boolean
+  isCollapsed: (blockId: string) => boolean
+  onCollapse: (blockId: string) => void
   /** Minutes after midnight, when the day shown is today */
   nowMinutes?: number
   /** Called with a start, as YYYY-MM-DDTHH:mm */
@@ -175,14 +230,18 @@ export function DayGrid({
   const scroller = useRef<HTMLDivElement>(null)
   const scrolled = useRef(false)
 
-  const positioned = layoutDay(
+  const positioned = arrange(
     items.map(({ placement, rank }) => ({
       key: placement.key,
+      blockId: placement.block.id,
+      parentId: placement.block.parent_id,
       startMinutes: placement.startMinutes,
       endMinutes: placement.endMinutes,
       rank,
       pane: placement.pane,
     })),
+    related,
+    isCollapsed,
   )
   const byKey = new Map(items.map((item) => [item.placement.key, item]))
 
@@ -197,13 +256,13 @@ export function DayGrid({
     scroller.current.scrollTop = Math.max(0, (focus / 60) * hourHeight)
   }, [focus])
 
-  const columnWidth = (columns: number) => (grid.current?.clientWidth ?? 0) / columns
+  const pixels = (width: number) => (grid.current?.clientWidth ?? 0) * width
 
   // With the keyboard: Space picks a block up, the arrows move it, and Space puts it down.
   // Enter still opens it
   const keyboardMove: KeyboardCoordinateGetter = (event, { currentCoordinates, context }) => {
     const { x, y } = currentCoordinates
-    const sideways = columnWidth((context.active?.data.current?.columns as number) ?? 1)
+    const sideways = pixels((context.active?.data.current?.width as number) ?? 1)
     if (event.code === 'ArrowUp') return { x, y: y - stepHeight }
     if (event.code === 'ArrowDown') return { x, y: y + stepHeight }
     if (event.code === 'ArrowLeft') return { x: x - sideways, y }
@@ -235,7 +294,7 @@ export function DayGrid({
       return
     }
     let change = moveChange(placement, minutes)
-    const width = columnWidth(spot.columns)
+    const width = pixels(spot.width)
     const moved = width ? Math.round(delta.x / width) : 0
     const column = Math.min(spot.columns - 1, Math.max(0, spot.column + moved))
     if (column !== spot.column) change = { ...change, pane: column }
@@ -323,6 +382,7 @@ export function DayGrid({
                   }
                   onOpen={onOpen}
                   onToggle={onToggle}
+                  onCollapse={onCollapse}
                 />
               )
             })}

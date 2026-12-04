@@ -58,6 +58,9 @@ export interface SideItem {
   key: string
   block: Block
   className: string
+  /** The name of the block it is inside, and how many of its own sub-blocks are done */
+  parentName?: string
+  progress?: string
   /** The block's place on the day. Unscheduled blocks have none */
   placement?: Placement
   done: boolean
@@ -95,6 +98,10 @@ function List({
             className="h-full min-w-0 flex-1 truncate rounded-md px-3 text-left text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
           >
             {item.block.title}
+            {item.progress && <span className="ml-1.5 opacity-70">{item.progress}</span>}
+            {item.parentName && (
+              <span className="ml-1.5 text-xs opacity-70">in {item.parentName}</span>
+            )}
           </button>
           {item.completable && (
             <CompleteButton

@@ -7,6 +7,7 @@ import {
   type BlockStatus,
   type Display,
 } from '@/blocks/statusStyles'
+import { forgetCollapsed } from '@/calendar/collapsed'
 import { saveSettings, type Settings } from '@/data/settings'
 import { cn } from '@/lib/utils'
 
@@ -33,12 +34,12 @@ export function CalendarSection({ settings }: { settings: Settings }) {
   const queryClient = useQueryClient()
   const [error, setError] = useState('')
 
-  async function change(key: keyof Settings, value: Display) {
+  async function change(changes: Partial<Settings>) {
     setError('')
     // Shows the new choice right away, and goes back if it can't be saved
-    queryClient.setQueryData<Settings>(['settings'], { ...settings, [key]: value })
+    queryClient.setQueryData<Settings>(['settings'], { ...settings, ...changes })
     try {
-      await saveSettings({ [key]: value })
+      await saveSettings(changes)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Something went wrong')
     }
@@ -63,7 +64,7 @@ export function CalendarSection({ settings }: { settings: Settings }) {
             <select
               id={`${id}-${status}`}
               value={settings[key] as Display}
-              onChange={(event) => void change(key, event.target.value as Display)}
+              onChange={(event) => void change({ [key]: event.target.value as Display })}
               className="h-9 w-full rounded-md border border-input bg-card px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm"
             >
               {displayOptions.map(({ value, label }) => (
@@ -77,6 +78,24 @@ export function CalendarSection({ settings }: { settings: Settings }) {
             </div>
           </div>
         ))}
+        <div className="grid items-center gap-2 border-t pt-3 sm:grid-cols-[10rem_12rem_1fr]">
+          <label htmlFor={`${id}-sub-blocks`} className="text-sm font-medium">
+            Sub-blocks start
+          </label>
+          <select
+            id={`${id}-sub-blocks`}
+            value={settings.subblocksCollapsed ? 'collapsed' : 'expanded'}
+            onChange={(event) => {
+              // The new default applies to every parent, including ones opened by hand here
+              forgetCollapsed()
+              void change({ subblocksCollapsed: event.target.value === 'collapsed' })
+            }}
+            className="h-9 w-full rounded-md border border-input bg-card px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm"
+          >
+            <option value="collapsed">Collapsed</option>
+            <option value="expanded">Expanded</option>
+          </select>
+        </div>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}

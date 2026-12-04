@@ -12,12 +12,16 @@ import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
 import { BlockDialog, type BlockDialogState } from './BlockDialog'
 import { planChange, type Change, type Scope } from './changes'
+import { useCollapsed } from './collapsed'
+import { CompleteDialog } from './CompleteDialog'
 import { addDays, longDay, toDay } from './dates'
 import { DayGrid, type GridItem } from './DayGrid'
 import { placementsOnDay, type Placement } from './occurrences'
 import { ScopeDialog } from './ScopeDialog'
+import { progressOf, unfinishedWithin, type Target } from './subBlocks'
 import { NoFixedSchedule, Unscheduled, type SideItem } from './SideSections'
 import { useBlockActions } from './useBlockActions'
+import { useFamily } from './useFamily'
 import { useNow } from './useNow'
 
 /** A block as it will look once a drag is saved */
@@ -62,6 +66,10 @@ export function DailyView({
   const [asking, setAsking] = useState(false)
   const [saveError, setSaveError] = useState('')
   const actions = useBlockActions()
+  const family = useFamily(day)
+  const { isCollapsed, toggle: collapse } = useCollapsed(settings.subblocksCollapsed)
+  /** A block waiting to hear whether its sub-blocks are completed with it */
+  const [completing, setCompleting] = useState<{ target: Target; others: Target[] } | null>(null)
 
   const dayQuery = useQuery({
     queryKey: ['blocks', 'day', day],
@@ -104,6 +112,16 @@ export function DailyView({
     placements.filter(({ status }) => isHidden(status)).length +
     unscheduled.filter((block) => isHidden(unscheduledStatus(block))).length
 
+  const parentName = (block: Block) =>
+    family.directory.find((entry) => entry.id === block.parent_id)?.title
+  const progress = (block: Block) =>
+    progressOf(family.subBlocks, block.id, day, settings.defaultDurationMinutes)
+  const related = (a: string, b: string) =>
+    family.relations.some(
+      ({ block_a, block_b }) =>
+        (block_a === a && block_b === b) || (block_a === b && block_b === a),
+    )
+
   const gridItems: GridItem[] = placements
     .filter(({ kind, status }) => kind === 'timed' && shown(status))
     .map((placement) => ({
@@ -111,6 +129,8 @@ export function DailyView({
         pending?.placement.key === placement.key ? preview(placement, pending.change) : placement,
       rank: rankOf(placement.block),
       className: look(placement.block, placement.status),
+      parentName: parentName(placement.block),
+      progress: progress(placement.block),
     }))
   const unfixed: SideItem[] = placements
     .filter(({ kind, status }) => kind === 'unfixed' && shown(status))
@@ -119,6 +139,8 @@ export function DailyView({
       block: placement.block,
       placement,
       className: look(placement.block, placement.status),
+      parentName: parentName(placement.block),
+      progress: progress(placement.block),
       done: placement.status === 'completed',
       completable: true,
     }))
@@ -128,6 +150,8 @@ export function DailyView({
       key: block.id,
       block,
       className: look(block, unscheduledStatus(block)),
+      parentName: parentName(block),
+      progress: progress(block),
       done: unscheduledStatus(block) === 'completed',
       completable: block.recurrence_kind === 'none',
     }))
@@ -154,8 +178,24 @@ export function DailyView({
     else void save(placement, change, 'all')
   }
 
-  const toggle = (block: Block, placement: Placement | undefined, done: boolean) =>
-    void attempt(() => actions.setStatus(block, placement?.slot ?? null, done ? null : 'completed'))
+  function toggle(block: Block, placement: Placement | undefined, done: boolean) {
+    const target = { block, slot: placement?.slot ?? null }
+    const others = unfinishedWithin(
+      family.subBlocks,
+      block.id,
+      day,
+      settings.defaultDurationMinutes,
+    )
+    if (!done && others.length > 0) setCompleting({ target, others })
+    else void attempt(() => actions.setStatus(block, target.slot, done ? null : 'completed'))
+  }
+
+  function complete(withSubBlocks: boolean) {
+    if (!completing) return
+    const { target, others } = completing
+    setCompleting(null)
+    void attempt(() => actions.completeAll(withSubBlocks ? [target, ...others] : [target]))
+  }
 
   const sideActions = {
     onOpen: ({ block, placement }: SideItem) => setDialog({ mode: 'edit', block, placement }),
@@ -240,6 +280,9 @@ export function DailyView({
                 toggle(placement.block, placement, placement.status === 'completed')
               }
               onChange={drag}
+              related={related}
+              isCollapsed={isCollapsed}
+              onCollapse={collapse}
             />
           )}
         </div>
@@ -249,7 +292,14 @@ export function DailyView({
         state={dialog}
         lists={lists}
         defaultDuration={settings.defaultDurationMinutes}
-        onClose={() => setDialog(null)}
+        day={day}
+        onChange={setDialog}
+      />
+      <CompleteDialog
+        open={completing !== null}
+        title={completing?.target.block.title ?? ''}
+        onChoose={complete}
+        onCancel={() => setCompleting(null)}
       />
       <ScopeDialog
         open={asking}

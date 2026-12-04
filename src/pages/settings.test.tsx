@@ -122,6 +122,20 @@ describe('Settings', () => {
       expect(screen.getByText(/you can still find it on the Blocks page/)).toBeInTheDocument()
     })
 
+    it('starts sub-blocks collapsed, and applies a new choice to every parent', async () => {
+      localStorage.setItem('sub-blocks', '{"p":false}')
+      await open()
+      const select = screen.getByLabelText('Sub-blocks start')
+      expect(select).toHaveValue('collapsed')
+
+      fireEvent.change(select, { target: { value: 'expanded' } })
+
+      expect(localStorage.getItem('sub-blocks')).toBe('{}')
+      await vi.waitFor(() =>
+        expect(settingsData.saveSettings).toHaveBeenCalledWith({ subblocksCollapsed: false }),
+      )
+    })
+
     it('previews the choice', async () => {
       settingsData.getSettings.mockResolvedValue({ ...testSettings, completedDisplay: 'hide' })
       renderApp('/settings')
