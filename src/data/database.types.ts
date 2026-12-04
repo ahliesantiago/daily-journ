@@ -297,6 +297,31 @@ export type Database = {
         }
         Relationships: []
       }
+      focus_groups: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       frequencies: {
         Row: {
           created_at: string
@@ -503,6 +528,126 @@ export type Database = {
         }
         Relationships: []
       }
+      schedule_template_items: {
+        Row: {
+          block_id: string | null
+          category_ids: string[]
+          created_at: string
+          description: string
+          duration_minutes: number | null
+          id: string
+          priority_id: string | null
+          start_time: string | null
+          tag_ids: string[]
+          template_id: string
+          title: string | null
+          type_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          block_id?: string | null
+          category_ids?: string[]
+          created_at?: string
+          description?: string
+          duration_minutes?: number | null
+          id?: string
+          priority_id?: string | null
+          start_time?: string | null
+          tag_ids?: string[]
+          template_id: string
+          title?: string | null
+          type_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          block_id?: string | null
+          category_ids?: string[]
+          created_at?: string
+          description?: string
+          duration_minutes?: number | null
+          id?: string
+          priority_id?: string | null
+          start_time?: string | null
+          tag_ids?: string[]
+          template_id?: string
+          title?: string | null
+          type_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'schedule_template_items_block_id_fkey'
+            columns: ['block_id']
+            isOneToOne: false
+            referencedRelation: 'blocks'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'schedule_template_items_priority_id_fkey'
+            columns: ['priority_id']
+            isOneToOne: false
+            referencedRelation: 'priorities'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'schedule_template_items_template_id_fkey'
+            columns: ['template_id']
+            isOneToOne: false
+            referencedRelation: 'schedule_templates'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'schedule_template_items_type_id_fkey'
+            columns: ['type_id']
+            isOneToOne: false
+            referencedRelation: 'types'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      schedule_templates: {
+        Row: {
+          created_at: string
+          description: string
+          group_id: string | null
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string
+          group_id?: string | null
+          id?: string
+          name: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          group_id?: string | null
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'schedule_templates_group_id_fkey'
+            columns: ['group_id']
+            isOneToOne: false
+            referencedRelation: 'focus_groups'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       settings: {
         Row: {
           cancelled_display: string
@@ -625,6 +770,7 @@ export type Database = {
       }
       delete_block_tree: { Args: { target: string }; Returns: undefined }
       is_setup_complete: { Args: Record<PropertyKey, never>; Returns: boolean }
+      seed_focus_groups: { Args: { target: string }; Returns: undefined }
       seed_frequency_defaults: { Args: { target: string }; Returns: undefined }
       seed_template_defaults: { Args: { target: string }; Returns: undefined }
       shift_series: {

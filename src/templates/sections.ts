@@ -3,6 +3,7 @@ import {
   FolderOpen,
   Gauge,
   LayoutTemplate,
+  Palette,
   Repeat,
   Shapes,
   Tag,
@@ -13,7 +14,8 @@ import { CategoriesSection, TagsSection } from './ColoredSection'
 import { FrequenciesSection } from './FrequenciesSection'
 import { MetricsSection } from './MetricsSection'
 import { PrioritiesSection } from './PrioritiesSection'
-import { ScheduleTemplatesSection } from './ScheduleTemplatesSection'
+import { FocusGroupsSection } from '@/schedules/FocusGroupsSection'
+import { SchedulesSection } from '@/schedules/SchedulesSection'
 import { TypesSection } from './TypesSection'
 
 export interface TemplateSection {
@@ -32,7 +34,7 @@ export const templateSections: TemplateSection[] = [
     title: 'Schedules',
     description: 'Routines you can apply to a day',
     icon: LayoutTemplate,
-    Component: ScheduleTemplatesSection,
+    Component: SchedulesSection,
   },
   {
     slug: 'types',
@@ -75,5 +77,12 @@ export const templateSections: TemplateSection[] = [
     description: 'How often blocks without a fixed schedule repeat',
     icon: Repeat,
     Component: FrequenciesSection,
+  },
+  {
+    slug: 'focus',
+    title: 'Focus and moods',
+    description: 'Groups for your schedules',
+    icon: Palette,
+    Component: FocusGroupsSection,
   },
 ]

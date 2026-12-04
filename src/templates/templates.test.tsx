@@ -1,10 +1,11 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { account, templatesData } from '../test/mockData'
+import { account, schedulesData, templatesData } from '../test/mockData'
 import { lightDevice, renderApp, session } from '../test/renderApp'
 
 vi.mock('@/data/account', async () => (await import('../test/mockData')).account)
 vi.mock('@/data/supabase', async () => (await import('../test/mockData')).database)
+vi.mock('@/data/schedules', async () => (await import('../test/mockData')).schedulesData)
 vi.mock('@/data/templates', async () => (await import('../test/mockData')).templatesData)
 
 const stamps = { created_at: '', updated_at: '', user_id: 'u' }
@@ -57,9 +58,11 @@ describe('Templates', () => {
       return () => {}
     })
     account.getProfile.mockResolvedValue({ name: 'Sam', username: 'sam' })
+    schedulesData.schedules.list.mockResolvedValue([])
+    schedulesData.focusGroups.list.mockResolvedValue([])
   })
 
-  it('lists the sections, with schedule templates still to come', async () => {
+  it('lists the sections, with a link back from each', async () => {
     await open('/templates')
 
     const list = screen.getByRole('navigation', { name: 'Template lists' })
@@ -75,10 +78,11 @@ describe('Templates', () => {
       expect.stringContaining('Tags'),
       expect.stringContaining('Priorities'),
       expect.stringContaining('Frequencies'),
+      expect.stringContaining('Focus and moods'),
     ])
 
-    fireEvent.click(within(list).getByRole('link', { name: /Schedules/ }))
-    expect(await screen.findByText('Coming soon')).toBeInTheDocument()
+    fireEvent.click(within(list).getByRole('link', { name: /^Schedules/ }))
+    expect(await screen.findByRole('region', { name: 'Add a schedule' })).toBeInTheDocument()
     expect(
       within(screen.getByRole('main')).getByRole('link', { name: 'Templates' }),
     ).toBeInTheDocument()

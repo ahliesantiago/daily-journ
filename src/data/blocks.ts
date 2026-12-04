@@ -276,6 +276,9 @@ export const blocks = {
     if (!part) throw new Error('The block was not moved')
     return part
   },
+  /** Some blocks, with what differs from their series around a day */
+  listByIds: async (ids: string[], day: string): Promise<Block[]> =>
+    ids.length ? unwrapList(await withDays(day, day).in('id', ids)).map(toBlock) : [],
   /** The blocks that can be planned: repeating ones, undated ones and habits */
   listPlannable: async (habitTypeId: string | undefined): Promise<Block[]> => {
     const kinds = ['recurrence_kind.neq.none', 'start_date.is.null']

@@ -7,6 +7,7 @@ const alsoRefreshes: Record<string, string> = {
   block_tags: 'blocks',
   block_categories: 'blocks',
   occurrences: 'blocks',
+  schedule_template_items: 'schedule_templates',
 }
 
 /**

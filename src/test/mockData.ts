@@ -59,6 +59,7 @@ export const blocksData = {
   listAdded: vi.fn(),
   addInstance: vi.fn(),
   removeInstance: vi.fn(),
+  listByIds: vi.fn(),
 }
 
 export const relationsData = { list: vi.fn(), add: vi.fn(), remove: vi.fn() }
@@ -95,4 +96,18 @@ export const suggestionsData = {
   listTitles: vi.fn(),
   listHidden: vi.fn(),
   hideTitle: vi.fn(),
+}
+
+/** Stands in for `src/data/schedules` */
+export const schedulesData = {
+  focusGroups: { list: vi.fn(), create: vi.fn(), rename: vi.fn(), remove: vi.fn() },
+  schedules: {
+    list: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+    addEntry: vi.fn(),
+    updateEntry: vi.fn(),
+    removeEntry: vi.fn(),
+  },
 }

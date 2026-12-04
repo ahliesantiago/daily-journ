@@ -25,7 +25,7 @@ const toNumber = (value: string) => (value.trim() === '' ? undefined : Number(va
 const toggle = (list: string[], value: string) =>
   list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
 
-function Chips({
+export function Chips({
   legend,
   items,
   chosen,

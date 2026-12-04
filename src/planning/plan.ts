@@ -79,7 +79,7 @@ export function progressText(
 }
 
 /** The length a block remembers from its own times, in minutes. Null without both */
-function ownLength(block: Block) {
+export function ownLength(block: Block) {
   if (!block.start_time || !block.end_time) return null
   const minutes = (time: string) => {
     const [hours, rest] = time.split(':').map(Number)

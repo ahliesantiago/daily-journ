@@ -17,6 +17,7 @@ import { placementsOnDay, type Placement } from './occurrences'
 import { ScopeDialog } from './ScopeDialog'
 import { NoFixedSchedule, Unscheduled, type SideItem } from './SideSections'
 import { useCompletion } from './useCompletion'
+import { ApplyTemplate } from '@/schedules/ApplyTemplate'
 import { useDayExtras } from './useDayExtras'
 import { useDragging } from './useDragging'
 import { useNow } from './useNow'
@@ -131,14 +132,21 @@ export function DailyView({
           onChange={(event) => event.target.value && onDayChange(event.target.value)}
           className="w-auto min-w-0"
         />
-        <Button
-          className="ml-auto"
-          disabled={!lists}
-          onClick={() => setDialog({ mode: 'new', startAt: `${day}T09:00` })}
-        >
-          <Plus aria-hidden />
-          New block
-        </Button>
+        <div className="ml-auto flex flex-wrap justify-end gap-2">
+          <ApplyTemplate
+            day={day}
+            onDay={placements}
+            lists={lists}
+            defaultDuration={settings.defaultDurationMinutes}
+          />
+          <Button
+            disabled={!lists}
+            onClick={() => setDialog({ mode: 'new', startAt: `${day}T09:00` })}
+          >
+            <Plus aria-hidden />
+            New block
+          </Button>
+        </div>
       </div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-medium">{longDay(day)}</h2>
