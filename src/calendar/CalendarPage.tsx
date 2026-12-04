@@ -7,6 +7,7 @@ import { isDay, toDay } from './dates'
 import { AgendaView } from './AgendaView'
 import { DailyView } from './DailyView'
 import { MonthlyView } from './MonthlyView'
+import { WeekView } from './WeekView'
 
 const views = [
   { value: 'daily', label: 'Daily' },
@@ -74,10 +75,12 @@ export function CalendarPage() {
         />
       )}
       {view === 'weekly' && (
-        <div className="max-w-2xl rounded-xl border bg-card p-6">
-          <p className="font-medium">Coming soon</p>
-          <p className="mt-1 text-muted-foreground">The Weekly view arrives next.</p>
-        </div>
+        <WeekView
+          day={day}
+          onDayChange={(next) => update({ date: next })}
+          onOpenDay={(next) => update({ view: 'daily', date: next })}
+          lists={lists}
+        />
       )}
     </Page>
   )

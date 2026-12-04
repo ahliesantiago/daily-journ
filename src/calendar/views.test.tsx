@@ -325,4 +325,92 @@ describe('calendar views', () => {
       expect(await screen.findByText('Nothing in these 30 days.')).toBeInTheDocument()
     })
   })
+
+  describe('weekly', () => {
+    async function open() {
+      renderApp('/calendar?view=weekly&date=2026-12-09')
+      await screen.findByRole('region', { name: 'Hours' })
+    }
+
+    const column = (date: string) =>
+      within(document.querySelector<HTMLElement>(`[data-day="${date}"]`)!)
+    const unfixed = (name: RegExp) => within(screen.getByRole('list', { name }))
+
+    it('shows the seven days of the week, from Monday', async () => {
+      await open()
+
+      expect(blocksData.listForRange).toHaveBeenCalledWith('2026-12-07', '2026-12-13')
+      expect(screen.getAllByTestId('day-grid').map((item) => item.dataset.day)).toEqual([
+        '2026-12-07',
+        '2026-12-08',
+        '2026-12-09',
+        '2026-12-10',
+        '2026-12-11',
+        '2026-12-12',
+        '2026-12-13',
+      ])
+    })
+
+    it('starts the week on the chosen day', async () => {
+      settingsData.getSettings.mockResolvedValue({ ...testSettings, weekStartsOn: 'sunday' })
+      await open()
+
+      await vi.waitFor(() =>
+        expect(blocksData.listForRange).toHaveBeenCalledWith('2026-12-06', '2026-12-12'),
+      )
+    })
+
+    it('puts timed blocks on their day, and untimed ones in the row above', async () => {
+      await open()
+
+      expect(
+        await column('2026-12-07').findByRole('button', { name: /^Dentist/ }),
+      ).toBeInTheDocument()
+      expect(column('2026-12-08').queryByRole('button', { name: /^Dentist/ })).toBeNull()
+      expect(unfixed(/No Fixed Schedule on .*December 7/).getByText('Water plants')).toBeVisible()
+      expect(unfixed(/No Fixed Schedule on .*December 10/).getByText('Trip')).toBeVisible()
+      expect(unfixed(/No Fixed Schedule on .*December 11/).getByText('Trip')).toBeVisible()
+    })
+
+    it('completes a block from the row above', async () => {
+      await open()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Complete “Water plants”' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.patch).toHaveBeenCalledWith('c', { status: 'completed' }),
+      )
+    })
+
+    it('adds a block on the day and time clicked', async () => {
+      await open()
+      await screen.findByRole('button', { name: /^Dentist/ })
+
+      fireEvent.click(document.querySelector('[data-day="2026-12-12"]')!, { clientY: 14 * 56 })
+
+      const dialog = within(await screen.findByRole('dialog', { name: 'New block' }))
+      expect(dialog.getByLabelText('Start')).toHaveValue('2026-12-12T14:00')
+    })
+
+    it('opens a block, and a day in the Daily view', async () => {
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: /^Dentist/ }))
+      expect(await screen.findByRole('dialog', { name: 'Edit block' })).toBeInTheDocument()
+      click('Close')
+
+      click(/^Open .*December 11, 2026/)
+
+      await vi.waitFor(() => expect(blocksData.listForDay).toHaveBeenCalledWith('2026-12-11'))
+    })
+
+    it('moves between weeks', async () => {
+      await open()
+
+      click('Next week')
+
+      await vi.waitFor(() =>
+        expect(blocksData.listForRange).toHaveBeenCalledWith('2026-12-14', '2026-12-20'),
+      )
+    })
+  })
 })

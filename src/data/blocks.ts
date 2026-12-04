@@ -1,5 +1,6 @@
 import type { BlockInput } from '@/blocks/schemas'
 import { addDays } from '@/calendar/dates'
+import type { SeriesShift } from '@/calendar/shift'
 import type { Database } from './database.types'
 import { buildRule } from '@/blocks/recurrence'
 import { unwrap, unwrapList } from './query'
@@ -31,7 +32,7 @@ export interface Slot {
 }
 
 export type OccurrenceChanges = Partial<
-  Pick<Occurrence, 'status' | 'start_time' | 'duration_minutes' | 'pane_position'>
+  Pick<Occurrence, 'status' | 'start_time' | 'duration_minutes' | 'pane_position' | 'moved_to'>
 >
 
 export interface SeriesChanges {
@@ -54,13 +55,21 @@ export type Relation = Pick<
 /** The most blocks read when looking up families */
 const familyLimit = 1000
 
-/** Blocks with the days around `day` that differ from their series */
-const forDay = (day: string) =>
+/**
+ * The saved days to read with repeating blocks, for what shows between two days: the ones
+ * around it, and any that were moved into it
+ */
+const savedDays = (first: string, last: string) =>
+  `and(occurs_on.gte.${addDays(first, -lookBack)},occurs_on.lte.${last}),` +
+  `and(moved_to.gte.${first},moved_to.lte.${last})`
+
+/** Blocks with the saved days that matter between two days */
+const withDays = (first: string, last: string) =>
   db()
     .from('blocks')
     .select(`${withLinks}, occurrences(*)`)
-    .gte('occurrences.occurs_on', addDays(day, -lookBack))
-    .lte('occurrences.occurs_on', day)
+    // Limits the saved days that come along, not the blocks
+    .or(savedDays(first, last), { referencedTable: 'occurrences' })
 
 export type BlockFilter = 'latest' | 'unscheduled' | 'completed' | 'cancelled'
 
@@ -150,22 +159,27 @@ export const blocks = {
    */
   listForRange: async (first: string, last: string): Promise<Block[]> => {
     const from = () => db().from('blocks').select(withLinks).eq('recurrence_kind', 'none')
-    const [spanning, single, repeating] = await Promise.all([
+    const [spanning, single, repeating, movedIn] = await Promise.all([
       from().lte('start_date', last).gte('end_date', first),
       from().is('end_date', null).gte('start_date', first).lte('start_date', last),
-      db()
-        .from('blocks')
-        .select(`${withLinks}, occurrences(*)`)
+      withDays(first, last)
         .eq('recurrence_kind', 'schedule')
         .lte('start_date', last)
-        .or(`repeat_until.is.null,repeat_until.gte.${first}`)
-        // Limits the changed days that come along, not the blocks
-        .gte('occurrences.occurs_on', addDays(first, -lookBack))
-        .lte('occurrences.occurs_on', last),
+        .or(`repeat_until.is.null,repeat_until.gte.${first}`),
+      db().from('occurrences').select('block_id').gte('moved_to', first).lte('moved_to', last),
     ])
     const found = new Map<string, Block>()
     for (const result of [spanning, single, repeating]) {
       for (const row of unwrapList(result)) found.set(row.id, toBlock(row))
+    }
+    // A day moved here can belong to a series that has ended, or not yet started
+    const missing = unwrapList(movedIn)
+      .map((row) => row.block_id)
+      .filter((id) => !found.has(id))
+    if (missing.length) {
+      for (const row of unwrapList(await withDays(first, last).in('id', missing))) {
+        found.set(row.id, toBlock(row))
+      }
     }
     return [...found.values()]
   },
@@ -196,13 +210,15 @@ export const blocks = {
   },
   /** One block, with what differs from its series around a day */
   get: async (id: string, day: string): Promise<Block> => {
-    const row = unwrap(await forDay(day).eq('id', id).single())
+    const row = unwrap(await withDays(day, day).eq('id', id).single())
     if (!row) throw new Error('The block no longer exists')
     return toBlock(row)
   },
   /** Every block that is inside another */
-  listSubBlocks: async (day: string): Promise<Block[]> =>
-    unwrapList(await forDay(day).not('parent_id', 'is', null).limit(familyLimit)).map(toBlock),
+  listSubBlocks: async (first: string, last = first): Promise<Block[]> =>
+    unwrapList(await withDays(first, last).not('parent_id', 'is', null).limit(familyLimit)).map(
+      toBlock,
+    ),
   /** The newest blocks, briefly: for naming parents, and choosing blocks to attach or relate */
   directory: async (): Promise<BlockEntry[]> =>
     unwrapList(
@@ -232,6 +248,21 @@ export const blocks = {
           { onConflict: 'block_id,occurs_on,occurs_at' },
         ),
     ),
+  /** Moves a repeating block to other days. Gives the id of the part that moved */
+  shiftSeries: async (id: string, fromDay: string | null, shift: SeriesShift): Promise<string> => {
+    const part = unwrap(
+      await db().rpc('shift_series', {
+        target: id,
+        new_rule: shift.rule,
+        start_shift: shift.startShift,
+        day_shift: shift.dayShift,
+        from_day: fromDay ?? undefined,
+        moved_weekday: shift.weekday ?? undefined,
+      }),
+    )
+    if (!part) throw new Error('The block was not moved')
+    return part
+  },
   /** Splits a repeating block at a day. Gives the id of the part from that day on */
   splitSeries: async (id: string, fromDay: string): Promise<string> => {
     const part = unwrap(await db().rpc('split_series', { target: id, from_day: fromDay }))

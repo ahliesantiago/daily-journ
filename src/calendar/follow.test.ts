@@ -50,7 +50,7 @@ describe('carried', () => {
 
 describe('followDrag', () => {
   it('moves a one-time sub-block by the same amount', () => {
-    expect(followDrag(placed('inside'), 90, 'all')).toEqual({
+    expect(followDrag(placed('inside'), { moved: 90 }, 'all')).toEqual({
       kind: 'block',
       id: 'inside',
       changes: {
@@ -63,7 +63,7 @@ describe('followDrag', () => {
   })
 
   it('takes it into the next day when it passes midnight, with the same length', () => {
-    expect(followDrag(placed('inside'), 17 * 60 + 30, 'all')).toMatchObject({
+    expect(followDrag(placed('inside'), { moved: 17 * 60 + 30 }, 'all')).toMatchObject({
       changes: { start_date: '2026-12-08', start_time: '00:30', end_time: '01:00' },
     })
   })
@@ -72,11 +72,11 @@ describe('followDrag', () => {
     placementsOnDay(block('r', '07:00', '07:30', daily as Partial<Block>), day, 30)[0]!
 
   it('follows the choice made for a repeating parent', () => {
-    expect(followDrag(repeating(), 60, 'one')).toMatchObject({
+    expect(followDrag(repeating(), { moved: 60 }, 'one')).toMatchObject({
       kind: 'occurrence',
       changes: { start_time: '08:00', duration_minutes: 30 },
     })
-    expect(followDrag(repeating(), 60, 'all')).toMatchObject({
+    expect(followDrag(repeating(), { moved: 60 }, 'all')).toMatchObject({
       kind: 'series',
       fromDay: null,
       changes: { time: { start: '08:00', end: '08:30' } },
@@ -84,7 +84,7 @@ describe('followDrag', () => {
   })
 
   it('keeps a repeating sub-block on its day', () => {
-    expect(followDrag(repeating(), 20 * 60, 'one')).toMatchObject({
+    expect(followDrag(repeating(), { moved: 20 * 60 }, 'one')).toMatchObject({
       changes: { start_time: '23:45' },
     })
   })

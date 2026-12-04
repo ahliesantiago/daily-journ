@@ -393,6 +393,7 @@ export type Database = {
           created_at: string
           duration_minutes: number | null
           id: string
+          moved_to: string | null
           occurs_at: string
           occurs_on: string
           pane_position: number | null
@@ -407,6 +408,7 @@ export type Database = {
           created_at?: string
           duration_minutes?: number | null
           id?: string
+          moved_to?: string | null
           occurs_at?: string
           occurs_on: string
           pane_position?: number | null
@@ -420,6 +422,7 @@ export type Database = {
           created_at?: string
           duration_minutes?: number | null
           id?: string
+          moved_to?: string | null
           occurs_at?: string
           occurs_on?: string
           pane_position?: number | null
@@ -621,6 +624,17 @@ export type Database = {
       is_setup_complete: { Args: Record<PropertyKey, never>; Returns: boolean }
       seed_frequency_defaults: { Args: { target: string }; Returns: undefined }
       seed_template_defaults: { Args: { target: string }; Returns: undefined }
+      shift_series: {
+        Args: {
+          day_shift: number
+          from_day?: string
+          moved_weekday?: number
+          new_rule: string
+          start_shift: number
+          target: string
+        }
+        Returns: string
+      }
       split_series: { Args: { from_day: string; target: string }; Returns: string }
     }
     Enums: {

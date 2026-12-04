@@ -346,3 +346,100 @@ test('shows the month and the agenda in a real browser', async ({ page, isMobile
   await page.waitForTimeout(300)
   await page.screenshot({ path: testInfo.outputPath('agenda.png'), fullPage: true })
 })
+
+test.describe('weekly view', () => {
+  const at = (start_time: string, end_time: string) => ({ start_time, end_time, time_zone: 'UTC' })
+
+  test('fits seven days on a large screen, and three on a phone', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    await signIn(page, `/calendar?view=weekly&date=${day}`, {
+      blocks: [
+        row({ id: 'a', title: 'Dentist', ...at('09:00:00', '10:30:00') }),
+        row({
+          id: 'b',
+          title: 'Review',
+          start_date: '2026-12-09',
+          end_date: '2026-12-09',
+          ...at('10:00:00', '11:00:00'),
+        }),
+        row({ id: 'c', title: 'Water plants' }),
+      ],
+    })
+    await expect(page.getByRole('button', { name: /^Dentist/ })).toBeVisible()
+
+    const hours = (await page.getByRole('region', { name: 'Hours' }).boundingBox())!
+    const monday = (await page.locator(`[data-day="${day}"]`).boundingBox())!
+    const shown = (hours.width - 56) / monday.width
+    expect(shown).toBeCloseTo(isMobile ? 3 : 7, 0)
+    // The page itself doesn't scroll sideways
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth)
+    expect(wide).toBeLessThanOrEqual(page.viewportSize()!.width)
+    // The hour labels stay under the bottom navigation
+    if (isMobile) {
+      const bar = (await page.getByRole('navigation', { name: 'Bottom' }).boundingBox())!
+      const covered = await page.evaluate(
+        ([x, y]) => Boolean(document.elementFromPoint(x!, y!)?.closest('[aria-label="Bottom"]')),
+        [bar.x + 20, bar.y + 10],
+      )
+      expect(covered).toBe(true)
+    }
+    await page.screenshot({ path: testInfo.outputPath('week.png') })
+  })
+
+  test('drags a block to another day and time', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'mouse dragging')
+    const saved: NonNullable<FakeData['saved']> = []
+    await signIn(page, `/calendar?view=weekly&date=${day}`, {
+      saved,
+      blocks: [row({ id: 'a', title: 'Dentist', ...at('09:00:00', '10:30:00') })],
+    })
+    const dentist = page.getByRole('button', { name: /^Dentist/ })
+    await expect(dentist).toBeVisible()
+    const width = (await page.locator(`[data-day="${day}"]`).boundingBox())!.width
+
+    await drag(page, dentist, width * 2, hour)
+
+    await expect.poll(() => saved.length).toBe(1)
+    expect(saved[0]!.body).toEqual({
+      start_date: '2026-12-09',
+      start_time: '10:00',
+      end_date: '2026-12-09',
+      end_time: '11:30',
+    })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  test('moves a weekly repeating block to another weekday', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'mouse dragging')
+    const saved: NonNullable<FakeData['saved']> = []
+    await signIn(page, `/calendar?view=weekly&date=${day}`, {
+      saved,
+      blocks: [
+        row({
+          id: 'r',
+          title: 'Gym',
+          ...at('09:00:00', '10:00:00'),
+          recurrence_kind: 'schedule',
+          recurrence_rule: 'FREQ=WEEKLY;BYDAY=MO',
+          occurrences: [],
+        }),
+      ],
+    })
+    const gym = page.getByRole('button', { name: /^Gym/ })
+    await expect(gym).toBeVisible()
+    const width = (await page.locator(`[data-day="${day}"]`).boundingBox())!.width
+
+    await drag(page, gym, width, 0)
+    // While the question waits, the block shows on the day it was dropped
+    await expect(page.locator('[data-day="2026-12-08"]').getByText('Gym')).toBeAttached()
+    await page.getByRole('dialog').getByRole('button', { name: 'All' }).click()
+
+    await expect.poll(() => saved.length).toBe(1)
+    expect(saved[0]).toMatchObject({
+      path: '/rest/v1/rpc/shift_series',
+      body: { target: 'r', new_rule: 'FREQ=WEEKLY;BYDAY=TU', day_shift: 1, moved_weekday: 1 },
+    })
+  })
+})

@@ -87,6 +87,13 @@ export function placementsOnDay(block: Block, day: string, defaultDuration: numb
     }
   }
 
+  // Days moved here from outside the window
+  for (const row of changed) {
+    if (!row.moved_to) continue
+    const planned = clock(row.occurs_on, hourly ? row.occurs_at : block.start_time)
+    if (!starts.some((item) => item.getTime() === planned.getTime())) starts.push(planned)
+  }
+
   return starts.flatMap((planned): Placement[] => {
     const key = `${block.id}-${planned.getTime()}`
     const slot = repeats
@@ -103,9 +110,11 @@ export function placementsOnDay(block: Block, day: string, defaultDuration: numb
       pane: row?.pane_position ?? block.pane_position,
     }
 
+    // This instance may have been moved to another day
+    const date = row?.moved_to ?? dayOf(planned)
     if (timed) {
-      // This instance may have been moved or resized on its own
-      const from = row?.start_time ? clock(dayOf(planned), row.start_time) : planned
+      // And moved or resized within it
+      const from = clock(date, row?.start_time ?? timeOf(planned))
       const lasts = row?.duration_minutes ? row.duration_minutes * minute : length
       const to = new Date(from.getTime() + lasts)
       if (from >= dayEnd || to <= dayStart) return []
@@ -122,7 +131,7 @@ export function placementsOnDay(block: Block, day: string, defaultDuration: numb
       ]
     }
     // Without times, a block takes its dates, whole
-    const first = clock(dayOf(planned), null)
+    const first = clock(date, null)
     const last = new Date(first.getTime() + length)
     if (dayStart < first || dayStart > last) return []
     return [

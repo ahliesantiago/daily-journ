@@ -54,6 +54,7 @@ export const blocksData = {
   directory: vi.fn(),
   removeTree: vi.fn(),
   splitSeries: vi.fn(),
+  shiftSeries: vi.fn(),
 }
 
 export const relationsData = { list: vi.fn(), add: vi.fn(), remove: vi.fn() }

@@ -4,6 +4,7 @@ import { descendantsOf } from '@/blocks/family'
 import type { Block, BlockChanges } from '@/data/blocks'
 import { planChange, step, type Action, type Change, type Scope } from './changes'
 import { clock, dayOf, placementsOnDay, timeOf, type Placement } from './occurrences'
+import { scopesFor } from './shift'
 
 /** Which sub-blocks move along with their parent, and where they end up */
 
@@ -48,19 +49,22 @@ function oneTime(block: Block, from: Date): BlockChanges {
 }
 
 /**
- * What to save so a sub-block moves along when its parent is dragged. A one-time block can cross
- * into the next day. A repeating one stays on its day, at the latest a quarter hour before midnight
+ * What to save so a sub-block moves along when its parent is dragged. A repeating one follows
+ * the choice made for the parent where it can, and otherwise moves just the one instance.
+ * Within its day it stays there, at the latest a quarter hour before midnight
  */
-export function followDrag(child: Placement, moved: number, scope: Scope): Action {
+export function followDrag(child: Placement, change: Change, scope: Scope): Action {
+  const moved = change.moved ?? 0
+  const days = change.days ?? 0
   if (!child.slot) {
-    const from = new Date(child.from.getTime() + moved * minute)
+    const from = new Date(child.from.getTime() + (days * dayMinutes + moved) * minute)
     return { kind: 'block', id: child.block.id, changes: oneTime(child.block, from) }
   }
   const [hours, minutes] = timeOf(child.from).split(':').map(Number)
   const current = hours! * 60 + minutes!
   const start = Math.min(dayMinutes - step, Math.max(0, current + moved))
-  const change: Change = { start, moved: start - current }
-  return planChange(child, change, scope)
+  const own: Change = { start, moved: start - current, ...(days ? { days } : {}) }
+  return planChange(child, own, scopesFor(child, own).scopes.includes(scope) ? scope : 'one')
 }
 
 /** The first day from `day` on that a repeating block falls on. Null when it has ended */

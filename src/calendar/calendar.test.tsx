@@ -257,12 +257,13 @@ describe('Calendar', () => {
       await vi.waitFor(() => expect(blocksData.listForDay).toHaveBeenCalledWith(toDay(new Date())))
     })
 
-    it('says the other views are coming', async () => {
+    it('switches between the views', async () => {
+      blocksData.listForRange.mockResolvedValue([])
       await open()
 
       click('Weekly')
 
-      expect(await screen.findByText('Coming soon')).toBeInTheDocument()
+      await vi.waitFor(() => expect(screen.getAllByTestId('day-grid')).toHaveLength(7))
       expect(screen.getByRole('button', { name: 'Weekly' })).toHaveAttribute('aria-pressed', 'true')
     })
   })

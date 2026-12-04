@@ -1,28 +1,24 @@
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import type { Scope } from './changes'
+import type { Choices } from './shift'
+
+const labels: Record<Scope, string> = { one: 'This one', future: 'This and future', all: 'All' }
 
 /** Asks which instances of a repeating block a drag should change */
 export function ScopeDialog({
   open,
   title,
-  hourly,
+  choices,
   onChoose,
   onCancel,
 }: {
   open: boolean
   title: string
-  /** A block that repeats every few hours can't be split partway through a day */
-  hourly: boolean
+  choices: Choices
   onChoose: (scope: Scope) => void
   onCancel: () => void
 }) {
-  const choices: { scope: Scope; label: string }[] = [
-    { scope: 'one', label: 'This one' },
-    ...(hourly ? [] : [{ scope: 'future' as const, label: 'This and future' }]),
-    { scope: 'all', label: 'All' },
-  ]
-
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <DialogContent
@@ -32,11 +28,12 @@ export function ScopeDialog({
       >
         <p className="mb-4 text-sm text-muted-foreground">“{title}” repeats. Change which?</p>
         <div className="flex flex-col gap-2">
-          {choices.map(({ scope, label }) => (
+          {choices.scopes.map((scope) => (
             <Button key={scope} onClick={() => onChoose(scope)}>
-              {label}
+              {labels[scope]}
             </Button>
           ))}
+          {choices.reason && <p className="text-sm text-muted-foreground">{choices.reason}</p>}
           <Button variant="outline" onClick={onCancel}>
             Cancel
           </Button>

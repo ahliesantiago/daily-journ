@@ -7,7 +7,7 @@ import type { Placement } from './occurrences'
 
 /** Saving changes to a block together with the sub-blocks that go with it */
 
-export function apply(action: Action) {
+export async function apply(action: Action): Promise<unknown> {
   switch (action.kind) {
     case 'block':
       return blocks.patch(action.id, action.changes)
@@ -15,6 +15,11 @@ export function apply(action: Action) {
       return blocks.saveOccurrence(action.id, action.slot, action.changes)
     case 'series':
       return blocks.changeSeries(action.id, action.fromDay, action.changes)
+    case 'shift': {
+      const part = await blocks.shiftSeries(action.id, action.fromDay, action.shift)
+      if (action.changes.time) await blocks.changeSeries(part, null, action.changes)
+      return part
+    }
   }
 }
 
@@ -63,11 +68,13 @@ export async function saveDrag({
   followers: Placement[]
   subBlocks: Block[]
 }) {
-  const moving = change.moved ? followers : []
+  const moving = change.moved || change.days ? followers : []
+  // A one-time parent is a single day, so only that day of a repeating sub-block goes with it
+  const childScope = placement.slot ? scope : 'one'
 
   if (scope !== 'future' || !placement.slot) {
     await apply(planChange(placement, change, scope))
-    for (const child of moving) await apply(followDrag(child, change.moved!, scope))
+    for (const child of moving) await apply(followDrag(child, change, childScope))
     return
   }
 
@@ -81,7 +88,7 @@ export async function saveDrag({
   await apply(planChange({ ...placement, block: { ...block, id: part } }, change, 'all'))
   for (const child of moving) {
     const id = renamed.get(child.block.id) ?? child.block.id
-    await apply(followDrag({ ...child, block: { ...child.block, id } }, change.moved!, 'all'))
+    await apply(followDrag({ ...child, block: { ...child.block, id } }, change, 'all'))
   }
 }
 

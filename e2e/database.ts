@@ -38,7 +38,7 @@ export async function fakeDatabase(page: Page, data: FakeData = {}) {
     if (pathname === '/rest/v1/rpc/is_setup_complete') return json(true)
     if (pathname === '/rest/v1/profiles') return json([{ name: 'Sam', username: 'sam' }])
     // Splitting a series answers with the id of its new part
-    if (pathname === '/rest/v1/rpc/split_series') {
+    if (pathname === '/rest/v1/rpc/split_series' || pathname === '/rest/v1/rpc/shift_series') {
       data.saved?.push({ method: request.method(), path: pathname, body: request.postDataJSON() })
       return json('later-part')
     }

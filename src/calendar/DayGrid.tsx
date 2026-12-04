@@ -11,7 +11,7 @@ import {
   type KeyboardCoordinateGetter,
 } from '@dnd-kit/core'
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { moveChange, resizeChange, step, type Change } from './changes'
 import { CompleteButton } from './CompleteButton'
@@ -44,8 +44,17 @@ export interface GridItem {
 
 const pad = (value: number) => String(value).padStart(2, '0')
 
+export interface DayColumn {
+  day: string
+  items: GridItem[]
+  /** Minutes after midnight, when this day is today */
+  nowMinutes?: number
+}
+
 /** One block on the hours. Drag it to move it, and its bottom edge to resize it */
 function GridBlock({
+  day,
+  sideways,
   positioned,
   item,
   resizable,
@@ -54,6 +63,9 @@ function GridBlock({
   onCollapse,
   alongWith,
 }: {
+  day: string
+  /** How far the left and right arrows move it, in widths of a day */
+  sideways: number
   /** How far the block it is inside is being dragged */
   alongWith?: { x: number; y: number }
   positioned: Boxed
@@ -76,14 +88,14 @@ function GridBlock({
     listeners: moveListeners,
     transform: moveTransform,
     isDragging: moving,
-  } = useDraggable({ id: `move:${key}`, data: { width } })
+  } = useDraggable({ id: `move:${day}:${key}`, data: { sideways } })
   const {
     setNodeRef: setHandleRef,
     attributes: resizeAttributes,
     listeners: resizeListeners,
     transform: resizeTransform,
     isDragging: resizing,
-  } = useDraggable({ id: `resize:${key}`, data: { width }, disabled: !resizable })
+  } = useDraggable({ id: `resize:${day}:${key}`, data: { sideways }, disabled: !resizable })
 
   // While dragging, the block follows in the steps it will be saved in
   const snapped = (pixels: number) => Math.round(pixels / stepHeight) * stepHeight
@@ -205,10 +217,17 @@ function GridBlock({
   )
 }
 
+/** `move:2026-12-07:key` into its parts */
+function readId(id: string | number) {
+  const [kind, day, ...key] = String(id).split(':')
+  return { kind, day: day!, key: key.join(':') }
+}
+
+/** The hours of one or more days, side by side, with their blocks */
 export function DayGrid({
-  day,
-  items,
-  nowMinutes,
+  columns,
+  header,
+  focusColumn = 0,
   onAdd,
   onOpen,
   onToggle,
@@ -218,62 +237,81 @@ export function DayGrid({
   onCollapse,
   carriedBy,
 }: {
-  /** The keys of the blocks that move when this one does */
-  carriedBy: (placement: Placement) => string[]
-  day: string
-  items: GridItem[]
+  columns: DayColumn[]
+  /** What goes above each day's hours. Shown with more than one day */
+  header?: (day: string) => ReactNode
+  /** On phones, the day to scroll to when the week doesn't fit */
+  focusColumn?: number
   /** Whether two blocks are linked */
   related: (a: string, b: string) => boolean
   isCollapsed: (blockId: string) => boolean
   onCollapse: (blockId: string) => void
-  /** Minutes after midnight, when the day shown is today */
-  nowMinutes?: number
+  /** The keys of the blocks that move when this one does */
+  carriedBy: (placement: Placement, day: string) => string[]
   /** Called with a start, as YYYY-MM-DDTHH:mm */
   onAdd: (startAt: string) => void
-  onOpen: (placement: Placement) => void
-  onToggle: (placement: Placement) => void
-  /** Called when a block is moved, resized or put in another column */
-  onChange: (placement: Placement, change: Change) => void
+  onOpen: (placement: Placement, day: string) => void
+  onToggle: (placement: Placement, day: string) => void
+  /** Called when a block is moved, resized, or put in another column or day */
+  onChange: (placement: Placement, change: Change, day: string) => void
 }) {
-  const grid = useRef<HTMLDivElement>(null)
+  const several = columns.length > 1
+  const elements = useRef(new Map<string, HTMLDivElement>())
   /** A block being moved takes the ones inside it along, as it goes */
   const [group, setGroup] = useState<{ keys: Set<string>; x: number; y: number } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const scrolled = useRef(false)
 
-  const positioned = arrange(
-    items.map(({ placement, rank }) => ({
-      key: placement.key,
-      blockId: placement.block.id,
-      parentId: placement.block.parent_id,
-      startMinutes: placement.startMinutes,
-      endMinutes: placement.endMinutes,
-      rank,
-      pane: placement.pane,
-    })),
-    related,
-    isCollapsed,
-  )
-  const byKey = new Map(items.map((item) => [item.placement.key, item]))
+  const days = columns.map((column) => {
+    const positioned = arrange(
+      column.items.map(({ placement, rank }) => ({
+        key: placement.key,
+        blockId: placement.block.id,
+        parentId: placement.block.parent_id,
+        startMinutes: placement.startMinutes,
+        endMinutes: placement.endMinutes,
+        rank,
+        pane: placement.pane,
+      })),
+      related,
+      isCollapsed,
+    )
+    const byKey = new Map(column.items.map((item) => [item.placement.key, item]))
+    return { ...column, positioned, byKey }
+  })
+
+  const find = (id: string | number) => {
+    const { day, key } = readId(id)
+    const column = days.find((item) => item.day === day)
+    const spot = column?.positioned.find((item) => item.key === key)
+    const placement = column?.byKey.get(key)?.placement
+    return column && spot && placement ? { column, spot, placement } : null
+  }
 
   // Opens on the part of the day that matters: now, the first block, or the morning
-  const earliest = items.reduce((min, item) => Math.min(min, item.placement.startMinutes), Infinity)
-  const focus =
-    nowMinutes !== undefined ? nowMinutes - 60 : Number.isFinite(earliest) ? earliest - 30 : 8 * 60
+  const now = columns.find((column) => column.nowMinutes !== undefined)?.nowMinutes
+  const earliest = columns
+    .flatMap((column) => column.items)
+    .reduce((min, item) => Math.min(min, item.placement.startMinutes), Infinity)
+  const focus = now !== undefined ? now - 60 : Number.isFinite(earliest) ? earliest - 30 : 8 * 60
+  const focusDay = columns[focusColumn]?.day
 
   useEffect(() => {
     if (scrolled.current || !scroller.current) return
     scrolled.current = true
     scroller.current.scrollTop = Math.max(0, (focus / 60) * hourHeight)
-  }, [focus])
+    const column = focusDay ? elements.current.get(focusDay) : undefined
+    if (column) scroller.current.scrollLeft = focusColumn * column.clientWidth
+  }, [focus, focusColumn, focusDay])
 
-  const pixels = (width: number) => (grid.current?.clientWidth ?? 0) * width
+  const dayWidth = (day: string) => elements.current.get(day)?.clientWidth ?? 0
 
   // With the keyboard: Space picks a block up, the arrows move it, and Space puts it down.
   // Enter still opens it
   const keyboardMove: KeyboardCoordinateGetter = (event, { currentCoordinates, context }) => {
     const { x, y } = currentCoordinates
-    const sideways = pixels((context.active?.data.current?.width as number) ?? 1)
+    const share = (context.active?.data.current?.sideways as number) ?? 1
+    const sideways = dayWidth(columns[0]!.day) * share
     if (event.code === 'ArrowUp') return { x, y: y - stepHeight }
     if (event.code === 'ArrowDown') return { x, y: y + stepHeight }
     if (event.code === 'ArrowLeft') return { x: x - sideways, y }
@@ -292,40 +330,42 @@ export function DayGrid({
   )
 
   function follow({ active, delta }: DragMoveEvent) {
-    const id = String(active.id)
-    if (!id.startsWith('move:')) return
-    const placement = byKey.get(id.slice('move:'.length))?.placement
-    const keys = placement ? carriedBy(placement) : []
+    if (readId(active.id).kind !== 'move') return
+    const found = find(active.id)
+    const keys = found ? carriedBy(found.placement, found.column.day) : []
     if (keys.length) setGroup({ keys: new Set(keys), x: delta.x, y: delta.y })
   }
 
   function drop({ active, delta }: DragEndEvent) {
     setGroup(null)
-    const [kind, ...rest] = String(active.id).split(':')
-    const key = rest.join(':')
-    const spot = positioned.find((item) => item.key === key)
-    const placement = byKey.get(key)?.placement
-    if (!spot || !placement) return
+    const found = find(active.id)
+    if (!found) return
+    const { column, spot, placement } = found
 
     const minutes = Math.round(delta.y / stepHeight) * step
-    if (kind === 'resize') {
+    if (readId(active.id).kind === 'resize') {
       const change = resizeChange(placement, minutes)
-      if (change) onChange(placement, change)
+      if (change) onChange(placement, change, column.day)
       return
     }
-    let change = moveChange(placement, minutes)
-    const width = pixels(spot.width)
-    const moved = width ? Math.round(delta.x / width) : 0
-    const column = Math.min(spot.columns - 1, Math.max(0, spot.column + moved))
-    if (column !== spot.column) change = { ...change, pane: column }
-    if (change) onChange(placement, change)
+    const width = dayWidth(column.day)
+    const index = days.indexOf(column)
+    const across = several && width ? Math.round(delta.x / width) : 0
+    const shifted = Math.min(days.length - 1, Math.max(0, index + across)) - index
+    let change = moveChange(placement, minutes, shifted)
+    // Short of another day, a sideways drag picks a place among the blocks it overlaps
+    if (!shifted && spot.columns > 1 && width) {
+      const moved = Math.round(delta.x / (width * spot.width))
+      const pane = Math.min(spot.columns - 1, Math.max(0, spot.column + moved))
+      if (pane !== spot.column) change = { ...change, pane }
+    }
+    if (change) onChange(placement, change, column.day)
   }
 
   /** What screen readers hear while dragging */
   const named = (id: string | number) => {
-    const key = String(id).slice(String(id).indexOf(':') + 1)
-    const action = String(id).startsWith('resize:') ? 'resizing' : 'moving'
-    return `${action} ${byKey.get(key)?.placement.block.title ?? 'a block'}`
+    const action = readId(id).kind === 'resize' ? 'resizing' : 'moving'
+    return `${action} ${find(id)?.placement.block.title ?? 'a block'}`
   }
   const announcements = {
     onDragStart: ({ active }: { active: { id: string | number } }) => `Started ${named(active.id)}`,
@@ -339,7 +379,7 @@ export function DayGrid({
       'Press Enter to open. To move or resize, press Space, use the arrow keys, then press Space again. Escape cancels.',
   }
 
-  function add(event: React.MouseEvent<HTMLDivElement>) {
+  function add(day: string, event: React.MouseEvent<HTMLDivElement>) {
     const y = event.clientY - event.currentTarget.getBoundingClientRect().top
     const minutes = Math.min(
       24 * 60 - snap,
@@ -355,34 +395,36 @@ export function DayGrid({
       role="region"
       // Makes the scrolling area reachable with the keyboard
       tabIndex={0}
-      className="h-[65dvh] min-h-80 overflow-y-auto rounded-xl border bg-card focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      className={cn(
+        // Its own layers stay inside it, below the navigation bar and dialogs
+        'isolate h-[65dvh] min-h-80 rounded-xl border bg-card focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+        several ? 'overflow-auto' : 'overflow-y-auto',
+      )}
     >
-      <div className="relative flex" style={{ height: 24 * hourHeight }}>
-        <div aria-hidden className="relative w-14 shrink-0 border-r">
-          {Array.from({ length: 24 }, (_, hour) => (
-            <span
-              key={hour}
-              className="absolute right-2 -translate-y-1/2 text-xs text-muted-foreground"
-              style={{ top: hour === 0 ? 8 : hour * hourHeight }}
-            >
-              {hour === 0 ? '' : formatHour(hour)}
-            </span>
-          ))}
-        </div>
-        <div
-          ref={grid}
-          data-testid="day-grid"
-          onClick={add}
-          className="relative min-w-0 flex-1 cursor-pointer"
-        >
-          {Array.from({ length: 24 }, (_, hour) => (
-            <div
-              key={hour}
-              aria-hidden
-              className="absolute inset-x-0 border-t border-border/70"
-              style={{ top: hour * hourHeight }}
-            />
-          ))}
+      {/* Phones show three days of a week at a time, and scroll sideways for the rest */}
+      <div className={cn(several && 'w-[calc((100%_-_3.5rem)*7/3_+_3.5rem)] md:w-full')}>
+        {header && (
+          <div className="sticky top-0 z-40 flex border-b bg-card">
+            <div className="sticky left-0 z-10 w-14 shrink-0 border-r bg-card" />
+            {columns.map((column) => (
+              <div key={column.day} className="min-w-0 flex-1 border-r last:border-r-0">
+                {header(column.day)}
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="relative flex" style={{ height: 24 * hourHeight }}>
+          <div aria-hidden className="sticky left-0 z-30 w-14 shrink-0 border-r bg-card">
+            {Array.from({ length: 24 }, (_, hour) => (
+              <span
+                key={hour}
+                className="absolute right-2 -translate-y-1/2 text-xs text-muted-foreground"
+                style={{ top: hour === 0 ? 8 : hour * hourHeight }}
+              >
+                {hour === 0 ? '' : formatHour(hour)}
+              </span>
+            ))}
+          </div>
           <DndContext
             sensors={sensors}
             onDragMove={follow}
@@ -390,36 +432,62 @@ export function DayGrid({
             onDragCancel={() => setGroup(null)}
             accessibility={{ announcements, screenReaderInstructions }}
           >
-            {positioned.map((spot) => {
-              const item = byKey.get(spot.key)!
-              const { from, length } = item.placement
-              return (
-                <GridBlock
-                  key={spot.key}
-                  positioned={spot}
-                  item={item}
-                  // Only where the block's real end is on this day
-                  resizable={
-                    from.getTime() + length * 60_000 <= clock(day, null).getTime() + dayLength
-                  }
-                  onOpen={onOpen}
-                  onToggle={onToggle}
-                  onCollapse={onCollapse}
-                  alongWith={group?.keys.has(spot.key) ? group : undefined}
-                />
-              )
-            })}
+            {days.map((column) => (
+              <div
+                key={column.day}
+                ref={(element) => {
+                  if (element) elements.current.set(column.day, element)
+                  else elements.current.delete(column.day)
+                }}
+                data-testid="day-grid"
+                data-day={column.day}
+                onClick={(event) => add(column.day, event)}
+                className="relative min-w-0 flex-1 cursor-pointer border-r last:border-r-0"
+              >
+                {Array.from({ length: 24 }, (_, hour) => (
+                  <div
+                    key={hour}
+                    aria-hidden
+                    className="absolute inset-x-0 border-t border-border/70"
+                    style={{ top: hour * hourHeight }}
+                  />
+                ))}
+                {column.positioned.map((spot) => {
+                  const item = column.byKey.get(spot.key)!
+                  const { from, length } = item.placement
+                  return (
+                    <GridBlock
+                      key={spot.key}
+                      day={column.day}
+                      // A week moves by days. A single day moves among overlapping blocks
+                      sideways={several ? 1 : spot.width}
+                      positioned={spot}
+                      item={item}
+                      // Only where the block's real end is on this day
+                      resizable={
+                        from.getTime() + length * 60_000 <=
+                        clock(column.day, null).getTime() + dayLength
+                      }
+                      onOpen={(placement) => onOpen(placement, column.day)}
+                      onToggle={(placement) => onToggle(placement, column.day)}
+                      onCollapse={onCollapse}
+                      alongWith={group?.keys.has(spot.key) ? group : undefined}
+                    />
+                  )
+                })}
+                {column.nowMinutes !== undefined && (
+                  <div
+                    aria-hidden
+                    data-testid="now-line"
+                    className="pointer-events-none absolute inset-x-0 z-10 h-px bg-destructive"
+                    style={{ top: (column.nowMinutes / 60) * hourHeight }}
+                  >
+                    <span className="absolute -top-1 -left-1 size-2 rounded-full bg-destructive" />
+                  </div>
+                )}
+              </div>
+            ))}
           </DndContext>
-          {nowMinutes !== undefined && (
-            <div
-              aria-hidden
-              data-testid="now-line"
-              className="pointer-events-none absolute inset-x-0 z-10 h-px bg-destructive"
-              style={{ top: (nowMinutes / 60) * hourHeight }}
-            >
-              <span className="absolute -top-1 -left-1 size-2 rounded-full bg-destructive" />
-            </div>
-          )}
         </div>
       </div>
     </div>

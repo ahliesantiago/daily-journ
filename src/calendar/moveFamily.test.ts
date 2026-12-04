@@ -68,6 +68,54 @@ describe('saving a family', () => {
     )
   })
 
+  it('moves just the day of a repeating sub-block under a one-time parent', async () => {
+    const parent = block('p', '07:00', '09:00', { start_date: day, end_date: day })
+    const habit = block('h', '07:00', '07:30', { ...daily, parent_id: 'p' })
+
+    await saveDrag({
+      placement: placementsOnDay(parent, day, 30)[0]!,
+      change: { start: 480, moved: 60 },
+      scope: 'all',
+      followers: placementsOnDay(habit, day, 30),
+      subBlocks: [habit],
+    })
+
+    expect(blocksData.changeSeries).not.toHaveBeenCalled()
+    expect(blocksData.saveOccurrence).toHaveBeenCalledWith(
+      'h',
+      { on: day, at: '00:00' },
+      { start_time: '08:00', duration_minutes: 30 },
+    )
+  })
+
+  it('shifts a series to another day, then sets its new time', async () => {
+    blocksData.shiftSeries.mockResolvedValue('p-later')
+    const parent = block('p', '07:00', '09:00', {
+      recurrence_kind: 'schedule',
+      recurrence_rule: 'FREQ=WEEKLY;BYDAY=MO',
+    })
+
+    await saveDrag({
+      placement: placementsOnDay(parent, day, 30)[0]!,
+      change: { start: 480, moved: 60, days: 1 },
+      scope: 'all',
+      followers: [],
+      subBlocks: [],
+    })
+
+    expect(blocksData.shiftSeries).toHaveBeenCalledWith('p', null, {
+      rule: 'FREQ=WEEKLY;BYDAY=TU',
+      startShift: 0,
+      dayShift: 1,
+      weekday: 1,
+    })
+    expect(blocksData.changeSeries).toHaveBeenCalledWith(
+      'p-later',
+      null,
+      expect.objectContaining({ time: { start: '08:00', end: '10:00', endDays: 0 } }),
+    )
+  })
+
   it('moves nothing along when only the column changes', async () => {
     const parent = block('p', '07:00', '09:00', { start_date: day, end_date: day })
     const child = block('c', '07:00', '07:30', { parent_id: 'p', start_date: day, end_date: day })
