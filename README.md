@@ -96,3 +96,18 @@ project, with the same values as in your `.env`. They are applied when the app i
 again after changing them.
 
 Every push to `main` then deploys automatically.
+
+## Installing on a phone or computer
+
+Open your deployed app, then:
+
+- **iPhone and iPad:** in Safari, tap **Share**, then **Add to Home Screen**.
+- **Android:** in Chrome, open the menu and choose **Install app** or **Add to Home screen**.
+- **Computer:** in Chrome or Edge, use the install button in the address bar.
+
+The same instructions, and an Install button where the browser offers one, are under
+**Settings > Install app**. The installed app needs a connection to show and save your data. When a
+new version has been deployed, it offers a **Reload** button.
+
+The service worker only runs in a built app, so try it with `pnpm build && pnpm preview`, not
+`pnpm dev`. The icons are in `public/`.

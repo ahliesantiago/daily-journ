@@ -61,7 +61,14 @@ export function savePreference(preference: ThemePreference) {
   }
 }
 
+// The backgrounds in src/index.css, as the status bar needs them. Repeated in index.html
+const statusBarColors = { light: '#f8fafd', dark: '#0d141f' }
+
 export function applyTheme(preference: ThemePreference) {
   const dark = preference === 'dark' || (preference === 'system' && matchMedia(darkQuery).matches)
   document.documentElement.classList.toggle('dark', dark)
+  // The phone's status bar follows the app's background
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', dark ? statusBarColors.dark : statusBarColors.light)
 }

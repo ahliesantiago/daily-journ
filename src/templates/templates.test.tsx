@@ -65,7 +65,7 @@ describe('Templates', () => {
   it('lists the sections, with a link back from each', async () => {
     await open('/templates')
 
-    const list = screen.getByRole('navigation', { name: 'Template lists' })
+    const list = await screen.findByRole('navigation', { name: 'Template lists' })
     expect(
       within(list)
         .getAllByRole('link')
@@ -91,7 +91,7 @@ describe('Templates', () => {
   it('sends unknown sections back to the list', async () => {
     await open('/templates/missing')
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Templates' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Templates' })).toBeInTheDocument()
   })
 
   describe('tags', () => {

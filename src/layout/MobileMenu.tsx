@@ -17,7 +17,7 @@ export function MobileMenu() {
         size="icon"
         aria-label="Menu"
         aria-haspopup="dialog"
-        className="absolute top-3 left-2"
+        className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))]"
         onClick={() => setOpen(true)}
       >
         <Menu aria-hidden className="size-5" />

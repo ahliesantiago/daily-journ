@@ -7,6 +7,7 @@ import { Form } from '@/components/Form'
 import { Button } from '@/components/ui/button'
 import { saveSettings, type Settings } from '@/data/settings'
 import { useSettings } from '@/data/useSettings'
+import { InstallSection } from '@/pwa/InstallSection'
 import { CalendarSection } from '@/settings/CalendarSection'
 import { ColorPicker } from '@/theme/ColorPicker'
 import type { ThemeColor, ThemePreference } from '@/theme/theme'
@@ -116,6 +117,7 @@ export function SettingsPage() {
           )}
         </div>
       </section>
+      <InstallSection />
       <AccountSection />
     </Page>
   )

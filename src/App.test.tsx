@@ -84,7 +84,7 @@ describe('App', () => {
   it('switches to dark mode and remembers it', async () => {
     await renderSignedIn('/settings')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dark' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Dark' }))
 
     expect(document.documentElement).toHaveClass('dark')
     expect(localStorage.getItem('theme')).toBe('dark')

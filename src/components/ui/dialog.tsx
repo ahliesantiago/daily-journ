@@ -22,6 +22,7 @@ export function DialogContent({
       <DialogPrimitive.Content
         className={cn(
           'fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background p-4 shadow-lg outline-none',
+          'pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]',
           'md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[90dvh] md:w-full md:max-w-xl md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border md:p-6',
           className,
         )}
