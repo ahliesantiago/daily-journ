@@ -35,6 +35,8 @@ export interface Placement {
   pane: number | null
   /** Which instance of a repeating block this is. Empty for one-time blocks */
   slot: (Slot & { hourly: boolean; added?: boolean }) | null
+  /** The standing place of a block that repeats so many times a day, beside any planned ones */
+  everyDay?: boolean
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -104,11 +106,40 @@ export function placementsOnDay(block: Block, day: string, defaultDuration: numb
   )
 }
 
+/**
+ * A block that repeats so many times a day has no set times, so it has no fixed schedule on
+ * each day from its start. Its status is kept per day
+ */
+function everyDay(block: Block, day: string): Placement[] {
+  if (block.period !== 'day' || day < block.start_date!) return []
+  if (block.repeat_until && day > block.repeat_until) return []
+  const row = block.occurrences?.find(
+    (item) => !item.added && item.occurs_on === day && item.occurs_at.startsWith('00:00'),
+  )
+  return [
+    {
+      block,
+      key: `${block.id}-daily-${day}`,
+      kind: 'unfixed',
+      startMinutes: 0,
+      endMinutes: 24 * 60,
+      from: clock(day, null),
+      length: 24 * 60,
+      hasEnd: false,
+      status: row?.status ?? null,
+      pane: null,
+      slot: { on: day, at: '00:00', hourly: false },
+      everyDay: true,
+    },
+  ]
+}
+
 /** Where the block's own dates and repeat rule put it */
 function ownPlacements(block: Block, day: string, defaultDuration: number): Placement[] {
   if (!block.start_date) return []
-  // These repeat without a day. The Planning page puts them on one
-  if (block.recurrence_kind === 'per_period' || block.recurrence_kind === 'general') return []
+  if (block.recurrence_kind === 'per_period') return everyDay(block, day)
+  // Repeats without a day. It waits under Unscheduled, and the Planning page puts it on one
+  if (block.recurrence_kind === 'general') return []
 
   const start = clock(block.start_date, block.start_time)
   const timed = Boolean(block.start_time)

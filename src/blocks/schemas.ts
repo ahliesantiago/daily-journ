@@ -98,9 +98,7 @@ export const blockSchema = z
       if (recurrence.unit === 'hour' && !startTime) {
         return problem('Set a start time for a block that repeats every hour')
       }
-      if (recurrence.unit === 'year' && !startDate) {
-        return problem('Set a start date for a block that repeats every year')
-      }
+      if (!startDate) return problem('Set a start date for a block that repeats on a schedule')
     }
     if (repeatUntil && startDate && repeatUntil < startDate) {
       return problem('The block cannot stop repeating before its start date')

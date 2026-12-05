@@ -88,6 +88,7 @@ async function open() {
 describe('Habits', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    blocksData.listFloating.mockResolvedValue([])
     localStorage.clear()
     vi.stubGlobal('matchMedia', lightDevice)
     account.watchSession.mockImplementation((onChange) => {

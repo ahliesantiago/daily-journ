@@ -105,6 +105,7 @@ const click = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 describe('Calendar', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    blocksData.listFloating.mockResolvedValue([])
     vi.stubGlobal('matchMedia', lightDevice)
     account.watchSession.mockImplementation((onChange) => {
       onChange(session)
@@ -303,6 +304,65 @@ describe('Calendar', () => {
           'line-through',
         ),
       )
+    })
+  })
+
+  describe('repeats without set days', () => {
+    const repeat = { ...noTimes, status: null, end_date: null }
+    const water = {
+      ...repeat,
+      id: 'r1',
+      title: 'Drink water',
+      recurrence_kind: 'per_period',
+      times_per_period: 8,
+      period: 'day',
+    }
+    const run = { ...water, id: 'r2', title: 'Run', times_per_period: 3, period: 'week' }
+    const tidy = { ...repeat, id: 'r3', title: 'Tidy up', recurrence_kind: 'general' }
+
+    beforeEach(() => {
+      blocksData.listForDay.mockResolvedValue([water])
+      blocksData.listFloating.mockResolvedValue([run, tidy])
+      blocksData.list.mockResolvedValue([])
+      blocksData.listProgress.mockResolvedValue([{ block_id: 'r1', logged_on: monday, amount: 3 }])
+      blocksData.get.mockResolvedValue(water)
+      blocksData.addProgress.mockResolvedValue(4)
+      blocksData.setProgress.mockResolvedValue(1)
+      blocksData.saveOccurrence.mockResolvedValue(undefined)
+    })
+
+    it('counts and ticks a daily one under No Fixed Schedule', async () => {
+      await open()
+      const list = within(await screen.findByRole('list', { name: 'No Fixed Schedule' }))
+      expect(await list.findByText('3/8')).toBeInTheDocument()
+
+      fireEvent.click(list.getByRole('button', { name: 'Add 1 to “Drink water”' }))
+      await vi.waitFor(() => expect(blocksData.addProgress).toHaveBeenCalledWith('r1', monday, 1))
+
+      fireEvent.click(list.getByRole('button', { name: 'Complete “Drink water”' }))
+      await vi.waitFor(() =>
+        expect(blocksData.saveOccurrence).toHaveBeenCalledWith(
+          'r1',
+          { on: monday, at: '00:00' },
+          { status: 'completed' },
+        ),
+      )
+    })
+
+    it('lists the others under Unscheduled, to count or tick', async () => {
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: 'Unscheduled (2)' }))
+      const list = within(screen.getByRole('list', { name: 'Unscheduled' }))
+
+      // A weekly count completes itself, so it has no check mark
+      expect(list.queryByRole('button', { name: 'Complete “Run”' })).not.toBeInTheDocument()
+      fireEvent.click(list.getByRole('button', { name: 'Add 1 to “Run”' }))
+      await vi.waitFor(() => expect(blocksData.addProgress).toHaveBeenCalledWith('r2', monday, 1))
+
+      fireEvent.click(list.getByRole('button', { name: 'Complete “Tidy up”' }))
+      await vi.waitFor(() => expect(blocksData.setProgress).toHaveBeenCalledWith('r3', monday, 1))
+      // Nothing is saved as the block's own status
+      expect(blocksData.patch).not.toHaveBeenCalled()
     })
   })
 

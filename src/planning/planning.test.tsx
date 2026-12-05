@@ -105,6 +105,7 @@ function carrying(id: string) {
 describe('Planning', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    blocksData.listFloating.mockResolvedValue([])
     localStorage.clear()
     screenIs(true)
     account.watchSession.mockImplementation((onChange) => {

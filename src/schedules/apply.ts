@@ -94,7 +94,10 @@ export function preview({
         time: start?.time ?? null,
         length,
         overlaps: [...new Set(overlaps)],
-        already: block ? placementsOnDay(block, date, defaultDuration).length > 0 : false,
+        // A daily count's standing place doesn't make it planned
+        already: block
+          ? placementsOnDay(block, date, defaultDuration).some((item) => !item.everyDay)
+          : false,
       },
     ]
   })

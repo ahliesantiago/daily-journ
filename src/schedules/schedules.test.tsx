@@ -79,6 +79,7 @@ const type = (label: string, value: string, scope: Pick<typeof screen, 'getByLab
 describe('Schedules', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    blocksData.listFloating.mockResolvedValue([])
     localStorage.clear()
     vi.stubGlobal('matchMedia', lightDevice)
     account.watchSession.mockImplementation((onChange) => {

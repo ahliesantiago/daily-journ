@@ -80,6 +80,7 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 describe('calendar views', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    blocksData.listFloating.mockResolvedValue([])
     localStorage.clear()
     screenIs(true)
     account.watchSession.mockImplementation((onChange) => {

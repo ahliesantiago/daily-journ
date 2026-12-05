@@ -182,8 +182,8 @@ function toBlock({
 export const blocks = {
   /**
    * The blocks that can appear between two days: one-time blocks whose dates reach into them,
-   * and blocks that repeat on a schedule from before the end. The calendar works out where
-   * each one falls
+   * and blocks that repeat on a schedule or every day from before the end. The calendar works
+   * out where each one falls
    */
   listForRange: async (first: string, last: string): Promise<Block[]> => {
     const from = () => db().from('blocks').select(withLinks).eq('recurrence_kind', 'none')
@@ -191,7 +191,7 @@ export const blocks = {
       from().lte('start_date', last).gte('end_date', first),
       from().is('end_date', null).gte('start_date', first).lte('start_date', last),
       withDays(first, last)
-        .eq('recurrence_kind', 'schedule')
+        .or('recurrence_kind.eq.schedule,and(recurrence_kind.eq.per_period,period.eq.day)')
         .lte('start_date', last)
         .or(`repeat_until.is.null,repeat_until.gte.${first}`),
       // Days added or moved here can belong to blocks the others don't find
@@ -217,6 +217,21 @@ export const blocks = {
     }
     return [...found.values()]
   },
+  /**
+   * Dated blocks that repeat without set days, and are running on a day: so many times a week
+   * or month, or without a fixed schedule
+   */
+  listFloating: async (day: string): Promise<Block[]> =>
+    unwrapList(
+      await db()
+        .from('blocks')
+        .select(withLinks)
+        .or('recurrence_kind.eq.general,and(recurrence_kind.eq.per_period,period.neq.day)')
+        .lte('start_date', day)
+        .or(`repeat_until.is.null,repeat_until.gte.${day}`)
+        .order('created_at', { ascending: false })
+        .limit(limit),
+    ).map(toBlock),
   /** The blocks that can appear on a day */
   listForDay: (day: string): Promise<Block[]> => blocks.listForRange(day, day),
   /** Newest first. Unscheduled blocks are the ones without a date */

@@ -130,9 +130,40 @@ describe('placementsOnDay', () => {
       expect(on(chore, '2026-12-15')).toEqual([])
     })
 
-    it('waits for the Planning page when it has no day to land on', () => {
-      expect(on({ ...at, recurrence_kind: 'per_period' }, '2026-12-07')).toEqual([])
+    it('has no set day when it repeats weekly, monthly or without a schedule', () => {
+      const weekly = { ...at, recurrence_kind: 'per_period', period: 'week' } as const
+
+      expect(on(weekly, '2026-12-07')).toEqual([])
       expect(on({ ...at, recurrence_kind: 'general' }, '2026-12-07')).toEqual([])
+    })
+
+    it('has no fixed schedule every day when it is done so many times a day', () => {
+      const water = {
+        ...at,
+        recurrence_kind: 'per_period',
+        period: 'day',
+        repeat_until: '2026-12-09',
+      } as const
+
+      expect(on(water, '2026-12-06')).toEqual([])
+      expect(on(water, '2026-12-07')).toEqual(['unfixed 0-1440'])
+      expect(on(water, '2026-12-09')).toEqual(['unfixed 0-1440'])
+      expect(on(water, '2026-12-10')).toEqual([])
+      expect(on({ ...water, start_date: null }, '2026-12-08')).toEqual([])
+    })
+
+    it('keeps the status of a daily count for each day', () => {
+      const water = block({
+        recurrence_kind: 'per_period',
+        period: 'day',
+        occurrences: [
+          { occurs_on: '2026-12-08', occurs_at: '00:00:00', added: false, status: 'completed' },
+        ] as Block['occurrences'],
+      })
+      const status = (day: string) => placementsOnDay(water, day, 30)[0]!.status
+
+      expect(status('2026-12-07')).toBeNull()
+      expect(status('2026-12-08')).toBe('completed')
     })
 
     it('keeps each landing apart', () => {

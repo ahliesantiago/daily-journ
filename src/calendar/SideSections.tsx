@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Plus } from 'lucide-react'
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Block } from '@/data/blocks'
 import { cn } from '@/lib/utils'
@@ -68,6 +68,10 @@ export interface SideItem {
   done: boolean
   /** A repeating block with no day has nothing to complete */
   completable: boolean
+  /** What its check mark does, when that isn't completing the block */
+  toggle?: () => void
+  /** Adds 1 to its count, for blocks done so many times */
+  count?: () => void
 }
 
 interface Actions {
@@ -105,11 +109,22 @@ function List({
               <span className="ml-1.5 text-xs opacity-70">in {item.parentName}</span>
             )}
           </button>
+          {item.count && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`Add 1 to “${item.block.title}”`}
+              onClick={item.count}
+              className="mr-1 h-7 gap-0.5 px-1.5"
+            >
+              <Plus aria-hidden />1
+            </Button>
+          )}
           {item.completable && (
             <CompleteButton
               title={item.block.title}
               done={item.done}
-              onToggle={() => onToggle(item)}
+              onToggle={() => (item.toggle ? item.toggle() : onToggle(item))}
               className="mr-2"
             />
           )}

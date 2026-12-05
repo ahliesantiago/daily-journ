@@ -46,6 +46,7 @@ export const blocksData = {
   ...table(),
   listForDay: vi.fn(),
   listForRange: vi.fn(),
+  listFloating: vi.fn(),
   patch: vi.fn(),
   saveOccurrence: vi.fn(),
   changeSeries: vi.fn(),

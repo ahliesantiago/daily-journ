@@ -17,6 +17,7 @@ import { placementsOnDay, type Placement } from './occurrences'
 import { ScopeDialog } from './ScopeDialog'
 import { NoFixedSchedule, Unscheduled, type SideItem } from './SideSections'
 import { useCompletion } from './useCompletion'
+import { useCounting } from './useCounting'
 import { ApplyTemplate } from '@/schedules/ApplyTemplate'
 import { useDayExtras } from './useDayExtras'
 import { useDragging } from './useDragging'
@@ -55,6 +56,7 @@ export function DailyView({
   const [showHidden, setShowHidden] = useState(false)
   const extras = useDayExtras(day, day, lists, settings)
   const completion = useCompletion(settings.defaultDurationMinutes)
+  const counting = useCounting(lists)
 
   const dayQuery = useQuery({
     queryKey: ['blocks', 'day', day],
@@ -65,6 +67,8 @@ export function DailyView({
   )
   const dragging = useDragging(() => placements, extras.family.subBlocks)
   const unscheduled = useUnscheduled({
+    day,
+    lists,
     settings,
     showHidden,
     look: extras.look,
@@ -93,6 +97,9 @@ export function DailyView({
       progress: extras.progress(placement.block, day),
       done: placement.status === 'completed',
       completable: !placement.block.is_event,
+      count: placement.everyDay
+        ? () => void counting.record(placement.block, day, { delta: 1 })
+        : undefined,
     }))
 
   const toggle = (block: Block, placement: Placement | undefined, done: boolean) =>
@@ -173,9 +180,9 @@ export function DailyView({
           </Button>
         </div>
       </div>
-      {(dragging.error || completion.error) && (
+      {(dragging.error || completion.error || counting.error || unscheduled.error) && (
         <p role="alert" className="mb-3 text-sm text-destructive">
-          {dragging.error || completion.error}
+          {dragging.error || completion.error || counting.error || unscheduled.error}
         </p>
       )}
       <div

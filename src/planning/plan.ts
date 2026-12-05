@@ -36,7 +36,8 @@ export function offers(
   const detailed = new Map(onDay.map((block) => [block.id, block]))
   return plannable.flatMap((listed): Offer[] => {
     const block = detailed.get(listed.id) ?? listed
-    const here = placementsOnDay(block, day, defaultDuration)
+    // A daily count's standing place doesn't make it planned
+    const here = placementsOnDay(block, day, defaultDuration).filter((item) => !item.everyDay)
     if (block.recurrence_kind !== 'none') {
       const ended = block.repeat_until !== null && block.repeat_until < day
       return ended ? [] : [{ block, here }]

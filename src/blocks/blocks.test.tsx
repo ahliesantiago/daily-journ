@@ -105,6 +105,7 @@ async function openForm() {
 describe('Blocks', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    blocksData.listFloating.mockResolvedValue([])
     vi.stubGlobal('matchMedia', lightDevice)
     account.watchSession.mockImplementation((onChange) => {
       onChange(session)
@@ -587,6 +588,18 @@ describe('Blocks', () => {
       add(form)
 
       expect(await screen.findByRole('alert')).toHaveTextContent('cannot stop repeating before')
+    })
+
+    it('needs a start date to repeat on a schedule', async () => {
+      const form = await openRepeat()
+
+      type_('Repeats', 'schedule', form)
+      add(form)
+
+      expect(await form.findByRole('alert')).toHaveTextContent(
+        'Set a start date for a block that repeats on a schedule',
+      )
+      expect(blocksData.create).not.toHaveBeenCalled()
     })
 
     it('has no repeat details for a one-time block', async () => {

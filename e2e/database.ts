@@ -56,6 +56,8 @@ export async function fakeDatabase(page: Page, data: FakeData = {}) {
       if (search.includes('parent_id=not.is.null')) {
         return json((data.blocks ?? []).filter((block) => block.parent_id))
       }
+      // None of the made-up blocks repeats without set days
+      if (search.includes('recurrence_kind.eq.general')) return json([])
       // The names of all blocks
       if (search.includes('select=id')) return json(data.blocks ?? [])
       const undated = search.includes('start_date=is.null')

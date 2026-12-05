@@ -62,6 +62,8 @@ export function WeekView({
   const completion = useCompletion(settings.defaultDurationMinutes)
   const dragging = useDragging((date) => range.byDay.get(date) ?? [], extras.family.subBlocks)
   const unscheduled = useUnscheduled({
+    day,
+    lists,
     settings,
     showHidden,
     look: extras.look,
@@ -201,9 +203,9 @@ export function WeekView({
           <span className="max-md:sr-only">New block</span>
         </Button>
       </div>
-      {(dragging.error || completion.error) && (
+      {(dragging.error || completion.error || unscheduled.error) && (
         <p role="alert" className="mb-3 text-sm text-destructive">
-          {dragging.error || completion.error}
+          {dragging.error || completion.error || unscheduled.error}
         </p>
       )}
       {range.query.isPending && <p className="text-muted-foreground">Loading…</p>}
