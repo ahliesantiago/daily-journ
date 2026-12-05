@@ -4,6 +4,7 @@ import {
   LayoutList,
   ListChecks,
   NotebookPen,
+  Repeat,
   Settings,
   Shapes,
   type LucideIcon,
@@ -39,6 +40,12 @@ export const planning: PageInfo = {
   icon: ListChecks,
 }
 
+export const habits: PageInfo = {
+  path: '/habits',
+  title: 'Habits',
+  icon: Repeat,
+}
+
 export const journal: PageInfo = {
   path: '/journal',
   title: 'Journal',
@@ -58,4 +65,4 @@ export const settings: PageInfo = {
 }
 
 /** In navigation order */
-export const pages = [dashboard, blocks, calendar, planning, journal, templates, settings]
+export const pages = [dashboard, blocks, calendar, planning, habits, journal, templates, settings]

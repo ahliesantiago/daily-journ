@@ -6,7 +6,7 @@ export function DashboardPage() {
   return (
     <Page page={dashboard}>
       <nav aria-label="All pages">
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
           {pages
             .filter((page) => page !== dashboard)
             .map(({ path, title, icon: Icon }) => (

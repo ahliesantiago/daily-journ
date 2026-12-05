@@ -63,7 +63,16 @@ test('signs out', async ({ page }) => {
 test('keeps every filter on the Blocks page on the screen', async ({ page }) => {
   await signIn(page, '/blocks')
 
-  for (const name of ['Latest', 'Unscheduled', 'Completed', 'Cancelled', 'Habits']) {
+  for (const name of ['Latest', 'Unscheduled', 'Completed', 'Cancelled']) {
+    const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  }
+})
+
+test('fits the Habits page on the screen', async ({ page }) => {
+  await signIn(page, '/habits')
+
+  for (const name of ['By day', 'All habits', 'New habit', 'Today']) {
     const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   }

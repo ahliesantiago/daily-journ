@@ -79,9 +79,8 @@ const slot = { on: today, at: '00:00' }
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 
 async function open() {
-  renderApp('/blocks')
+  renderApp('/habits')
   await screen.findByRole('navigation', { name: 'Sidebar' })
-  fireEvent.click(await screen.findByRole('button', { name: 'Habits' }))
   return within(await screen.findByRole('list', { name: 'Habits' }))
 }
 
@@ -270,5 +269,48 @@ describe('Habits', () => {
     await vi.waitFor(() =>
       expect(blocksData.listByType).toHaveBeenCalledWith('habits', '2026-12-25'),
     )
+  })
+
+  describe('all habits', () => {
+    async function showAll() {
+      await open()
+      click('All habits')
+      return within(await screen.findByRole('list', { name: 'All habits' }))
+    }
+
+    it('lists each habit once, as it is now, leaving out ones of a single day', async () => {
+      const reused = { ...reading, id: 'now', title: 'Meditate', recurrence_kind: 'general' }
+      blocksData.listByType.mockResolvedValue([
+        reused,
+        { ...reused, id: 'before', title: 'Meditate at night', replaced_by: 'now' },
+        { ...reused, id: 'once', title: 'Just today', recurrence_kind: 'none' },
+      ])
+      renderApp('/habits')
+      await screen.findByRole('navigation', { name: 'Sidebar' })
+      fireEvent.click(await screen.findByRole('button', { name: 'All habits' }))
+
+      const list = within(await screen.findByRole('list', { name: 'All habits' }))
+      expect(list.getByText('Meditate')).toBeInTheDocument()
+      expect(list.queryByText('Meditate at night')).not.toBeInTheDocument()
+      expect(list.queryByText('Just today')).not.toBeInTheDocument()
+    })
+
+    it('can change and delete a habit from there', async () => {
+      blocksData.listByType.mockResolvedValue([{ ...reading, recurrence_kind: 'general' }])
+      const list = await showAll()
+
+      expect(list.getByRole('button', { name: 'Edit Reading' })).toBeInTheDocument()
+      expect(list.getByRole('button', { name: 'Delete Reading' })).toBeInTheDocument()
+    })
+  })
+
+  it('starts a new habit as one', async () => {
+    await open()
+
+    click('New habit')
+
+    const form = within(screen.getByRole('region', { name: 'Add a habit' }))
+    expect(form.getByLabelText('Type')).toHaveValue('habits')
+    expect(form.getByLabelText('Repeats')).toHaveValue('general')
   })
 })

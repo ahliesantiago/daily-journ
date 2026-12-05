@@ -76,6 +76,7 @@ export function BlockForm({
   lists,
   defaultDuration,
   submitLabel,
+  typeId: startingType,
   repeatsWith,
   onceOnly,
   onSave,
@@ -86,6 +87,8 @@ export function BlockForm({
   /** For a sub-block of one day of its parent, which can be one-time even as a habit */
   onceOnly?: boolean
   block?: Block
+  /** The type a new block begins as. Without one, the first in the list */
+  typeId?: string
   /**
    * For a new block: when it starts, as YYYY-MM-DDTHH:mm. The end follows from the default
    * duration. A date alone gives a block with no specific time
@@ -103,7 +106,7 @@ export function BlockForm({
   const noPriority = lists.priorities.find((priority) => priority.is_none)
 
   const [title, setTitle] = useState(block?.title ?? '')
-  const [typeId, setTypeId] = useState(block?.type_id ?? lists.types[0]?.id ?? '')
+  const [typeId, setTypeId] = useState(block?.type_id ?? startingType ?? lists.types[0]?.id ?? '')
   const [habitDirection, setHabitDirection] = useState(block?.habit_direction ?? 'positive')
   const [priorityId, setPriorityId] = useState(block?.priority_id ?? noPriority?.id ?? '')
   // A block with a date but no time takes part of the day, not a set time

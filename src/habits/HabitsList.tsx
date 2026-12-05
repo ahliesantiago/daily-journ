@@ -22,7 +22,7 @@ import { useRecording } from './useRecording'
 
 /**
  * The habits of a day, with their counts and sub-habits. It keeps to itself, so the
- * Journal can show it too
+ * Habits page and the Journal can both show it
  */
 export function HabitsList({ lists }: { lists: TemplateLists }) {
   const today = toDay(new Date())
