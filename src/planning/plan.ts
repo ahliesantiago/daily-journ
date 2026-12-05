@@ -36,8 +36,19 @@ export function offers(
 ): Offer[] {
   // The day's blocks come with their saved days, which tell where each already is
   const detailed = new Map(onDay.map((block) => [block.id, block]))
+  // Of a habit's parts, one that hasn't begun gives way to the one running on the day
+  const waits = (block: Block) =>
+    Boolean(block.habit_id && block.start_date && block.start_date > day) &&
+    plannable.some(
+      (other) =>
+        other.id !== block.id &&
+        other.habit_id === block.habit_id &&
+        (!other.start_date || other.start_date <= day) &&
+        (!other.repeat_until || other.repeat_until >= day),
+    )
   return plannable.flatMap((listed): Offer[] => {
     const block = detailed.get(listed.id) ?? listed
+    if (waits(block)) return []
     // A daily count's standing place doesn't make it planned
     const here = placementsOnDay(block, day, defaultDuration).filter((item) => !item.everyDay)
     if (block.recurrence_kind !== 'none') {

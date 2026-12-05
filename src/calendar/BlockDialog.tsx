@@ -9,6 +9,9 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { blocks, type Block } from '@/data/blocks'
 import { DialogProgress } from '@/habits/DialogProgress'
 import { habitTypeOf } from '@/habits/habit'
+import { HabitSaveDialog } from '@/habits/HabitSaveDialog'
+import { useHabitSave } from '@/habits/useHabitSave'
+import { isReusable } from '@/habits/versions'
 import { useChange } from '@/templates/helpers'
 import type { Scope } from './changes'
 import { addDays } from './dates'
@@ -72,6 +75,7 @@ function Content({
 }: Props & { state: BlockDialogState; lists: TemplateLists }) {
   const create = useChange('blocks', blocks.create)
   const actions = useBlockActions()
+  const habit = useHabitSave(defaultDuration)
   const family = useFamily(day)
   const [error, setError] = useState('')
   const editing = state.mode === 'edit' ? state : undefined
@@ -134,6 +138,8 @@ function Content({
       const edit = { before: initial, after: values }
       // A day of a repeating block asks how far its changes reach
       if (changesIn(edit).any) return setSaving({ edit, choices: editScopes(instance, edit) })
+    } else if (initial && isReusable(state.block)) {
+      await habit.save(state.block, initial, values, day)
     } else await actions.update(state.block, values, defaultDuration, day)
     close()
   }
@@ -231,6 +237,7 @@ function Content({
           </DialogContent>
         </Dialog>
       )}
+      <HabitSaveDialog question={habit.question} />
       {saving && (
         <ScopeDialog
           open

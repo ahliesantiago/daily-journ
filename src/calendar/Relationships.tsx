@@ -208,7 +208,7 @@ export function Relationships({
             <Picker
               label="Attach an existing block"
               action="Attach"
-              options={attachable(directory, block.id)}
+              options={attachable(directory, block.id).filter((entry) => !entry.replaced_by)}
               onPick={(id) => void run(() => patch(id, { ...leave, parent_id: block.id }))}
             />
           </>
@@ -230,7 +230,9 @@ export function Relationships({
         <Picker
           label="Relate another block"
           action="Relate"
-          options={directory.filter((entry) => entry.id !== block.id && !relatedIds.has(entry.id))}
+          options={directory.filter(
+            (entry) => entry.id !== block.id && !entry.replaced_by && !relatedIds.has(entry.id),
+          )}
           onPick={(id) => void run(() => relate(block.id, id))}
         />
       </section>

@@ -1,6 +1,7 @@
 import { childrenOf, maxDepth } from '@/blocks/family'
 import { inputOf, repeatKey } from '@/blocks/input'
 import type { BlockInput } from '@/blocks/schemas'
+import { changeOtherParts, habitIdOf, isReusable, removeWhole, splitDay } from '@/habits/versions'
 import { blocks, type Block, type DayOverrides, type OccurrenceChanges } from '@/data/blocks'
 import type { Change, Scope } from './changes'
 import { addDays } from './dates'
@@ -60,30 +61,38 @@ export function changesIn({ before, after }: Edit) {
   }
 }
 
+const keptPast = 'Time, schedule and goal changes can’t rewrite past days.'
+
 /** Which repeats the changes made on one day can be saved to */
 export function editScopes(placement: Placement, edit: Edit): Choices {
   const slot = placement.slot!
   const series = seriesOf(placement)
   const changes = changesIn(edit)
-  const canSplit = !slot.hourly && !slot.added && series.start_date !== null
-  const wider: Scope[] = canSplit ? ['future', 'all'] : ['all']
+  const habit = isReusable(series)
+  // A habit's records can be split at any day. Other days added by hand can't
+  const canSplit = !slot.hourly && (habit || (!slot.added && series.start_date !== null))
+  const rewrites =
+    changes.time || changes.date || changes.repeat || changes.details.includes('completion')
+  // A habit's past stays as it was
+  const all: Scope[] = habit && rewrites && canSplit ? [] : ['all']
+  const wider: Scope[] = [...(canSplit ? (['future'] as const) : []), ...all]
+  const why = all.length ? {} : { reason: keptPast }
 
   if (changes.repeat) {
     return { scopes: wider, reason: 'How it repeats is shared, so it can’t change for one day.' }
   }
   const moved = changes.time || changes.date
   if (moved && (slot.added || series.recurrence_kind !== 'schedule')) {
+    // A habit's new time can still become its usual one from this day
+    if (habit && canSplit && !changes.date) return { scopes: ['one', 'future'], reason: keptPast }
     return { scopes: ['one'], reason: 'This block has no set times, so these are this day’s own.' }
   }
   if (changes.date) {
     if (!edit.after.startDate) return { scopes: ['one'] }
     const found = scopesFor(placement, { days: changes.days })
-    return {
-      ...found,
-      scopes: found.scopes.filter((scope) => scope === 'one' || canSplit || scope === 'all'),
-    }
+    return { ...found, scopes: found.scopes.filter((scope) => scope !== 'future' || canSplit) }
   }
-  return { scopes: ['one', ...wider] }
+  return { scopes: ['one', ...wider], ...why }
 }
 
 /** The sub-blocks as they fall on a day */
@@ -183,7 +192,7 @@ export function dayChanges(placement: Placement, edit: Edit): OccurrenceChanges 
 }
 
 /** The series with the changes made on one of its days */
-function seriesInput(series: Block, edit: Edit): BlockInput {
+export function seriesInput(series: Block, edit: Edit): BlockInput {
   const base = inputOf(series)
   const changes = changesIn(edit)
   const { after } = edit
@@ -229,17 +238,35 @@ export async function saveRepeat(
     return
   }
 
+  const changes = changesIn(edit)
+  const habit = isReusable(series)
+  const habitId = habitIdOf(series)
   if (scope === 'future') {
-    const part = await blocks.splitSeries(series.id, slot.on)
+    const from = habit ? await splitDay(series, slot.on, changes.repeat) : slot.on
+    const part = await blocks.splitSeries(series.id, from)
     // The first day of a series splits nothing
     if (part !== series.id) {
-      await splitChildren(series.id, part, slot.on, subBlocks)
+      await splitChildren(series.id, part, from, subBlocks)
       series = await blocks.get(part, slot.on)
     }
   }
-  const changes = changesIn(edit)
   const next = seriesInput(series, edit)
+  // A habit's earlier part ends where the next one starts
+  if (series.replaced_by) next.repeatUntil = series.repeat_until
   await saveForm(series, next, defaultDuration, slot.on)
+  if (habit) {
+    const after = scope === 'future' ? slot.on : null
+    await changeOtherParts(habitId, series.id, edit, after, defaultDuration, slot.on)
+  }
+  // A record added by hand has a time of its own, so it is given the new one too
+  if (slot.added && changes.time) {
+    const { start_time, duration_minutes } = dayChanges(placement, edit)
+    await blocks.saveOccurrence(
+      series.id,
+      { on: slot.on, at: slot.at },
+      { start_time, duration_minutes },
+    )
+  }
 
   if (changes.date && !changes.repeat) {
     const retimed = { ...series, start_time: next.startTime, recurrence_kind: 'schedule' }
@@ -283,6 +310,9 @@ export async function deleteDays(
 
   // Nothing is before the first day, so the whole series goes
   if (scope === 'future' && series.start_date && slot.on <= series.start_date) {
+    // For a habit changed along the way, the earlier parts stay
+    const earlier = series.habit_id && series.habit_id !== series.id
+    if (!earlier) return removeWhole(series, withSubBlocks)
     return withSubBlocks ? blocks.removeTree(series.id) : blocks.remove(series.id)
   }
 
@@ -299,6 +329,12 @@ export async function deleteDays(
   }
 
   await dropOwn(daysOwn(subBlocks, series.id, slot.on, scope === 'future'), withSubBlocks)
+  // The parts a habit would carry on with go too
+  if (scope === 'future' && series.habit_id) {
+    for (const part of await blocks.versions(series.habit_id)) {
+      if (part.start_date && part.start_date > slot.on) await blocks.remove(part.id)
+    }
+  }
   await drop(series, 1)
 }
 

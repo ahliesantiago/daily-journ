@@ -3,6 +3,7 @@ import type { BlockStatus } from '@/blocks/statusStyles'
 import { toDay } from './dates'
 import { deleteDays, detachDay, resetDay, saveRepeat } from './editDay'
 import { syncParents } from '@/habits/sync'
+import { removeWhole } from '@/habits/versions'
 import { useChange } from '@/templates/helpers'
 import { saveDrag, saveForm, savePostpone } from './moveFamily'
 import type { Target } from './subBlocks'
@@ -12,8 +13,7 @@ export function useBlockActions() {
   const drag = useChange('blocks', saveDrag)
   const update = useChange('blocks', saveForm)
   const postpone = useChange('blocks', savePostpone)
-  const remove = useChange('blocks', blocks.remove)
-  const removeTree = useChange('blocks', blocks.removeTree)
+  const remove = useChange('blocks', removeWhole)
   const removeInstance = useChange('blocks', blocks.removeInstance)
   const updateRepeat = useChange('blocks', saveRepeat)
   const removeDays = useChange('blocks', deleteDays)
@@ -61,8 +61,8 @@ export function useBlockActions() {
     /** Saves a move, resize or new position. Sub-blocks inside a moved block go along */
     drag,
     /** Deletes a block. Its sub-blocks stay as ordinary blocks */
-    remove: (block: Block) => remove(block.id),
-    removeTree: (block: Block) => removeTree(block.id),
+    remove: (block: Block) => remove(block),
+    removeTree: (block: Block) => remove(block, true),
     /** Takes an instance that was added by hand off its day */
     removeInstance: (block: Block, slot: Slot) => removeInstance(block.id, slot),
     completeAll,

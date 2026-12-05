@@ -42,7 +42,8 @@ export async function splitChildren(
   for (const child of childrenOf(subBlocks, oldParent)) {
     let id = child.id
     if (child.recurrence_kind !== 'none') {
-      if (!child.start_date) continue
+      // A schedule needs a start to be split. Other repeats may never have had one
+      if (child.recurrence_kind === 'schedule' && !child.start_date) continue
       const ended = child.repeat_until && child.repeat_until < fromDay
       const next =
         child.recurrence_kind === 'schedule' ? nextDayOf(child, fromDay) : ended ? null : fromDay

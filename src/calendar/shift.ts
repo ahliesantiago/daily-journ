@@ -56,6 +56,15 @@ const only = (reason: string): Choices => ({ scopes: ['one'], reason })
 
 /** Which repeats a change to one instance can apply to */
 export function scopesFor(placement: Placement, change: Change): Choices {
+  const found = seriesScopes(placement, change)
+  const retimed = change.start !== undefined || change.length !== undefined || Boolean(change.days)
+  // A habit's past days stay as they were
+  if (!placement.slot || !placement.block.habit_direction || !retimed) return found
+  const scopes = found.scopes.filter((scope) => scope !== 'all')
+  return { ...found, scopes: scopes.length ? scopes : ['one'] }
+}
+
+function seriesScopes(placement: Placement, change: Change): Choices {
   const { block, slot, from } = placement
   if (!slot) return { scopes: everyScope }
   // Only a schedule has a series whose times can be moved

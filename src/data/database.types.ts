@@ -203,6 +203,7 @@ export type Database = {
           goal_amount: number | null
           goal_unit: string | null
           habit_direction: string | null
+          habit_id: string | null
           id: string
           pane_position: number | null
           parent_day: string | null
@@ -213,6 +214,7 @@ export type Database = {
           recurrence_kind: string
           recurrence_rule: string | null
           repeat_until: string | null
+          replaced_by: string | null
           start_date: string | null
           start_time: string | null
           status: string | null
@@ -235,6 +237,7 @@ export type Database = {
           goal_amount?: number | null
           goal_unit?: string | null
           habit_direction?: string | null
+          habit_id?: string | null
           id?: string
           pane_position?: number | null
           parent_day?: string | null
@@ -245,6 +248,7 @@ export type Database = {
           recurrence_kind?: string
           recurrence_rule?: string | null
           repeat_until?: string | null
+          replaced_by?: string | null
           start_date?: string | null
           start_time?: string | null
           status?: string | null
@@ -266,6 +270,7 @@ export type Database = {
           goal_amount?: number | null
           goal_unit?: string | null
           habit_direction?: string | null
+          habit_id?: string | null
           id?: string
           pane_position?: number | null
           parent_day?: string | null
@@ -276,6 +281,7 @@ export type Database = {
           recurrence_kind?: string
           recurrence_rule?: string | null
           repeat_until?: string | null
+          replaced_by?: string | null
           start_date?: string | null
           start_time?: string | null
           status?: string | null
@@ -306,6 +312,13 @@ export type Database = {
             columns: ['priority_id']
             isOneToOne: false
             referencedRelation: 'priorities'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'blocks_replaced_by_fkey'
+            columns: ['replaced_by']
+            isOneToOne: false
+            referencedRelation: 'blocks'
             referencedColumns: ['id']
           },
           {

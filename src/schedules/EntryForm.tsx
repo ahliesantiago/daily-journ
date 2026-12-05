@@ -48,7 +48,9 @@ export function EntryForm({
     queryFn: () => blocks.listPlannable(habits),
     enabled: existing,
   })
-  const repeating = (plannable.data ?? []).filter((block) => block.recurrence_kind !== 'none')
+  const repeating = (plannable.data ?? []).filter(
+    (block) => block.recurrence_kind !== 'none' && !block.replaced_by,
+  )
 
   const timing = { start_time: startTime, duration_minutes: duration }
   function values(): EntryValues {

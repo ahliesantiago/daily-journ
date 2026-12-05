@@ -8,7 +8,10 @@ import { openBlock } from '@/calendar/openBlock'
 import { Button } from '@/components/ui/button'
 import { blocks, type Block, type BlockFilter } from '@/data/blocks'
 import { fallbackDuration } from '@/data/settings'
+import { HabitSaveDialog } from '@/habits/HabitSaveDialog'
 import { HabitsList } from '@/habits/HabitsList'
+import { useHabitSave } from '@/habits/useHabitSave'
+import { isReusable, removeWhole } from '@/habits/versions'
 import { blockStatus } from '@/calendar/events'
 import { childrenOf } from './family'
 import { useSettings } from '@/data/useSettings'
@@ -96,8 +99,8 @@ export function BlocksPage() {
   const defaultDuration = useSettings().data?.defaultDurationMinutes ?? fallbackDuration
   const create = useChange('blocks', blocks.create)
   const update = useChange('blocks', saveForm)
-  const remove = useChange('blocks', blocks.remove)
-  const removeTree = useChange('blocks', blocks.removeTree)
+  const remove = useChange('blocks', removeWhole)
+  const habit = useHabitSave(defaultDuration)
   const directory = useQuery({ queryKey: ['blocks', 'directory'], queryFn: blocks.directory })
   const [dialog, setDialog] = useState<BlockDialogState | null>(null)
   const [dialogError, setDialogError] = useState('')
@@ -165,10 +168,10 @@ export function BlocksPage() {
                     <ItemRow
                       key={block.id}
                       label={block.title}
-                      onRemove={() => remove(block.id)}
+                      onRemove={() => remove(block)}
                       onRemoveAll={
                         childrenOf(directory.data ?? [], block.id).length > 0
-                          ? () => removeTree(block.id)
+                          ? () => remove(block, true)
                           : undefined
                       }
                       extraActions={
@@ -189,8 +192,10 @@ export function BlocksPage() {
                             defaultDuration={defaultDuration}
                             submitLabel="Save"
                             onCancel={close}
-                            onSave={async (values) => {
-                              await update(block, values, defaultDuration, today)
+                            onSave={async (values, initial) => {
+                              if (initial && isReusable(block))
+                                await habit.save(block, initial, values, today)
+                              else await update(block, values, defaultDuration, today)
                               close()
                             }}
                           />
@@ -212,6 +217,7 @@ export function BlocksPage() {
           </Loaded>
         )}
       </div>
+      <HabitSaveDialog question={habit.question} />
       <BlockDialog
         state={dialog}
         lists={lists}

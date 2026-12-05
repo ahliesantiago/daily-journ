@@ -91,7 +91,7 @@ const lookBack = 62
 /** Enough about any block to name it and to see where it sits among others */
 export type BlockEntry = Pick<
   BlockRow,
-  'id' | 'title' | 'type_id' | 'parent_id' | 'recurrence_kind' | 'status'
+  'id' | 'title' | 'type_id' | 'parent_id' | 'recurrence_kind' | 'status' | 'replaced_by'
 >
 
 /** Two related blocks */
@@ -276,6 +276,8 @@ export const blocks = {
     let query = db()
       .from('blocks')
       .select(withLinks)
+      // A habit changed from a date onward is listed once, as it is now
+      .is('replaced_by', null)
       .order('created_at', { ascending: false })
       .limit(limit)
     if (filter === 'unscheduled') query = query.is('start_date', null)
@@ -337,12 +339,32 @@ export const blocks = {
     unwrapList(await withDays(first, last).not('parent_id', 'is', null).limit(familyLimit)).map(
       toBlock,
     ),
+  /** Every part of a habit, the earliest first */
+  versions: async (habitId: string): Promise<Block[]> =>
+    unwrapList(
+      await db()
+        .from('blocks')
+        .select(withLinks)
+        .or(`id.eq.${habitId},habit_id.eq.${habitId}`)
+        .order('start_date', { ascending: true, nullsFirst: true }),
+    ).map(toBlock),
+  /** Whether anything has been recorded for some blocks */
+  hasRecords: async (ids: string[]) => {
+    const [saved, amounts] = await Promise.all([
+      db().from('occurrences').select('block_id').in('block_id', ids).limit(1),
+      db().from('block_progress').select('block_id').in('block_id', ids).limit(1),
+    ])
+    return unwrapList(saved).length + unwrapList(amounts).length > 0
+  },
+  /** Deletes every part of a habit */
+  removeHabit: async (habitId: string) =>
+    unwrap(await db().from('blocks').delete().or(`id.eq.${habitId},habit_id.eq.${habitId}`)),
   /** The newest blocks, briefly: for naming parents, and choosing blocks to attach or relate */
   directory: async (): Promise<BlockEntry[]> =>
     unwrapList(
       await db()
         .from('blocks')
-        .select('id, title, type_id, parent_id, recurrence_kind, status')
+        .select('id, title, type_id, parent_id, recurrence_kind, status, replaced_by')
         .order('created_at', { ascending: false })
         .limit(familyLimit),
     ),
