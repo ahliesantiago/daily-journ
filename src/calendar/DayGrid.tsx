@@ -149,8 +149,10 @@ function GridBlock({
         }}
         // Buttons center their content, so this starts it at the top
         className={cn(
-          subBlocks > 0 ? 'pl-7' : 'pl-2',
-          'flex size-full touch-manipulation flex-col pr-7 text-left select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset',
+          subBlocks > 0 ? 'pl-7' : 'pl-1.5',
+          // Room for the check mark, which events don't have
+          placement.block.is_event ? 'pr-1' : 'pr-7',
+          'flex size-full touch-manipulation flex-col text-left select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset',
           tiny ? 'justify-center py-0 text-[10px] leading-none' : 'justify-start py-1',
         )}
       >
@@ -191,12 +193,14 @@ function GridBlock({
           )}
         </button>
       )}
-      <CompleteButton
-        title={title}
-        done={placement.status === 'completed'}
-        onToggle={() => onToggle(placement)}
-        className={cn('absolute right-1', tiny ? 'top-0 size-2.5 [&_svg]:size-2' : 'top-0.5')}
-      />
+      {!placement.block.is_event && (
+        <CompleteButton
+          title={title}
+          done={placement.status === 'completed'}
+          onToggle={() => onToggle(placement)}
+          className={cn('absolute right-1', tiny ? 'top-0 size-2.5 [&_svg]:size-2' : 'top-0.5')}
+        />
+      )}
       {resizable && (
         <button
           ref={setHandleRef}
@@ -229,6 +233,7 @@ export function DayGrid({
   columns,
   header,
   focusColumn = 0,
+  fill,
   onAdd,
   onOpen,
   onToggle,
@@ -245,6 +250,8 @@ export function DayGrid({
   /** Called when a block from the planning list is dropped on a time */
   onDropBlock?: (blockId: string, startAt: string) => void
   columns: DayColumn[]
+  /** On phones, takes the height its surroundings give it */
+  fill?: boolean
   /** What goes above each day's hours. Shown with more than one day */
   header?: (day: string) => ReactNode
   /** On phones, the day to scroll to when the week doesn't fit */
@@ -405,15 +412,16 @@ export function DayGrid({
       tabIndex={0}
       className={cn(
         // Its own layers stay inside it, below the navigation bar and dialogs
-        'isolate h-[65dvh] min-h-80 rounded-xl border bg-card focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+        'isolate h-[calc(100dvh-12rem)] min-h-96 rounded-xl border bg-card max-md:-mx-3 max-md:rounded-none max-md:border-x-0 md:h-full md:min-h-80 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
         several ? 'overflow-auto' : 'overflow-y-auto',
+        fill && 'max-md:h-full max-md:min-h-0',
       )}
     >
       {/* Phones show three days of a week at a time, and scroll sideways for the rest */}
-      <div className={cn(several && 'w-[calc((100%_-_3.5rem)*7/3_+_3.5rem)] md:w-full')}>
+      <div className={cn(several && 'w-[calc((100%_-_2.75rem)*7/3_+_2.75rem)] md:w-full')}>
         {header && (
           <div className="sticky top-0 z-40 flex border-b bg-card">
-            <div className="sticky left-0 z-10 w-14 shrink-0 border-r bg-card" />
+            <div className="sticky left-0 z-10 w-11 shrink-0 border-r bg-card md:w-14" />
             {columns.map((column) => (
               <div key={column.day} className="min-w-0 flex-1 border-r last:border-r-0">
                 {header(column.day)}
@@ -422,11 +430,15 @@ export function DayGrid({
           </div>
         )}
         <div className="relative flex" style={{ height: 24 * hourHeight }}>
-          <div aria-hidden className="sticky left-0 z-30 w-14 shrink-0 border-r bg-card">
+          <div
+            aria-hidden
+            data-testid="hour-labels"
+            className="sticky left-0 z-30 w-11 shrink-0 border-r bg-card md:w-14"
+          >
             {Array.from({ length: 24 }, (_, hour) => (
               <span
                 key={hour}
-                className="absolute right-2 -translate-y-1/2 text-xs text-muted-foreground"
+                className="absolute right-1 -translate-y-1/2 text-[11px] whitespace-nowrap text-muted-foreground md:right-2 md:text-xs"
                 style={{ top: hour === 0 ? 8 : hour * hourHeight }}
               >
                 {hour === 0 ? '' : formatHour(hour)}

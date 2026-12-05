@@ -228,9 +228,15 @@ export function ApplyTemplate({
 
   return (
     <>
-      <Button variant="outline" disabled={!lists} onClick={() => setOpen(true)}>
+      <Button
+        variant="outline"
+        size="sm"
+        className="max-md:size-8 max-md:px-0"
+        disabled={!lists}
+        onClick={() => setOpen(true)}
+      >
         <LayoutTemplate aria-hidden />
-        Apply template
+        <span className="max-md:sr-only">Apply template</span>
       </Button>
       <Dialog open={open} onOpenChange={(next) => !next && close()}>
         {open && lists && (

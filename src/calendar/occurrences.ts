@@ -1,5 +1,6 @@
 import { RRule } from 'rrule'
 import type { Block, Slot } from '@/data/blocks'
+import { placementOver } from './events'
 
 const minute = 60_000
 const dayLength = 24 * 60 * minute
@@ -93,7 +94,14 @@ function addedOnDay(block: Block, day: string, defaultDuration: number): Placeme
 
 /** Where a block lands on a day. Repeating blocks can land more than once. Often not at all */
 export function placementsOnDay(block: Block, day: string, defaultDuration: number): Placement[] {
-  return [...ownPlacements(block, day, defaultDuration), ...addedOnDay(block, day, defaultDuration)]
+  const found = [
+    ...ownPlacements(block, day, defaultDuration),
+    ...addedOnDay(block, day, defaultDuration),
+  ]
+  if (!block.is_event) return found
+  return found.map((item) =>
+    !item.status && placementOver(item) ? { ...item, status: 'completed' } : item,
+  )
 }
 
 /** Where the block's own dates and repeat rule put it */

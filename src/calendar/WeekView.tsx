@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,7 +9,16 @@ import { cn } from '@/lib/utils'
 import { BlockDialog, type BlockDialogState } from './BlockDialog'
 import { CompleteButton } from './CompleteButton'
 import { CompleteDialog } from './CompleteDialog'
-import { addDays, daysFrom, longDay, parseDay, shortWeekday, startOfWeek, toDay } from './dates'
+import {
+  addDays,
+  daysFrom,
+  longDay,
+  monthDay,
+  parseDay,
+  shortWeekday,
+  startOfWeek,
+  toDay,
+} from './dates'
 import { DayGrid } from './DayGrid'
 import type { Placement } from './occurrences'
 import { ScopeDialog } from './ScopeDialog'
@@ -20,6 +29,7 @@ import { useDragging } from './useDragging'
 import { useNow } from './useNow'
 import { useRange } from './useRange'
 import { useUnscheduled } from './useUnscheduled'
+import { ViewHeading } from './ViewHeading'
 
 const shortDate = (day: string) =>
   parseDay(day).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -29,7 +39,10 @@ export function WeekView({
   onDayChange,
   onOpenDay,
   lists,
+  switcher,
 }: {
+  /** The buttons that change the view, shown with the controls */
+  switcher?: ReactNode
   day: string
   onDayChange: (day: string) => void
   /** Shows a day in the Daily view */
@@ -107,12 +120,14 @@ export function WeekView({
               >
                 {item.block.title}
               </button>
-              <CompleteButton
-                title={item.block.title}
-                done={item.status === 'completed'}
-                onToggle={() => toggle(date, item)}
-                className="mr-0.5 size-4 [&_svg]:size-3"
-              />
+              {!item.block.is_event && (
+                <CompleteButton
+                  title={item.block.title}
+                  done={item.status === 'completed'}
+                  onToggle={() => toggle(date, item)}
+                  className="mr-0.5 size-4 [&_svg]:size-3"
+                />
+              )}
             </li>
           ))}
         </ul>
@@ -127,48 +142,47 @@ export function WeekView({
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Previous week"
-          onClick={() => onDayChange(addDays(day, -7))}
-        >
-          <ChevronLeft aria-hidden />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Next week"
-          onClick={() => onDayChange(addDays(day, 7))}
-        >
-          <ChevronRight aria-hidden />
-        </Button>
-        <Button variant="outline" disabled={day === today} onClick={() => onDayChange(today)}>
-          Today
-        </Button>
-        <Input
-          type="date"
-          aria-label="Go to date"
-          value={day}
-          onChange={(event) => event.target.value && onDayChange(event.target.value)}
-          className="w-auto min-w-0"
+      <div className="mb-2 flex flex-wrap items-center gap-1.5 md:mb-3 md:gap-2">
+        {switcher}
+        <div className="flex min-w-0 items-center gap-1.5 max-md:flex-1 md:gap-2">
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Previous week"
+            onClick={() => onDayChange(addDays(day, -7))}
+          >
+            <ChevronLeft aria-hidden />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Next week"
+            onClick={() => onDayChange(addDays(day, 7))}
+          >
+            <ChevronRight aria-hidden />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={day === today}
+            onClick={() => onDayChange(today)}
+          >
+            Today
+          </Button>
+          <Input
+            type="date"
+            aria-label="Go to date"
+            value={day}
+            onChange={(event) => event.target.value && onDayChange(event.target.value)}
+            className="h-8 w-auto min-w-0 flex-1 px-2 md:flex-none md:px-3"
+          />
+        </div>
+        <ViewHeading
+          full={`${shortDate(first)} – ${shortDate(last)}`}
+          short={`${monthDay(first)} – ${monthDay(last)}`}
         />
-        <Button
-          className="ml-auto"
-          disabled={!lists}
-          onClick={() => setDialog({ day, state: { mode: 'new', startAt: `${day}T09:00` } })}
-        >
-          <Plus aria-hidden />
-          New block
-        </Button>
-      </div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-medium">
-          {shortDate(first)} – {shortDate(last)}
-        </h2>
         {(hiddenCount > 0 || showHidden) && (
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm max-md:order-last">
             <input
               type="checkbox"
               checked={showHidden}
@@ -177,6 +191,15 @@ export function WeekView({
             Show hidden blocks ({hiddenCount})
           </label>
         )}
+        <Button
+          size="sm"
+          className="ml-auto shrink-0 max-md:size-8 max-md:px-0"
+          disabled={!lists}
+          onClick={() => setDialog({ day, state: { mode: 'new', startAt: `${day}T09:00` } })}
+        >
+          <Plus aria-hidden />
+          <span className="max-md:sr-only">New block</span>
+        </Button>
       </div>
       {(dragging.error || completion.error) && (
         <p role="alert" className="mb-3 text-sm text-destructive">
@@ -186,24 +209,26 @@ export function WeekView({
       {range.query.isPending && <p className="text-muted-foreground">Loading…</p>}
       {range.query.isError && <p role="alert">{range.query.error.message}</p>}
       {range.query.isSuccess && (
-        <DayGrid
-          key={first}
-          columns={columns}
-          header={header}
-          focusColumn={Math.max(0, Math.min(days.indexOf(day), 4))}
-          onAdd={(startAt) =>
-            lists && setDialog({ day: startAt.slice(0, 10), state: { mode: 'new', startAt } })
-          }
-          onOpen={(placement, date) => open(date, placement)}
-          onToggle={(placement, date) => toggle(date, placement)}
-          onChange={dragging.drag}
-          carriedBy={dragging.carriedBy}
-          related={extras.related}
-          isCollapsed={extras.isCollapsed}
-          onCollapse={extras.onCollapse}
-        />
+        <div className="md:min-h-0 md:flex-1">
+          <DayGrid
+            key={first}
+            columns={columns}
+            header={header}
+            focusColumn={Math.max(0, Math.min(days.indexOf(day), 4))}
+            onAdd={(startAt) =>
+              lists && setDialog({ day: startAt.slice(0, 10), state: { mode: 'new', startAt } })
+            }
+            onOpen={(placement, date) => open(date, placement)}
+            onToggle={(placement, date) => toggle(date, placement)}
+            onChange={dragging.drag}
+            carriedBy={dragging.carriedBy}
+            related={extras.related}
+            isCollapsed={extras.isCollapsed}
+            onCollapse={extras.onCollapse}
+          />
+        </div>
       )}
-      <div className="mt-4 grid max-w-md">
+      <div className="mt-3 max-w-md">
         <Unscheduled items={unscheduled.items} {...sideActions} />
       </div>
       <BlockDialog

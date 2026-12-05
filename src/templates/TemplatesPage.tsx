@@ -43,7 +43,7 @@ export function TemplateSectionPage() {
       above={
         <Link
           to={templates.path}
-          className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="inline-flex self-start md:mb-3 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft aria-hidden className="size-4" />
           Templates

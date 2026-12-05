@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router'
 import { useTemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Page } from '@/pages/Page'
 import { calendar } from '@/pages/pages'
 import { isDay, toDay } from './dates'
@@ -39,49 +40,38 @@ export function CalendarPage() {
     )
   }
 
+  const switcher = (
+    <div role="group" aria-label="View" className="flex gap-1.5 max-md:basis-full md:gap-1">
+      {views.map(({ value, label }) => (
+        <Button
+          key={value}
+          size="sm"
+          // On phones the four share one row
+          className="min-w-0 flex-1 px-1 md:flex-none md:px-2.5"
+          variant={view === value ? 'default' : 'outline'}
+          aria-pressed={view === value}
+          onClick={() => update({ view: value })}
+        >
+          {label}
+        </Button>
+      ))}
+    </div>
+  )
+  const shared = { day, lists, switcher, onDayChange: (next: string) => update({ date: next }) }
+  const onOpenDay = (next: string) => update({ view: 'daily', date: next })
+  // The hourly views fill the window and scroll within it. The others scroll the page
+  const hourly = view === 'daily' || view === 'weekly'
+
   return (
-    <Page page={calendar}>
-      <div role="group" aria-label="View" className="mb-4 flex flex-wrap gap-2">
-        {views.map(({ value, label }) => (
-          <Button
-            key={value}
-            variant={view === value ? 'default' : 'outline'}
-            aria-pressed={view === value}
-            onClick={() => update({ view: value })}
-          >
-            {label}
-          </Button>
-        ))}
+    <Page page={calendar} compact>
+      <div className={cn(hourly && 'md:flex md:h-[calc(100dvh-3rem)] md:flex-col')}>
+        {listsError && <p role="alert">{listsError.message}</p>}
+        {view === 'daily' && <DailyView {...shared} />}
+        {view === 'weekly' && <WeekView {...shared} onOpenDay={onOpenDay} />}
+        {view === 'monthly' && <MonthlyView {...shared} onOpenDay={onOpenDay} />}
+        {/* Starts at 30 days again from a new date */}
+        {view === 'agenda' && <AgendaView key={day} {...shared} />}
       </div>
-      {listsError && <p role="alert">{listsError.message}</p>}
-      {view === 'daily' && (
-        <DailyView day={day} onDayChange={(next) => update({ date: next })} lists={lists} />
-      )}
-      {view === 'monthly' && (
-        <MonthlyView
-          day={day}
-          onDayChange={(next) => update({ date: next })}
-          onOpenDay={(next) => update({ view: 'daily', date: next })}
-          lists={lists}
-        />
-      )}
-      {view === 'agenda' && (
-        <AgendaView
-          // Starts at 30 days again from a new date
-          key={day}
-          day={day}
-          onDayChange={(next) => update({ date: next })}
-          lists={lists}
-        />
-      )}
-      {view === 'weekly' && (
-        <WeekView
-          day={day}
-          onDayChange={(next) => update({ date: next })}
-          onOpenDay={(next) => update({ view: 'daily', date: next })}
-          lists={lists}
-        />
-      )}
     </Page>
   )
 }

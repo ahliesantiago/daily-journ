@@ -102,7 +102,7 @@ export function PlanningPage() {
   )
 
   return (
-    <Page page={planning}>
+    <Page page={planning} compact>
       {listsError && <p role="alert">{listsError.message}</p>}
       {plannable.isError && <p role="alert">{plannable.error.message}</p>}
       {placing.error && (
@@ -125,16 +125,16 @@ export function PlanningPage() {
           </Button>
         </div>
       )}
-      <div className="md:grid md:grid-cols-[18rem_minmax(0,1fr)] md:items-start md:gap-6">
+      <div className="md:grid md:h-[calc(100dvh-3rem)] md:grid-cols-[18rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:gap-4">
         {wide && (
           <section
             aria-label="Blocks to plan"
-            className="sticky top-4 flex max-h-[calc(100dvh-2rem)] flex-col rounded-xl border bg-card p-3"
+            className="flex max-h-full min-h-0 flex-col self-start rounded-xl border bg-card p-3"
           >
             {list}
           </section>
         )}
-        <div className="min-w-0">
+        <div className="min-w-0 md:flex md:min-h-0 md:flex-col">
           <DailyView
             day={day}
             onDayChange={(next) => setParams({ date: next }, { replace: true })}
@@ -154,7 +154,7 @@ export function PlanningPage() {
       {!wide && (
         <>
           <Button
-            className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 shadow-lg"
+            className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 shadow-lg"
             onClick={() => setSheet(true)}
           >
             <ListPlus aria-hidden />

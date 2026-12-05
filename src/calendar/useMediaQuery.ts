@@ -14,5 +14,5 @@ export function useMediaQuery(query: string) {
   return matches
 }
 
-/** Matches where the sidebar replaces the bottom navigation */
+/** Matches where the sidebar replaces the menu button */
 export const wideScreen = '(min-width: 48rem)'

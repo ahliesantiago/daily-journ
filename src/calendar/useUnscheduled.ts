@@ -37,7 +37,7 @@ export function useUnscheduled({
       parentName: parentName(block),
       progress: progress(block),
       done: statusOf(block) === 'completed',
-      completable: block.recurrence_kind === 'none',
+      completable: block.recurrence_kind === 'none' && !block.is_event,
     }))
 
   return { items, hiddenCount: all.filter((block) => isHidden(settings, statusOf(block))).length }

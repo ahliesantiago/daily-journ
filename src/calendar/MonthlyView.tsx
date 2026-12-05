@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
 import { defaultSettings } from '@/data/settings'
@@ -22,6 +22,7 @@ import { useCompletion } from './useCompletion'
 import { useMediaQuery, wideScreen } from './useMediaQuery'
 import { useRange } from './useRange'
 import { ViewControls } from './ViewControls'
+import { ViewHeading } from './ViewHeading'
 
 /** How many blocks a day shows before "+n more" */
 const shownPerDay = 3
@@ -31,7 +32,10 @@ export function MonthlyView({
   onDayChange,
   onOpenDay,
   lists,
+  switcher,
 }: {
+  /** The buttons that change the view, shown with the controls */
+  switcher?: ReactNode
   day: string
   onDayChange: (day: string) => void
   /** Shows a day in the Daily view */
@@ -59,7 +63,8 @@ export function MonthlyView({
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-2 flex flex-wrap items-center gap-1.5 md:mb-3 md:gap-2">
+        {switcher}
         <ViewControls
           unit="month"
           onPrevious={() => onDayChange(addMonths(day, -1))}
@@ -70,12 +75,17 @@ export function MonthlyView({
           showHidden={showHidden}
           onShowHidden={setShowHidden}
         />
-        <Button className="ml-auto" disabled={!lists} onClick={() => add(day)}>
+        <ViewHeading full={monthTitle(day)} short={monthTitle(day)} />
+        <Button
+          size="sm"
+          className="ml-auto max-md:size-8 max-md:px-0"
+          disabled={!lists}
+          onClick={() => add(day)}
+        >
           <Plus aria-hidden />
-          New block
+          <span className="max-md:sr-only">New block</span>
         </Button>
       </div>
-      <h2 className="mb-3 text-lg font-medium">{monthTitle(day)}</h2>
       {range.query.isError && <p role="alert">{range.query.error.message}</p>}
       {completion.error && <p role="alert">{completion.error}</p>}
       <div className="overflow-hidden rounded-xl border bg-card">

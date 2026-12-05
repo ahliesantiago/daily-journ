@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { blocks, type Block, type BlockFilter } from '@/data/blocks'
 import { fallbackDuration } from '@/data/settings'
 import { HabitsList } from '@/habits/HabitsList'
+import { blockStatus } from '@/calendar/events'
 import { childrenOf } from './family'
 import { useSettings } from '@/data/useSettings'
 import { Page } from '@/pages/Page'
@@ -51,7 +52,7 @@ function BlockSummary({ block, lists }: { block: Block; lists: TemplateLists }) 
   ]
   const details = [
     type?.name,
-    block.status && statusLabels[block.status as BlockStatus],
+    blockStatus(block) && statusLabels[blockStatus(block) as BlockStatus],
     block.habit_direction &&
       `${block.habit_direction === 'positive' ? 'Positive' : 'Negative'} habit`,
     describeSchedule(block),

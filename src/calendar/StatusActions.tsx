@@ -4,6 +4,7 @@ import type { BlockStatus } from '@/blocks/statusStyles'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
 import type { Block } from '@/data/blocks'
+import { blockStatus } from './events'
 import type { Placement } from './occurrences'
 import type { Target } from './subBlocks'
 import { useBlockActions } from './useBlockActions'
@@ -41,17 +42,19 @@ export function StatusActions({
 
   const oneTime = block.recurrence_kind === 'none'
   const slot = placement?.slot ?? null
-  const status = placement ? placement.status : oneTime ? block.status : null
+  const status = placement ? placement.status : oneTime ? blockStatus(block) : null
   // A repeating block has a status per day, so there must be a day
   const hasStatus = oneTime || slot !== null
   const isHabit = lists.types.some(
     (type) => type.id === block.type_id && type.is_default && type.name === 'Habits',
   )
-  const statuses: BlockStatus[] = !hasStatus
+  const offered: BlockStatus[] = !hasStatus
     ? []
     : slot !== null || isHabit
       ? ['completed', 'skipped', 'cancelled']
       : ['completed', 'cancelled']
+  // Events are completed by the clock, not by hand
+  const statuses = block.is_event ? offered.filter((value) => value !== 'completed') : offered
   // Only a block with a single date can have it taken away
   const canPostpone = oneTime && block.start_date !== null
 
@@ -158,10 +161,17 @@ export function StatusActions({
           )}
         </div>
       )}
+      {block.is_event && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          {status === 'completed'
+            ? 'This event is over, so it counts as completed.'
+            : 'An event counts as completed once it is over.'}
+        </p>
+      )}
       {!oneTime && (
         <p className="mt-3 text-sm text-muted-foreground">
-          {slot ? 'Complete, Skip and Cancel apply to this day only. ' : ''}Changes in the form
-          below apply to every repeat.
+          {slot ? 'Status buttons apply to this day only. ' : ''}Changes in the form below apply to
+          every repeat.
         </p>
       )}
       {error && (

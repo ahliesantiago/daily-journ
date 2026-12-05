@@ -15,10 +15,24 @@ test('rejects a wrong password', async ({ page }) => {
 test('shows the navigation that fits the screen', async ({ page, isMobile }) => {
   await signIn(page)
 
-  await expect(page.getByRole('navigation', { name: 'Bottom' })).toBeVisible({ visible: isMobile })
+  await expect(page.getByRole('button', { name: 'Menu' })).toBeVisible({ visible: isMobile })
   await expect(page.getByRole('navigation', { name: 'Sidebar' })).toBeVisible({
     visible: !isMobile,
   })
+})
+
+test('changes page from the menu on phones', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'the sidebar takes its place')
+  await signIn(page)
+
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page
+    .getByRole('navigation', { name: 'Menu' })
+    .getByRole('link', { name: 'Journal' })
+    .click()
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Journal' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Menu' })).toHaveCount(0)
 })
 
 test('reaches Planning from the Dashboard grid', async ({ page }) => {

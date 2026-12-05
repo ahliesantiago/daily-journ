@@ -840,4 +840,59 @@ describe('Calendar', () => {
       await vi.waitFor(() => expect(relationsData.add).toHaveBeenCalledWith('p', 'c'))
     })
   })
+
+  describe('events', () => {
+    const party = { ...block, id: 'ev', title: 'Party', is_event: true, category_ids: [] }
+    const past = {
+      ...party,
+      start_date: '2020-01-06',
+      end_date: '2020-01-06',
+    }
+
+    it('have no check mark and no Complete button', async () => {
+      blocksData.listForDay.mockResolvedValue([party])
+      await open()
+      const button = await screen.findByRole('button', { name: /^Party/ })
+      expect(screen.queryByRole('button', { name: 'Complete “Party”' })).not.toBeInTheDocument()
+
+      fireEvent.click(button)
+
+      const dialog = within(await screen.findByRole('dialog', { name: 'Edit block' }))
+      expect(dialog.queryByRole('button', { name: 'Complete' })).not.toBeInTheDocument()
+      expect(dialog.getByRole('button', { name: 'Cancel block' })).toBeInTheDocument()
+      expect(dialog.getByRole('button', { name: 'Postpone' })).toBeInTheDocument()
+    })
+
+    it('without times, have no check mark either', async () => {
+      blocksData.listForDay.mockResolvedValue([{ ...party, start_time: null, end_time: null }])
+      await open()
+
+      await screen.findByRole('list', { name: 'No Fixed Schedule' })
+      expect(screen.queryByRole('button', { name: 'Complete “Party”' })).not.toBeInTheDocument()
+    })
+
+    it('look completed once they are over, and say so', async () => {
+      blocksData.listForDay.mockResolvedValue([past])
+      await open('/calendar?date=2020-01-06')
+
+      const button = await screen.findByRole('button', { name: /^Party/ })
+      // Completed blocks are grayed out by default
+      expect(boxOf(button)).toHaveClass('grayscale')
+      fireEvent.click(button)
+      const dialog = await screen.findByRole('dialog', { name: 'Edit block' })
+      expect(within(dialog).getByText(/This event is over/)).toBeInTheDocument()
+      expect(blocksData.patch).not.toHaveBeenCalled()
+    })
+
+    it('still to come keep their normal look', async () => {
+      blocksData.listForDay.mockResolvedValue([
+        { ...party, start_date: '2999-01-07', end_date: '2999-01-07' },
+      ])
+      await open('/calendar?date=2999-01-07')
+
+      expect(boxOf(await screen.findByRole('button', { name: /^Party/ }))).not.toHaveClass(
+        'grayscale',
+      )
+    })
+  })
 })

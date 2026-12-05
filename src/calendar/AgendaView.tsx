@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -39,7 +39,10 @@ export function AgendaView({
   day,
   onDayChange,
   lists,
+  switcher,
 }: {
+  /** The buttons that change the view, shown with the controls */
+  switcher?: ReactNode
   day: string
   onDayChange: (day: string) => void
   lists: TemplateLists | undefined
@@ -70,57 +73,64 @@ export function AgendaView({
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-sm font-medium">
-          From
+      <div className="mb-2 flex flex-wrap items-center gap-1.5 md:mb-3 md:gap-2">
+        {switcher}
+        <label className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium md:flex-none">
+          <span className="max-md:sr-only">From</span>
           <Input
             type="date"
             aria-label="Agenda from"
             value={day}
             onChange={(event) => event.target.value && onDayChange(event.target.value)}
-            className="w-auto min-w-0"
+            className="h-8 w-auto min-w-0 flex-1 px-2 md:flex-none md:px-3"
           />
         </label>
-        <Button variant="outline" disabled={day === today} onClick={() => onDayChange(today)}>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={day === today}
+          onClick={() => onDayChange(today)}
+        >
           Today
         </Button>
+        <div className="flex flex-wrap items-center gap-2 max-md:order-last max-md:basis-full">
+          <div role="group" aria-label="Types shown" className="flex flex-wrap gap-2">
+            {lists?.types.map((type) => {
+              const on = !leftOut.includes(type.id)
+              return (
+                <Button
+                  key={type.id}
+                  size="sm"
+                  variant={on ? 'secondary' : 'outline'}
+                  aria-pressed={on}
+                  className={cn(!on && 'text-muted-foreground line-through')}
+                  onClick={() => toggleType(type.id)}
+                >
+                  {type.name}
+                </Button>
+              )
+            })}
+          </div>
+          {(range.hiddenCount > 0 || showHidden) && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={showHidden}
+                onChange={(event) => setShowHidden(event.target.checked)}
+              />
+              Show hidden blocks ({range.hiddenCount})
+            </label>
+          )}
+        </div>
         <Button
-          className="ml-auto"
+          size="sm"
+          className="ml-auto shrink-0 max-md:size-8 max-md:px-0"
           disabled={!lists}
           onClick={() => setDialog({ day, state: { mode: 'new', startAt: `${day}T09:00` } })}
         >
           <Plus aria-hidden />
-          New block
+          <span className="max-md:sr-only">New block</span>
         </Button>
-      </div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Types shown" className="flex flex-wrap gap-2">
-          {lists?.types.map((type) => {
-            const on = !leftOut.includes(type.id)
-            return (
-              <Button
-                key={type.id}
-                size="sm"
-                variant={on ? 'secondary' : 'outline'}
-                aria-pressed={on}
-                className={cn(!on && 'text-muted-foreground line-through')}
-                onClick={() => toggleType(type.id)}
-              >
-                {type.name}
-              </Button>
-            )
-          })}
-        </div>
-        {(range.hiddenCount > 0 || showHidden) && (
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={showHidden}
-              onChange={(event) => setShowHidden(event.target.checked)}
-            />
-            Show hidden blocks ({range.hiddenCount})
-          </label>
-        )}
       </div>
       {completion.error && (
         <p role="alert" className="mb-3 text-sm text-destructive">

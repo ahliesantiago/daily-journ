@@ -44,10 +44,26 @@ describe('App', () => {
     ])
   })
 
-  it('limits the bottom navigation to five pages', async () => {
+  it('keeps every page behind the menu button for small screens', async () => {
     await renderSignedIn('/')
+    expect(screen.queryByRole('navigation', { name: 'Menu' })).not.toBeInTheDocument()
 
-    expect(linkNames('Bottom')).toEqual(['Home', 'Blocks', 'Calendar', 'Templates', 'Settings'])
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(linkNames('Menu')).toEqual([
+      'Dashboard',
+      'Blocks',
+      'Calendar',
+      'Planning',
+      'Journal',
+      'Templates',
+      'Settings',
+    ])
+
+    // Choosing a page closes the menu
+    const menu = within(screen.getByRole('navigation', { name: 'Menu' }))
+    fireEvent.click(menu.getByRole('link', { name: 'Journal' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Journal' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Menu' })).not.toBeInTheDocument()
   })
 
   it('opens a page from the Dashboard grid', async () => {

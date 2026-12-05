@@ -42,12 +42,14 @@ export function DayList({
               <span className="block truncate text-sm font-medium">{item.block.title}</span>
               <span className="block truncate text-xs opacity-80">{details.join(' · ')}</span>
             </button>
-            <CompleteButton
-              title={item.block.title}
-              done={item.status === 'completed'}
-              onToggle={() => onToggle(item)}
-              className="mr-3"
-            />
+            {!item.block.is_event && (
+              <CompleteButton
+                title={item.block.title}
+                done={item.status === 'completed'}
+                onToggle={() => onToggle(item)}
+                className="mr-3"
+              />
+            )}
           </li>
         )
       })}

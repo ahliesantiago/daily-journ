@@ -371,20 +371,12 @@ test.describe('weekly view', () => {
 
     const hours = (await page.getByRole('region', { name: 'Hours' }).boundingBox())!
     const monday = (await page.locator(`[data-day="${day}"]`).boundingBox())!
-    const shown = (hours.width - 56) / monday.width
+    const gutter = (await page.getByTestId('hour-labels').boundingBox())!.width
+    const shown = (hours.width - gutter) / monday.width
     expect(shown).toBeCloseTo(isMobile ? 3 : 7, 0)
     // The page itself doesn't scroll sideways
     const wide = await page.evaluate(() => document.documentElement.scrollWidth)
     expect(wide).toBeLessThanOrEqual(page.viewportSize()!.width)
-    // The hour labels stay under the bottom navigation
-    if (isMobile) {
-      const bar = (await page.getByRole('navigation', { name: 'Bottom' }).boundingBox())!
-      const covered = await page.evaluate(
-        ([x, y]) => Boolean(document.elementFromPoint(x!, y!)?.closest('[aria-label="Bottom"]')),
-        [bar.x + 20, bar.y + 10],
-      )
-      expect(covered).toBe(true)
-    }
     await page.screenshot({ path: testInfo.outputPath('week.png') })
   })
 
@@ -500,4 +492,116 @@ test.describe('planning', () => {
     expect(saved[0]!.body).toMatchObject({ start_date: day, start_time: '09:00' })
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
+})
+
+test('keeps the calendar controls on single rows, and gives the hours most of the screen', async ({
+  page,
+}, testInfo) => {
+  await signIn(page, `/calendar?date=${day}`, { blocks })
+  await expect(page.getByRole('button', { name: /^Dentist/ })).toBeVisible()
+
+  const topOf = async (name: string) =>
+    (await page.getByRole('button', { name, exact: true }).boundingBox())!
+  const sameRow = async (names: string[]) => {
+    const boxes = await Promise.all(names.map(topOf))
+    for (const box of boxes) {
+      expect(Math.abs(box.y + box.height / 2 - (boxes[0]!.y + boxes[0]!.height / 2))).toBeLessThan(
+        4,
+      )
+      expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+    }
+  }
+  await sameRow(['Daily', 'Weekly', 'Monthly', 'Agenda'])
+  await sameRow(['Previous day', 'Next day', 'Today', 'Apply template', 'New block'])
+  const date = (await page.getByLabel('Go to date').boundingBox())!
+  const previous = await topOf('Previous day')
+  expect(Math.abs(date.y - previous.y)).toBeLessThan(4)
+
+  const hours = (await page.getByRole('region', { name: 'Hours' }).boundingBox())!
+  expect(hours.height).toBeGreaterThan(page.viewportSize()!.height * 0.5)
+  // The hours end on the screen, even with No Fixed Schedule above them
+  expect(hours.y + hours.height).toBeLessThanOrEqual(page.viewportSize()!.height)
+  // The page itself doesn't scroll sideways
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth)
+  expect(wide).toBeLessThanOrEqual(page.viewportSize()!.width)
+  await page.screenshot({ path: testInfo.outputPath('compact.png') })
+
+  for (const view of ['Weekly', 'Monthly', 'Agenda']) {
+    await page.getByRole('button', { name: view, exact: true }).click()
+    await sameRow(['Today', 'New block'])
+    const width = await page.evaluate(() => document.documentElement.scrollWidth)
+    expect(width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  }
+})
+
+test('puts all calendar navigation in one row on large windows', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  test.skip(isMobile, 'phones have rows of their own')
+  await signIn(page, `/calendar?date=${day}`, { blocks })
+  await expect(page.getByRole('button', { name: /^Dentist/ })).toBeVisible()
+  const height = () => page.viewportSize()!.height
+
+  async function oneRow(names: string[]) {
+    const boxes: { x: number; y: number; width: number; height: number }[] = []
+    for (const name of names) {
+      boxes.push((await page.getByRole('button', { name, exact: true }).boundingBox())!)
+    }
+    boxes.push((await page.getByRole('heading', { level: 2 }).first().boundingBox())!)
+    const middle = (box: (typeof boxes)[number]) => box.y + box.height / 2
+    for (const box of boxes) expect(Math.abs(middle(box) - middle(boxes[0]!))).toBeLessThan(6)
+  }
+  /** The page doesn't scroll: the hours do, within the window */
+  const fits = async () => {
+    const size = await page.evaluate(() => [
+      document.documentElement.scrollWidth,
+      document.documentElement.scrollHeight,
+    ])
+    expect(size[0]).toBeLessThanOrEqual(page.viewportSize()!.width)
+    expect(size[1]).toBeLessThanOrEqual(height())
+  }
+
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 720 })
+    await page.getByRole('button', { name: 'Daily', exact: true }).click()
+    await oneRow(['Daily', 'Agenda', 'Previous day', 'Today', 'Apply template', 'New block'])
+    const hours = (await page.getByRole('region', { name: 'Hours' }).boundingBox())!
+    expect(hours.height).toBeGreaterThan(height() * 0.85)
+    await fits()
+    await page.screenshot({ path: testInfo.outputPath(`daily-${width}.png`) })
+
+    await page.getByRole('button', { name: 'Weekly', exact: true }).click()
+    await oneRow(['Weekly', 'Previous week', 'Today', 'New block'])
+    await expect(page.getByRole('region', { name: 'Hours' })).toBeVisible()
+    // Unscheduled starts at the left, under the week
+    const week = (await page.getByRole('region', { name: 'Hours' }).boundingBox())!
+    const waiting = (await page.getByRole('button', { name: /^Unscheduled/ }).boundingBox())!
+    expect(waiting.x - week.x).toBeLessThan(4)
+    await fits()
+    await page.screenshot({ path: testInfo.outputPath(`weekly-${width}.png`) })
+
+    await page.getByRole('button', { name: 'Monthly', exact: true }).click()
+    await oneRow(['Monthly', 'Previous month', 'Today', 'New block'])
+  }
+
+  // A narrower window wraps the row instead of pushing anything off it
+  await page.setViewportSize({ width: 900, height: 700 })
+  await page.getByRole('button', { name: 'Daily', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Hours' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Apply template' })).toBeVisible()
+  const width = await page.evaluate(() => document.documentElement.scrollWidth)
+  expect(width).toBeLessThanOrEqual(900)
+  await page.screenshot({ path: testInfo.outputPath('daily-900.png') })
+})
+
+test('keeps the Planning page within a large window', async ({ page, isMobile }, testInfo) => {
+  test.skip(isMobile, 'phones scroll the page')
+  await signIn(page, `/planning?date=${day}`, { blocks })
+  await expect(page.getByRole('button', { name: /^Dentist/ })).toBeVisible()
+  const height = await page.evaluate(() => document.documentElement.scrollHeight)
+  expect(height).toBeLessThanOrEqual(page.viewportSize()!.height)
+  const hours = (await page.getByRole('region', { name: 'Hours' }).boundingBox())!
+  expect(hours.height).toBeGreaterThan(page.viewportSize()!.height * 0.6)
+  await page.screenshot({ path: testInfo.outputPath('planning-wide.png') })
 })

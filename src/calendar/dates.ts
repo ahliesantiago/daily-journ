@@ -48,6 +48,14 @@ export function addMonths(day: string, count: number) {
   return toDay(target)
 }
 
+/** Such as "Mon, Dec 7" */
+export const mediumDay = (day: string) =>
+  parseDay(day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+
+/** Such as "Dec 7" */
+export const monthDay = (day: string) =>
+  parseDay(day).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+
 export const monthTitle = (day: string) =>
   parseDay(day).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
 

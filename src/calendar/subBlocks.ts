@@ -1,5 +1,6 @@
 import { childrenOf, descendantsOf } from '@/blocks/family'
 import type { Block, Slot } from '@/data/blocks'
+import { blockStatus } from './events'
 import { placementsOnDay } from './occurrences'
 
 /** One thing to mark as completed: a block, or one day of a repeating one */
@@ -19,6 +20,8 @@ export function unfinishedWithin(
   defaultDuration: number,
 ): Target[] {
   return descendantsOf(subBlocks, id).flatMap((block): Target[] => {
+    // Events are completed by the clock, not by hand
+    if (block.is_event) return []
     if (block.recurrence_kind === 'none') return block.status ? [] : [{ block, slot: null }]
     return placementsOnDay(block, day, defaultDuration)
       .filter((placement) => placement.slot && !placement.status)
@@ -31,7 +34,7 @@ export function progressOf(subBlocks: Block[], id: string, day: string, defaultD
   const children = childrenOf(subBlocks, id)
   if (children.length === 0) return ''
   const done = children.filter((block) => {
-    if (block.recurrence_kind === 'none') return block.status === 'completed'
+    if (block.recurrence_kind === 'none') return blockStatus(block) === 'completed'
     const today = placementsOnDay(block, day, defaultDuration)
     return today.length > 0 && today.every((placement) => placement.status === 'completed')
   })

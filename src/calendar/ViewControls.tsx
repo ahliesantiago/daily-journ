@@ -28,18 +28,18 @@ export function ViewControls({
         <>
           <Button
             variant="outline"
-            size="icon"
+            size="icon-sm"
             aria-label={`Previous ${unit}`}
             onClick={onPrevious}
           >
             <ChevronLeft aria-hidden />
           </Button>
-          <Button variant="outline" size="icon" aria-label={`Next ${unit}`} onClick={onNext}>
+          <Button variant="outline" size="icon-sm" aria-label={`Next ${unit}`} onClick={onNext}>
             <ChevronRight aria-hidden />
           </Button>
         </>
       )}
-      <Button variant="outline" disabled={atToday} onClick={onToday}>
+      <Button variant="outline" size="sm" disabled={atToday} onClick={onToday}>
         Today
       </Button>
       {(hiddenCount > 0 || showHidden) && (

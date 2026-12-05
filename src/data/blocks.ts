@@ -1,5 +1,6 @@
 import type { BlockInput } from '@/blocks/schemas'
-import { addDays } from '@/calendar/dates'
+import { addDays, toDay } from '@/calendar/dates'
+import { blockStatus } from '@/calendar/events'
 import type { SeriesShift } from '@/calendar/shift'
 import type { Database } from './database.types'
 import { buildRule } from '@/blocks/recurrence'
@@ -13,6 +14,8 @@ export type Occurrence = Database['public']['Tables']['occurrences']['Row']
 export interface Block extends BlockRow {
   tag_ids: string[]
   category_ids: string[]
+  /** Whether its type is Events, which are completed by the clock instead of by hand */
+  is_event?: boolean
   /** For repeating blocks fetched for a day: the days around it that differ from the series */
   occurrences?: Occurrence[]
 }
@@ -154,17 +157,25 @@ async function saveLinks(id: string, { tagIds, categoryIds }: BlockInput) {
   }
 }
 
-const withLinks = '*, block_tags(tag_id), block_categories(category_id)'
+const withLinks =
+  '*, block_tags(tag_id), block_categories(category_id), type:types(name, is_default)'
 
 function toBlock({
   block_tags,
   block_categories,
+  type,
   ...block
-}: BlockRow & { block_tags: { tag_id: string }[]; block_categories: { category_id: string }[] }) {
+}: BlockRow & {
+  block_tags: { tag_id: string }[]
+  block_categories: { category_id: string }[]
+  type: { name: string; is_default: boolean } | null
+}) {
   return {
     ...block,
     tag_ids: block_tags.map((link) => link.tag_id),
     category_ids: block_categories.map((link) => link.category_id),
+    // The names of the default types can't change, so this finds the Events type reliably
+    is_event: Boolean(type?.is_default && type.name === 'Events'),
   }
 }
 
@@ -218,7 +229,23 @@ export const blocks = {
     if (filter === 'unscheduled') query = query.is('start_date', null)
     if (filter === 'completed' || filter === 'cancelled') query = query.eq('status', filter)
 
-    return unwrapList(await query).map(toBlock)
+    const found = unwrapList(await query).map(toBlock)
+    if (filter !== 'completed') return found
+    // Events that are over count as completed too, though nothing is saved for them
+    const events = unwrapList(
+      await db()
+        .from('blocks')
+        .select(withLinks.replace('types(', 'types!inner('))
+        .eq('type.name', 'Events')
+        .eq('type.is_default', true)
+        .eq('recurrence_kind', 'none')
+        .is('status', null)
+        .lte('start_date', toDay(new Date()))
+        .order('start_date', { ascending: false })
+        .limit(limit),
+    ) as unknown as Parameters<typeof toBlock>[0][]
+    const over = events.map(toBlock).filter((block) => blockStatus(block) === 'completed')
+    return [...found, ...over].sort((a, b) => b.created_at.localeCompare(a.created_at))
   },
   create: async (values: BlockInput, parentId?: string) => {
     const created = unwrap(
