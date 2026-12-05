@@ -1,7 +1,7 @@
 import type { TemplateLists } from '@/blocks/useTemplateLists'
 import type { Block } from '@/data/blocks'
 import type { Settings } from '@/data/settings'
-import { amountFor, habitTypeOf, shortAmount, trackingOf } from '@/habits/habit'
+import { amountOf, habitTypeOf, shortAmount, trackingOf } from '@/habits/habit'
 import { useProgress } from '@/habits/useProgress'
 import { useCollapsed } from './collapsed'
 import type { GridItem } from './DayGrid'
@@ -35,7 +35,7 @@ export function useDayExtras(
     const count =
       tracking &&
       shortAmount(
-        amountFor(block.id, amounts.data ?? [], tracking.period, day, settings.weekStartsOn),
+        amountOf(block, amounts.data ?? [], tracking.period, day, settings.weekStartsOn),
         tracking,
       )
     return [progressOf(family.subBlocks, block.id, day, settings.defaultDurationMinutes), count]

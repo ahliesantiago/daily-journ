@@ -460,6 +460,17 @@ describe('Blocks', () => {
 
     beforeEach(() => blocksData.create.mockResolvedValue(undefined))
 
+    it('sets a habit up to use again, with no set schedule unless chosen', async () => {
+      const form = await openRepeat()
+
+      type_('Type', 'habits', form)
+      expect(form.getByLabelText('Repeats')).toHaveValue('general')
+      expect(form.queryByRole('option', { name: 'Does not repeat' })).not.toBeInTheDocument()
+      add(form)
+
+      await saved({ recurrence: { kind: 'general', frequencyId: null } })
+    })
+
     it('repeats every 2 weeks on chosen days, until a date', async () => {
       const form = await openRepeat()
 

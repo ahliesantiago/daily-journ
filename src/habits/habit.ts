@@ -3,6 +3,7 @@ import { placementsOnDay } from '@/calendar/occurrences'
 import type { Block, Progress } from '@/data/blocks'
 import type { BlockType } from '@/data/templates'
 import type { WeekStart } from '@/data/settings'
+import { countsRecords, doneBetween, timesDone } from './records'
 
 /** How habits are counted, and when they count as done */
 
@@ -102,6 +103,19 @@ export const overLimit = (amount: number, tracking: Tracking) =>
 export const reached = (amount: number, tracking: Tracking) =>
   !tracking.negative && tracking.target !== null && amount >= tracking.target
 
+/** What stands against a block's goal over the period a day is in */
+export function amountOf(
+  block: Block,
+  progress: Progress[],
+  period: Period,
+  day: string,
+  weekStartsOn: WeekStart,
+) {
+  return countsRecords(block)
+    ? timesDone(block, day, weekStartsOn)
+    : amountFor(block.id, progress, period, day, weekStartsOn)
+}
+
 /** Whether a habit belongs to a day: it falls on it, has no set day, or has an amount on it */
 export function dueOn(block: Block, day: string, progress: Progress[]) {
   if (placementsOnDay(block, day, 30).length > 0) return true
@@ -126,22 +140,25 @@ export function standing(
   const placements = placementsOnDay(block, day, 30)
   // The day may have a goal of its own
   const tracking = trackingOf(placements[0]?.block ?? block, habitType)
-  const amount = amountFor(block.id, progress, tracking?.period ?? 'day', day, weekStartsOn)
-  // A repeating habit that has no day here has no status to hold, so an amount of 1 marks it
-  const marked = !tracking && placements.length === 0 && block.recurrence_kind !== 'none'
+  const records = countsRecords(block)
+  const amount = amountOf(block, progress, tracking?.period ?? 'day', day, weekStartsOn)
   const statuses = placements.length
     ? placements.map((item) => item.status)
     : [block.recurrence_kind === 'none' ? block.status : null]
+  const goalMet = Boolean(tracking && reached(amount, tracking))
+  /** For habits counted in records: whether one was made on this very day */
+  const today = records && doneBetween(block, day, day) > 0
 
   return {
     placements,
     tracking,
     amount,
-    marked,
-    done: marked
-      ? amount >= 1
-      : statuses.every((status) => status === 'completed') ||
-        Boolean(tracking && reached(amount, tracking)),
+    records,
+    /** What the check mark shows */
+    ticked: records ? today : statuses.every((status) => status === 'completed') || goalMet,
+    done: records
+      ? today || goalMet
+      : statuses.every((status) => status === 'completed') || goalMet,
     /** Skipped or cancelled habits don't hold their parent back */
     setAside: statuses.every((status) => status === 'skipped' || status === 'cancelled'),
   }

@@ -183,6 +183,11 @@ function Content({
         block={formBlock}
         startAt={state.mode === 'new' ? state.startAt : undefined}
         repeatsWith={state.mode === 'new' && state.parent?.every ? state.parent.title : undefined}
+        onceOnly={
+          state.mode === 'new'
+            ? Boolean(state.parent?.day)
+            : Boolean(state.block.parent_day) && state.block.recurrence_kind === 'none'
+        }
         lists={lists}
         defaultDuration={defaultDuration}
         submitLabel={editing ? 'Save' : 'Add block'}

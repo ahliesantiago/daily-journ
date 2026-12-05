@@ -146,12 +146,13 @@ describe('a schedule', () => {
     expect(blockFrom(rows({ entries: [habit] })[0]!, lists)).toMatchObject({
       title: 'Run',
       habitDirection: 'positive',
+      // A habit is one to use again
+      recurrence: { kind: 'general', frequencyId: null },
       startDate: day,
       startTime: '23:30',
       endDate: '2026-12-08',
       endTime: '00:30',
       tagIds: ['here'],
-      recurrence: { kind: 'none' },
     })
   })
 

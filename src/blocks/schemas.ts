@@ -38,7 +38,8 @@ const recurrenceSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('general'),
-    frequencyId: z.string().min(1, 'Choose how often it repeats'),
+    /** Null only for habits, which need no frequency */
+    frequencyId: z.string().min(1, 'Choose how often it repeats').nullable(),
   }),
 ])
 

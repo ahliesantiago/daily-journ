@@ -129,22 +129,50 @@ describe('habits of a day', () => {
     expect(dueOn(habit({ ...weekly, repeat_until: '2026-12-01' }), day, [])).toBe(false)
   })
 
+  const done = (...days: string[]) => ({
+    occurrences: days.map((occurs_on) => ({
+      occurs_on,
+      occurs_at: '00:00:01',
+      added: true,
+      status: 'completed',
+    })),
+  })
+  const stands = (changes: object, progress: Progress[] = []) =>
+    standing(habit(changes), day, progress, 'habits', 'monday')
+
   it('are done by their status or by reaching their count', () => {
-    expect(standing(habit({ status: 'completed' }), day, [], 'habits', 'monday').done).toBe(true)
-    expect(standing(habit(weekly), day, [log('2026-12-07', 3)], 'habits', 'monday').done).toBe(true)
-    expect(standing(habit(weekly), day, [log('2026-12-07', 2)], 'habits', 'monday').done).toBe(
-      false,
-    )
+    const water = { recurrence_kind: 'per_period', times_per_period: 8, period: 'day' }
+
+    expect(stands({ status: 'completed' }).done).toBe(true)
+    expect(stands(water, [log(day, 8)]).done).toBe(true)
+    expect(stands(water, [log(day, 7)]).done).toBe(false)
   })
 
-  it('are marked by an amount when there is no status to hold it', () => {
-    const general = habit({ recurrence_kind: 'general' })
+  it('count a record for each time, over a week or month', () => {
+    const twice = done('2026-12-07', '2026-12-08')
 
-    expect(standing(general, day, [], 'habits', 'monday')).toMatchObject({
-      marked: true,
-      done: false,
+    expect(stands({ ...weekly, ...twice })).toMatchObject({ amount: 2, done: false })
+    expect(stands({ ...weekly, ...done('2026-12-07', '2026-12-08', '2026-12-10') })).toMatchObject({
+      amount: 3,
+      done: true,
+      // Nothing was recorded on this day itself
+      ticked: false,
     })
-    expect(standing(general, day, [log(day, 1)], 'habits', 'monday').done).toBe(true)
+    // The week before doesn't count, and neither do amounts
+    expect(stands({ ...weekly, ...done('2026-12-01') }, [log(day, 5)]).amount).toBe(0)
+  })
+
+  it('without a set schedule are done on the days they have a record', () => {
+    const general = { recurrence_kind: 'general' }
+
+    expect(stands(general)).toMatchObject({ records: true, done: false, ticked: false })
+    expect(stands({ ...general, ...done(day) })).toMatchObject({ done: true, ticked: true })
+    expect(stands({ ...general, ...done('2026-12-08') }).done).toBe(false)
+  })
+
+  it('keep an amount for goals with a unit, and for habits to kick', () => {
+    expect(stands({ ...weekly, ...goal }).records).toBe(false)
+    expect(stands({ recurrence_kind: 'general', ...kick }).records).toBe(false)
   })
 
   it('complete their parent by its rule, leaving set-aside ones out', () => {

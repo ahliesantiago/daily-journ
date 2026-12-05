@@ -16,8 +16,9 @@ import { defaultSettings } from '@/data/settings'
 import { useSettings } from '@/data/useSettings'
 import { cn } from '@/lib/utils'
 import { Counter } from './Counter'
-import { dueOn, habitTypeOf, standing } from './habit'
-import { useLogging, useProgress } from './useProgress'
+import { describeAmount, dueOn, habitTypeOf, standing } from './habit'
+import { useProgress } from './useProgress'
+import { useRecording } from './useRecording'
 
 /**
  * The habits of a day, with their counts and sub-habits. It keeps to itself, so the
@@ -36,7 +37,7 @@ export function HabitsList({ lists }: { lists: TemplateLists }) {
   const directory = useQuery({ queryKey: ['blocks', 'directory'], queryFn: blocks.directory })
   const progress = useProgress(day, day, settings.weekStartsOn)
   const completion = useCompletion(settings.defaultDurationMinutes)
-  const log = useLogging(habitType)
+  const record = useRecording()
   const [dialog, setDialog] = useState<BlockDialogState | null>(null)
   const [error, setError] = useState('')
 
@@ -47,20 +48,20 @@ export function HabitsList({ lists }: { lists: TemplateLists }) {
   const roots = due.filter((block) => !due.some((other) => other.id === block.parent_id))
 
   async function toggle(block: Block) {
-    const { marked, done, placements } = stand(block)
+    const { records, ticked, placements } = stand(block)
     setError('')
     try {
-      if (marked) return await log(block, day, { amount: done ? 0 : 1 })
+      if (records) return await record(block, day, !ticked)
       const open =
-        placements.find((item) => (item.status === 'completed') === done) ?? placements[0]
-      await completion.toggle(block, open, day, done)
+        placements.find((item) => (item.status === 'completed') === ticked) ?? placements[0]
+      await completion.toggle(block, open, day, ticked)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Something went wrong')
     }
   }
 
   function row(block: Block) {
-    const { tracking, amount, done, placements } = stand(block)
+    const { tracking, amount, records, ticked, placements } = stand(block)
     // The day may have details of its own
     const shown = placements[0]?.block ?? block
     const subHabits = childrenOf(due, block.id)
@@ -68,9 +69,10 @@ export function HabitsList({ lists }: { lists: TemplateLists }) {
     const nested = due.some((other) => other.id === block.parent_id)
     // Habits to kick are counted, not completed. Counts over a week or month complete themselves
     const checkable =
-      !tracking?.negative &&
-      !(tracking && tracking.period !== 'day') &&
-      !(block.recurrence_kind === 'per_period' && placements.length === 0)
+      records ||
+      (!tracking?.negative &&
+        !(tracking && tracking.period !== 'day') &&
+        !(block.recurrence_kind === 'per_period' && placements.length === 0))
     const details = [
       tracking?.negative ? 'To kick' : null,
       describeRecurrence(block, lists.frequencies),
@@ -85,7 +87,7 @@ export function HabitsList({ lists }: { lists: TemplateLists }) {
           {checkable ? (
             <CompleteButton
               title={shown.title}
-              done={done}
+              done={ticked}
               onToggle={() => void toggle(block)}
               className="mt-0.5 size-6"
             />
@@ -98,7 +100,7 @@ export function HabitsList({ lists }: { lists: TemplateLists }) {
               onClick={() => setDialog({ mode: 'edit', block: shown, placement: placements[0] })}
               className={cn(
                 'self-start rounded text-left font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
-                done && checkable && 'text-muted-foreground line-through',
+                ticked && checkable && 'text-muted-foreground line-through',
               )}
             >
               {shown.title}
@@ -106,7 +108,8 @@ export function HabitsList({ lists }: { lists: TemplateLists }) {
             {details.length > 0 && (
               <p className="text-sm text-muted-foreground">{details.join(' · ')}</p>
             )}
-            {tracking && (
+            {tracking && records && <p className="text-sm">{describeAmount(amount, tracking)}</p>}
+            {tracking && !records && (
               <Counter
                 block={shown}
                 day={day}

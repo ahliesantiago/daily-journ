@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { blocks } from '@/data/blocks'
 import { focusGroups, schedules, type ScheduleTemplate } from '@/data/schedules'
 import { useChange } from '@/templates/helpers'
-import { blockFrom, preview, templateStart, type Row } from './apply'
+import { blockFrom, preview, templateStart, type Row, sameHabit } from './apply'
 import { byGroup } from './groups'
 
 const range = (row: Row) => {
@@ -109,7 +109,15 @@ function Preview({
           row.time,
           row.time ? row.length : null,
         )
-      } else await blocks.create(blockFrom(row, lists))
+      } else {
+        const made = blockFrom(row, lists)
+        const habit = made.habitDirection
+          ? sameHabit(row, await blocks.listByType(made.typeId, row.date))
+          : undefined
+        if (habit) {
+          await blocks.addInstance(habit.id, row.date, row.time, row.time ? row.length : null)
+        } else await blocks.create(made)
+      }
     }
   })
 

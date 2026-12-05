@@ -162,6 +162,7 @@ export function describeRecurrence(
       return `${times === 1 ? 'Once' : `${times} times`} per ${block.period}`
     }
     case 'general':
+      if (!block.frequency_id) return 'No set schedule'
       return frequencies.find((item) => item.id === block.frequency_id)?.name ?? 'Repeats'
     default:
       return ''

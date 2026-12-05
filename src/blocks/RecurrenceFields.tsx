@@ -39,7 +39,10 @@ export function RecurrenceFields({
   onChange,
   startDate,
   frequencies,
+  habit,
 }: {
+  /** A habit is used again and again, so it is never one-time, and needs no frequency */
+  habit?: boolean
   draft: RecurrenceDraft
   onChange: (draft: RecurrenceDraft) => void
   /** The block's start date, as YYYY-MM-DD, or empty */
@@ -61,11 +64,13 @@ export function RecurrenceFields({
           onChange={(event) => set({ kind: event.target.value as RecurrenceKind })}
           className={selectClass}
         >
-          {kinds.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
+          {kinds
+            .filter(({ value }) => !habit || value !== 'none')
+            .map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
         </select>
       </Field>
 
@@ -178,19 +183,19 @@ export function RecurrenceFields({
       )}
 
       {draft.kind === 'general' &&
-        (frequencies.length === 0 ? (
+        (frequencies.length === 0 && !habit ? (
           <p className="text-sm text-muted-foreground">
             Add a frequency under Templates first, such as “Occasionally”.
           </p>
         ) : (
-          <Field label="How often" htmlFor={`${id}-frequency`}>
+          <Field label={habit ? 'How often (optional)' : 'How often'} htmlFor={`${id}-frequency`}>
             <select
               id={`${id}-frequency`}
               value={draft.frequencyId}
               onChange={(event) => set({ frequencyId: event.target.value })}
               className={selectClass}
             >
-              <option value="">Choose…</option>
+              <option value="">{habit ? 'Not specified' : 'Choose…'}</option>
               {frequencies.map((frequency) => (
                 <option key={frequency.id} value={frequency.id}>
                   {frequency.name}

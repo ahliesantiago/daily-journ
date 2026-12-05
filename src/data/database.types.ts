@@ -823,6 +823,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      convert_habits_to_records: { Args: Record<PropertyKey, never>; Returns: undefined }
       delete_block_tree: { Args: { target: string }; Returns: undefined }
       detach_day: {
         Args: {

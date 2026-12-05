@@ -103,7 +103,18 @@ export function preview({
   })
 }
 
-/** The block a new entry creates */
+/** The habit a new entry means, when one of that name exists */
+export function sameHabit(row: Row, habits: Block[]) {
+  const name = row.title.trim().toLowerCase()
+  return habits.find(
+    (block) =>
+      block.recurrence_kind !== 'none' &&
+      !(block.repeat_until && block.repeat_until < row.date) &&
+      block.title.trim().toLowerCase() === name,
+  )
+}
+
+/** The block a new entry creates. A habit is one to use again, starting on the day */
 export function blockFrom(
   { entry, title, date, time, length }: Row,
   lists: TemplateLists,
@@ -114,10 +125,12 @@ export function blockFrom(
   const existing = (ids: string[], list: { id: string }[]) =>
     ids.filter((id) => list.some((item) => item.id === id))
 
+  const habit = Boolean(type?.is_default && type.name === 'Habits')
+
   return {
     title,
     typeId: entry.type_id!,
-    habitDirection: type?.is_default && type.name === 'Habits' ? 'positive' : null,
+    habitDirection: habit ? 'positive' : null,
     priorityId: entry.priority_id,
     startDate: date,
     endDate: end?.date ?? null,
@@ -126,7 +139,7 @@ export function blockFrom(
     description: entry.description,
     tagIds: existing(entry.tag_ids, lists.tags),
     categoryIds: existing(entry.category_ids, lists.categories),
-    recurrence: { kind: 'none' },
+    recurrence: habit ? { kind: 'general', frequencyId: null } : { kind: 'none' },
     repeatUntil: null,
     completion: { kind: 'simple' },
   }

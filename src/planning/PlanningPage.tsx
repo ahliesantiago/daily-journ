@@ -70,9 +70,10 @@ export function PlanningPage() {
     return () => window.removeEventListener('keydown', cancel)
   }, [waiting])
 
-  function put(chosen: Offer[], startAt: string | null) {
+  function put(chosen: Offer[], startAt: string | null, usual = false) {
     setWaiting(null)
-    if (chosen.length) placing.place(chosen, { day, time: startAt ? startAt.slice(11, 16) : null })
+    const time = startAt ? startAt.slice(11, 16) : null
+    if (chosen.length) placing.place(chosen, { day, time, ...(usual ? { usual } : {}) })
   }
 
   const list = (
@@ -94,6 +95,7 @@ export function PlanningPage() {
         put(
           available.filter((offer) => ticked.includes(offer.block.id)),
           null,
+          true,
         )
         setTicked([])
         setSheet(false)

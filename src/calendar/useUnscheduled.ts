@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { blocks, type Block } from '@/data/blocks'
 import type { Settings } from '@/data/settings'
-import { amountFor, habitTypeOf, reached, trackingOf } from '@/habits/habit'
+import { amountOf, habitTypeOf, reached, trackingOf } from '@/habits/habit'
+import { countsRecords, doneBetween } from '@/habits/records'
 import { useProgress } from '@/habits/useProgress'
+import { useRecording } from '@/habits/useRecording'
 import { isHidden } from './look'
 import type { SideItem } from './SideSections'
 import { useCounting } from './useCounting'
@@ -44,51 +47,73 @@ export function useUnscheduled({
   })
   const amounts = useProgress(day, day, settings.weekStartsOn)
   const counting = useCounting(lists)
+  const record = useRecording()
+  const [recordError, setRecordError] = useState('')
   const habitType = lists && habitTypeOf(lists.types)
 
-  const all = [...(floating.data ?? []), ...(undated.data ?? [])]
+  async function tick(block: Block, done: boolean) {
+    setRecordError('')
+    try {
+      await record(block, day, done)
+    } catch (caught) {
+      setRecordError(caught instanceof Error ? caught.message : 'Something went wrong')
+    }
+  }
+
+  // Ones that repeat without set days come from their own list, with what is saved for them
+  const waiting = (undated.data ?? []).filter((block) => !floats(block))
+  const all = [...(floating.data ?? []), ...waiting]
     // A repeat that has ended has nothing left to do
     .filter((block) => !(block.repeat_until && block.repeat_until < day))
     .map((block) => {
       const tracking = floats(block) ? trackingOf(block, habitType) : null
-      const amount = amountFor(
-        block.id,
+      const records = countsRecords(block)
+      const amount = amountOf(
+        block,
         amounts.data ?? [],
         tracking?.period ?? 'day',
         day,
         settings.weekStartsOn,
       )
-      // Without anything to count, a tick records that it was done on the day
-      const tickable = floats(block) && !tracking && block.recurrence_kind === 'general'
-      const done = tracking ? reached(amount, tracking) : tickable && amount >= 1
+      const recorded = records && doneBetween(block, day, day) > 0
+      // Without anything to count, a tick says it was done on the day
+      const tickable =
+        records || (floats(block) && !tracking && block.recurrence_kind === 'general')
+      const done = tracking
+        ? reached(amount, tracking) || recorded
+        : records
+          ? recorded
+          : tickable && amount >= 1
       // Other repeating blocks without a date have no day for a status to belong to
       const status =
         block.recurrence_kind === 'none' ? block.status : done ? ('completed' as const) : null
-      return { block, tracking, tickable, status }
+      return { block, tracking, records, recorded, tickable, status }
     })
 
   const items: SideItem[] = all
     .filter(({ status }) => showHidden || !isHidden(settings, status))
-    .map(({ block, tracking, tickable, status }) => ({
+    .map(({ block, tracking, records, recorded, tickable, status }) => ({
       key: block.id,
       block,
       className: look(block, status),
       parentName: parentName(block),
       progress: progress(block),
-      done: status === 'completed',
+      done: records ? recorded : status === 'completed',
       completable: !block.is_event && (block.recurrence_kind === 'none' || tickable),
-      toggle: tickable
-        ? () => void counting.record(block, day, { amount: status ? 0 : 1 })
-        : undefined,
+      toggle: records
+        ? () => void tick(block, !recorded)
+        : tickable
+          ? () => void counting.record(block, day, { amount: status ? 0 : 1 })
+          : undefined,
       count:
-        tracking && !block.is_event
+        tracking && !records && !block.is_event
           ? () => void counting.record(block, day, { delta: 1 })
           : undefined,
     }))
 
   return {
     items,
-    error: counting.error || floating.error?.message || '',
+    error: counting.error || recordError || floating.error?.message || '',
     hiddenCount: all.filter(({ status }) => isHidden(settings, status)).length,
   }
 }

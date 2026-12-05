@@ -77,11 +77,14 @@ export function BlockForm({
   defaultDuration,
   submitLabel,
   repeatsWith,
+  onceOnly,
   onSave,
   onCancel,
 }: {
   /** For a new sub-block on every day of a block: that block's title. It repeats as that does */
   repeatsWith?: string
+  /** For a sub-block of one day of its parent, which can be one-time even as a habit */
+  onceOnly?: boolean
   block?: Block
   /**
    * For a new block: when it starts, as YYYY-MM-DDTHH:mm. The end follows from the default
@@ -179,7 +182,7 @@ export function BlockForm({
 
   function recurrenceValues() {
     const startDate = split(start).date
-    switch (recurrence.kind) {
+    switch (shownRecurrence.kind) {
       case 'schedule':
         return {
           kind: 'schedule',
@@ -191,7 +194,7 @@ export function BlockForm({
       case 'per_period':
         return { kind: 'per_period', times: toNumber(recurrence.times), period: recurrence.period }
       case 'general':
-        return { kind: 'general', frequencyId: recurrence.frequencyId }
+        return { kind: 'general', frequencyId: recurrence.frequencyId || (isHabit ? null : '') }
       default:
         return { kind: 'none' }
     }
@@ -201,6 +204,11 @@ export function BlockForm({
   const isHabit = lists.types.some(
     (type) => type.id === typeId && type.is_default && type.name === 'Habits',
   )
+
+  // A habit is set up once and used again, so it has no one-time kind
+  const reused = isHabit && !onceOnly && !repeatsWith
+  const shownRecurrence =
+    reused && recurrence.kind === 'none' ? { ...recurrence, kind: 'general' as const } : recurrence
 
   function fields() {
     return {
@@ -216,7 +224,7 @@ export function BlockForm({
       tagIds,
       categoryIds,
       recurrence: recurrenceValues(),
-      repeatUntil: recurrence.kind === 'none' ? '' : recurrence.until,
+      repeatUntil: shownRecurrence.kind === 'none' ? '' : recurrence.until,
       completion:
         completion.kind === 'goal'
           ? { kind: 'goal', amount: toNumber(completion.amount), unit: completion.unit }
@@ -344,7 +352,8 @@ export function BlockForm({
         </p>
       ) : (
         <RecurrenceFields
-          draft={recurrence}
+          habit={reused}
+          draft={shownRecurrence}
           onChange={setRecurrence}
           startDate={split(start).date}
           frequencies={lists.frequencies}

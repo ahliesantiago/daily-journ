@@ -13,6 +13,8 @@ export interface Target {
   day: string
   /** HH:MM, or null for "No Fixed Schedule" */
   time: string | null
+  /** No time was chosen at all, so a habit takes its usual one */
+  usual?: boolean
 }
 
 export interface Offer {
@@ -179,7 +181,8 @@ export function movedInstance(instance: Placement, target: Target) {
 }
 
 /** The start and length of a new instance of a repeating block */
-export const newInstance = (block: Block, target: Target) => ({
-  startTime: target.time,
-  duration: target.time ? ownLength(block) : null,
-})
+export function newInstance(block: Block, target: Target) {
+  const usual = target.usual && block.habit_direction ? block.start_time?.slice(0, 5) : undefined
+  const startTime = target.time ?? usual ?? null
+  return { startTime, duration: startTime ? ownLength(block) : null }
+}

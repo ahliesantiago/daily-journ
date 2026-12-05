@@ -105,10 +105,11 @@ const familyLimit = 1000
 
 /**
  * The saved days to read with repeating blocks, for what shows between two days: the ones
- * around it, and any that were moved into it
+ * around it, up to the end of the month after so a week or month can be counted whole, and
+ * any that were moved into it
  */
 const savedDays = (first: string, last: string) =>
-  `and(occurs_on.gte.${addDays(first, -lookBack)},occurs_on.lte.${last}),` +
+  `and(occurs_on.gte.${addDays(first, -lookBack)},occurs_on.lte.${addDays(last, 31)}),` +
   `and(moved_to.gte.${first},moved_to.lte.${last})`
 
 /** Blocks with the saved days that matter between two days */
@@ -252,16 +253,18 @@ export const blocks = {
     return [...found.values()]
   },
   /**
-   * Dated blocks that repeat without set days, and are running on a day: so many times a week
-   * or month, or without a fixed schedule
+   * Blocks that repeat without set days and are running on a day, with what is saved around
+   * it: without a fixed schedule, or so many times a week or month. Undated ones too, along
+   * with undated daily counts
    */
   listFloating: async (day: string): Promise<Block[]> =>
     unwrapList(
-      await db()
-        .from('blocks')
-        .select(withLinks)
-        .or('recurrence_kind.eq.general,and(recurrence_kind.eq.per_period,period.neq.day)')
-        .lte('start_date', day)
+      await withDays(day, day)
+        .or(
+          'recurrence_kind.eq.general,and(recurrence_kind.eq.per_period,period.neq.day),' +
+            'and(recurrence_kind.eq.per_period,start_date.is.null)',
+        )
+        .or(`start_date.is.null,start_date.lte.${day}`)
         .or(`repeat_until.is.null,repeat_until.gte.${day}`)
         .order('created_at', { ascending: false })
         .limit(limit),
@@ -311,6 +314,17 @@ export const blocks = {
     )
     if (!created) throw new Error('The block was not saved')
     await saveLinks(created.id, values)
+    // A habit with no set schedule that is given a day starts with a record on it
+    const { habitDirection, recurrence, startDate, startTime, endDate, endTime } = values
+    if (habitDirection && recurrence.kind === 'general' && startDate) {
+      const length =
+        startTime && endTime
+          ? (Date.parse(`${endDate ?? startDate}T${endTime}Z`) -
+              Date.parse(`${startDate}T${startTime}Z`)) /
+            60_000
+          : null
+      await blocks.addInstance(created.id, startDate, startTime, length)
+    }
   },
   /** One block, with what differs from its series around a day */
   get: async (id: string, day: string): Promise<Block> => {
@@ -430,6 +444,7 @@ export const blocks = {
     day: string,
     startTime: string | null,
     duration: number | null,
+    status: 'completed' | null = null,
   ) => {
     const taken = unwrapList(
       await db()
@@ -459,6 +474,7 @@ export const blocks = {
           added: true,
           start_time: startTime,
           duration_minutes: duration,
+          ...(status ? { status } : {}),
         }),
     )
   },
