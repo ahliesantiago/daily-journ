@@ -590,7 +590,13 @@ describe('Calendar', () => {
     it('gives a repeating block a status for that day only', async () => {
       blocksData.listForDay.mockResolvedValue([gym])
       const dialog = await openBlock('Gym')
-      expect(actionNames(dialog)).toEqual(['Complete', 'Skip', 'Cancel block', 'Delete'])
+      expect(actionNames(dialog)).toEqual([
+        'Complete',
+        'Skip',
+        'Cancel block',
+        'Detach from series',
+        'Delete',
+      ])
 
       fireEvent.click(dialog.getByRole('button', { name: 'Skip' }))
 
@@ -628,13 +634,191 @@ describe('Calendar', () => {
       expect(box).toHaveClass('line-through')
     })
 
-    it('says that deleting a repeating block removes all its repeats', async () => {
+    it('asks which days to delete, and says when it is all of them', async () => {
       blocksData.listForDay.mockResolvedValue([gym])
       const dialog = await openBlock('Gym')
 
       fireEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+      const which = within(dialog.getByRole('group', { name: 'Delete which' }))
+      expect(which.getAllByRole('button').map((button) => button.textContent)).toEqual([
+        'This one',
+        'This and future',
+        'All',
+        'Keep it',
+      ])
+      fireEvent.click(which.getByRole('button', { name: 'All' }))
 
       expect(dialog.getByText(/and all its repeats/)).toBeInTheDocument()
+    })
+
+    it('deletes one day of a repeating block', async () => {
+      blocksData.listForDay.mockResolvedValue([gym])
+      const dialog = await openBlock('Gym')
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+      fireEvent.click(dialog.getByRole('button', { name: 'This one' }))
+      fireEvent.click(dialog.getByRole('button', { name: 'Confirm delete' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.removeDay).toHaveBeenCalledWith(
+          'r1',
+          expect.objectContaining({ on: monday }),
+        ),
+      )
+      expect(blocksData.remove).not.toHaveBeenCalled()
+    })
+
+    it('deletes a day and all after it by ending the series', async () => {
+      blocksData.listForDay.mockResolvedValue([
+        { ...gym, start_date: '2026-12-01', end_date: '2026-12-01' },
+      ])
+      const dialog = await openBlock('Gym')
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+      fireEvent.click(dialog.getByRole('button', { name: 'This and future' }))
+      fireEvent.click(dialog.getByRole('button', { name: 'Confirm delete' }))
+
+      await vi.waitFor(() => expect(blocksData.clearDays).toHaveBeenCalledWith('r1', monday))
+      expect(blocksData.patch).toHaveBeenCalledWith('r1', { repeat_until: '2026-12-06' })
+    })
+
+    it('detaches a day with its times', async () => {
+      blocksData.listForDay.mockResolvedValue([gym])
+      blocksData.detachDay.mockResolvedValue('single')
+      const dialog = await openBlock('Gym')
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Detach from series' }))
+      fireEvent.click(dialog.getByRole('button', { name: 'Confirm detach' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.detachDay).toHaveBeenCalledWith(
+          'r1',
+          expect.objectContaining({ on: monday }),
+          expect.objectContaining({
+            start_date: monday,
+            start_time: '18:00:00',
+            end_time: '19:00:00',
+          }),
+        ),
+      )
+    })
+
+    describe('saving a day of a repeating block', () => {
+      const series = { ...gym, start_date: '2026-12-01', end_date: '2026-12-01' }
+
+      beforeEach(() => {
+        blocksData.listForDay.mockResolvedValue([series])
+        blocksData.update.mockResolvedValue(undefined)
+        blocksData.splitSeries.mockResolvedValue('later')
+        blocksData.get.mockResolvedValue({
+          ...series,
+          id: 'later',
+          start_date: monday,
+          end_date: monday,
+        })
+      })
+
+      async function rename() {
+        const dialog = await openBlock('Gym')
+        // The form holds the day that was opened
+        expect(dialog.getByLabelText('Start')).toHaveValue('2026-12-07T18:00')
+        fireEvent.change(dialog.getByLabelText('Title'), { target: { value: 'Swim' } })
+        fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+        return within(await screen.findByRole('dialog', { name: 'Change repeating block' }))
+      }
+
+      it('keeps the change to that day with This one', async () => {
+        fireEvent.click((await rename()).getByRole('button', { name: 'This one' }))
+
+        await vi.waitFor(() =>
+          expect(blocksData.saveOccurrence).toHaveBeenCalledWith(
+            'r1',
+            { on: monday, at: '00:00' },
+            { overrides: { title: 'Swim' } },
+          ),
+        )
+        expect(blocksData.update).not.toHaveBeenCalled()
+      })
+
+      it('changes the series, from its own first day, with All', async () => {
+        fireEvent.click((await rename()).getByRole('button', { name: 'All' }))
+
+        await vi.waitFor(() =>
+          expect(blocksData.update).toHaveBeenCalledWith(
+            'r1',
+            expect.objectContaining({ title: 'Swim', startDate: '2026-12-01', startTime: '18:00' }),
+          ),
+        )
+      })
+
+      it('splits the series first with This and future', async () => {
+        fireEvent.click((await rename()).getByRole('button', { name: 'This and future' }))
+
+        await vi.waitFor(() =>
+          expect(blocksData.update).toHaveBeenCalledWith(
+            'later',
+            expect.objectContaining({ title: 'Swim', startDate: monday }),
+          ),
+        )
+        expect(blocksData.splitSeries).toHaveBeenCalledWith('r1', monday)
+      })
+
+      it('shows a day with its own details, and can reset it', async () => {
+        blocksData.listForDay.mockResolvedValue([
+          {
+            ...series,
+            occurrences: [
+              {
+                occurs_on: monday,
+                occurs_at: '00:00:00',
+                added: false,
+                overrides: { title: 'Swim' },
+              },
+            ],
+          },
+        ])
+        const dialog = await openBlock('Swim')
+
+        expect(dialog.getByText(/This day has its own changes/)).toBeInTheDocument()
+        fireEvent.click(dialog.getByRole('button', { name: 'Reset to series' }))
+
+        await vi.waitFor(() =>
+          expect(blocksData.saveOccurrence).toHaveBeenCalledWith(
+            'r1',
+            { on: monday, at: '00:00' },
+            { overrides: null, start_time: null, duration_minutes: null, moved_to: null },
+          ),
+        )
+      })
+
+      it('asks which days a new sub-block is for', async () => {
+        blocksData.create.mockResolvedValue(undefined)
+        const dialog = await openBlock('Gym')
+        const addSubBlock = async (choice: string) => {
+          fireEvent.click(dialog.getByRole('button', { name: 'New sub-block' }))
+          const ask = within(await screen.findByRole('dialog', { name: 'New sub-block' }))
+          fireEvent.click(ask.getByRole('button', { name: choice }))
+        }
+
+        await addSubBlock('Every day of the series')
+        const form = within(await screen.findByRole('dialog', { name: 'New block' }))
+        expect(form.getByText(/It repeats along with “Gym”/)).toBeInTheDocument()
+        fireEvent.change(form.getByLabelText('Title'), { target: { value: 'Stretch' } })
+        fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+        await vi.waitFor(() =>
+          expect(blocksData.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+              title: 'Stretch',
+              startDate: '2026-12-01',
+              startTime: '18:00',
+              recurrence: expect.objectContaining({ kind: 'schedule', unit: 'day' }),
+            }),
+            'r1',
+            { follows_parent: true },
+          ),
+        )
+      })
     })
 
     it('keeps the times of a postponed block when it is edited, and gives it a new date', async () => {
@@ -838,7 +1022,11 @@ describe('Calendar', () => {
 
       fireEvent.click(list.getByRole('button', { name: 'Detach “Stretch”' }))
       await vi.waitFor(() =>
-        expect(blocksData.patch).toHaveBeenCalledWith('c', { parent_id: null }),
+        expect(blocksData.patch).toHaveBeenCalledWith('c', {
+          parent_id: null,
+          parent_day: null,
+          follows_parent: false,
+        }),
       )
 
       fireEvent.change(dialog.getByLabelText('Attach an existing block'), {
@@ -846,7 +1034,11 @@ describe('Calendar', () => {
       })
       fireEvent.click(dialog.getByRole('button', { name: 'Attach' }))
       await vi.waitFor(() =>
-        expect(blocksData.patch).toHaveBeenCalledWith('b3', { parent_id: 'p' }),
+        expect(blocksData.patch).toHaveBeenCalledWith('b3', {
+          parent_id: 'p',
+          parent_day: null,
+          follows_parent: false,
+        }),
       )
     })
 

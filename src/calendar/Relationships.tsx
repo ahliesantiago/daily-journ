@@ -102,6 +102,9 @@ function Picker({
   )
 }
 
+/** Taking a block out of its parent also ends the ways it belonged to the parent's days */
+const leave = { parent_id: null, parent_day: null, follows_parent: false }
+
 /** A block's parent, sub-blocks and related blocks */
 export function Relationships({
   block,
@@ -166,7 +169,7 @@ export function Relationships({
             entries={[parent]}
             removeLabel="Detach from"
             onOpen={onOpen}
-            onRemove={() => void run(() => patch(block.id, { parent_id: null }))}
+            onRemove={() => void run(() => patch(block.id, leave))}
           />
         </section>
       )}
@@ -178,7 +181,7 @@ export function Relationships({
             entries={children}
             removeLabel="Detach"
             onOpen={onOpen}
-            onRemove={(id) => void run(() => patch(id, { parent_id: null }))}
+            onRemove={(id) => void run(() => patch(id, leave))}
           />
         )}
         {hasSubHabits && (
@@ -206,7 +209,7 @@ export function Relationships({
               label="Attach an existing block"
               action="Attach"
               options={attachable(directory, block.id)}
-              onPick={(id) => void run(() => patch(id, { parent_id: block.id }))}
+              onPick={(id) => void run(() => patch(id, { ...leave, parent_id: block.id }))}
             />
           </>
         ) : (

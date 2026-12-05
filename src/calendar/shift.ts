@@ -58,6 +58,8 @@ const only = (reason: string): Choices => ({ scopes: ['one'], reason })
 export function scopesFor(placement: Placement, change: Change): Choices {
   const { block, slot, from } = placement
   if (!slot) return { scopes: everyScope }
+  // Only a schedule has a series whose times can be moved
+  if (block.recurrence_kind !== 'schedule') return { scopes: ['one'] }
   if (!change.days) {
     // A series that repeats within a day can't be split partway through it
     return { scopes: slot.hourly ? ['one', 'all'] : everyScope }

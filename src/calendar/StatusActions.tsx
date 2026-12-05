@@ -1,9 +1,19 @@
-import { CalendarClock, CalendarMinus, Check, SkipForward, Trash2, X } from 'lucide-react'
+import {
+  CalendarClock,
+  CalendarMinus,
+  Check,
+  RotateCcw,
+  SkipForward,
+  Trash2,
+  Unlink,
+  X,
+} from 'lucide-react'
 import { useState } from 'react'
 import type { BlockStatus } from '@/blocks/statusStyles'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
 import type { Block } from '@/data/blocks'
+import { daysOwn } from './editDay'
 import { blockStatus } from './events'
 import type { Placement } from './occurrences'
 import type { Target } from './subBlocks'
@@ -22,9 +32,11 @@ export function StatusActions({
   lists,
   unfinished,
   hasSubBlocks,
+  subBlocks,
   defaultDuration,
   onDone,
 }: {
+  subBlocks: Block[]
   block: Block
   /** The instance opened. Blocks opened without one have no day */
   placement: Placement | undefined
@@ -37,6 +49,9 @@ export function StatusActions({
 }) {
   const actions = useBlockActions()
   const [confirming, setConfirming] = useState(false)
+  // For a repeating block opened on a day: which days Delete is about, once chosen
+  const [deleting, setDeleting] = useState<'one' | 'future' | 'all' | null>(null)
+  const [detaching, setDetaching] = useState(false)
   const [askingComplete, setAskingComplete] = useState(false)
   const [error, setError] = useState('')
 
@@ -57,6 +72,21 @@ export function StatusActions({
   const statuses = block.is_event ? offered.filter((value) => value !== 'completed') : offered
   // Only a block with a single date can have it taken away
   const canPostpone = oneTime && block.start_date !== null
+
+  const askWhich = !oneTime && slot !== null && deleting === null
+  const someDays = deleting === 'one' || deleting === 'future' ? deleting : null
+  const own = someDays && slot ? daysOwn(subBlocks, block.id, slot.on, someDays === 'future') : []
+  const asksAboutSubBlocks = someDays ? own.length > 0 : hasSubBlocks
+  const remove = (withSubBlocks: boolean) =>
+    run(() => {
+      if (someDays) return actions.removeDays(placement!, someDays, withSubBlocks)
+      return withSubBlocks ? actions.removeTree(block) : actions.remove(block)
+    })
+
+  function closeDelete() {
+    setConfirming(false)
+    setDeleting(null)
+  }
 
   async function run(change: () => Promise<unknown>) {
     setError('')
@@ -116,11 +146,36 @@ export function StatusActions({
             Remove from this day
           </Button>
         )}
+        {slot && !oneTime && (
+          <Button size="sm" variant="outline" onClick={() => setDetaching(true)}>
+            <Unlink aria-hidden />
+            Detach from series
+          </Button>
+        )}
+        {slot && placement?.changed && (
+          <Button size="sm" variant="outline" onClick={() => run(() => actions.reset(placement))}>
+            <RotateCcw aria-hidden />
+            Reset to series
+          </Button>
+        )}
         <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>
           <Trash2 aria-hidden />
           Delete
         </Button>
       </div>
+      {detaching && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-sm text-muted-foreground">
+            Make this day a block of its own? It can't rejoin the series.
+          </span>
+          <Button size="sm" onClick={() => run(() => actions.detach(placement!))}>
+            Confirm detach
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setDetaching(false)}>
+            Keep it
+          </Button>
+        </div>
+      )}
       {askingComplete && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="text-sm text-muted-foreground">
@@ -134,27 +189,49 @@ export function StatusActions({
           </Button>
         </div>
       )}
-      {confirming && (
+      {confirming && askWhich && (
+        <div
+          role="group"
+          aria-label="Delete which"
+          className="mt-3 flex flex-wrap items-center gap-2"
+        >
+          <span className="text-sm text-muted-foreground">“{block.title}” repeats. Delete:</span>
+          <Button variant="outline" size="sm" onClick={() => setDeleting('one')}>
+            This one
+          </Button>
+          {!slot.hourly && !slot.added && (
+            <Button variant="outline" size="sm" onClick={() => setDeleting('future')}>
+              This and future
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={() => setDeleting('all')}>
+            All
+          </Button>
+          <Button variant="ghost" size="sm" onClick={closeDelete}>
+            Keep it
+          </Button>
+        </div>
+      )}
+      {confirming && !askWhich && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="text-sm text-muted-foreground">
-            Delete “{block.title}”{oneTime ? '' : ' and all its repeats'}? It can't be undone.
+            {someDays === 'one' && `Delete this day of “${block.title}”?`}
+            {someDays === 'future' && `Delete “${block.title}” from this day on?`}
+            {!someDays && `Delete “${block.title}”${oneTime ? '' : ' and all its repeats'}?`} It
+            can't be undone.
           </span>
-          <Button variant="destructive" size="sm" onClick={() => run(() => actions.remove(block))}>
-            {hasSubBlocks ? 'Delete only this' : 'Confirm delete'}
+          <Button variant="destructive" size="sm" onClick={() => remove(false)}>
+            {asksAboutSubBlocks ? 'Delete only this' : 'Confirm delete'}
           </Button>
-          {hasSubBlocks && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => run(() => actions.removeTree(block))}
-            >
+          {asksAboutSubBlocks && (
+            <Button variant="outline" size="sm" onClick={() => remove(true)}>
               Delete with sub-blocks
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={() => setConfirming(false)}>
+          <Button variant="outline" size="sm" onClick={closeDelete}>
             Keep it
           </Button>
-          {hasSubBlocks && (
+          {asksAboutSubBlocks && (
             <p className="w-full text-sm text-muted-foreground">
               Deleting only this keeps its sub-blocks as ordinary blocks.
             </p>
@@ -170,8 +247,9 @@ export function StatusActions({
       )}
       {!oneTime && (
         <p className="mt-3 text-sm text-muted-foreground">
-          {slot ? 'Status buttons apply to this day only. ' : ''}Changes in the form below apply to
-          every repeat.
+          {slot
+            ? `Status buttons apply to this day only.${placement?.changed ? ' This day has its own changes.' : ''} Saving the form below asks which repeats to change.`
+            : 'Changes in the form below apply to every repeat.'}
         </p>
       )}
       {error && (

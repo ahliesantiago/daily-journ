@@ -10,11 +10,14 @@ export function ScopeDialog({
   open,
   title,
   choices,
+  question,
   onChoose,
   onCancel,
 }: {
   open: boolean
   title: string
+  /** What is asked, after the title. A drag asks which repeats to change */
+  question?: string
   choices: Choices
   onChoose: (scope: Scope) => void
   onCancel: () => void
@@ -26,7 +29,9 @@ export function ScopeDialog({
         description={`Choose which repeats of ${title} to change`}
         className="inset-x-4 inset-y-auto top-1/2 -translate-y-1/2 rounded-xl border md:max-w-sm"
       >
-        <p className="mb-4 text-sm text-muted-foreground">“{title}” repeats. Change which?</p>
+        <p className="mb-4 text-sm text-muted-foreground">
+          “{title}” repeats. {question ?? 'Change which?'}
+        </p>
         <div className="flex flex-col gap-2">
           {choices.scopes.map((scope) => (
             <Button key={scope} onClick={() => onChoose(scope)}>

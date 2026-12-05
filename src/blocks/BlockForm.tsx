@@ -76,9 +76,12 @@ export function BlockForm({
   lists,
   defaultDuration,
   submitLabel,
+  repeatsWith,
   onSave,
   onCancel,
 }: {
+  /** For a new sub-block on every day of a block: that block's title. It repeats as that does */
+  repeatsWith?: string
   block?: Block
   /**
    * For a new block: when it starts, as YYYY-MM-DDTHH:mm. The end follows from the default
@@ -89,7 +92,8 @@ export function BlockForm({
   /** Minutes. Fills in the end when a start is set */
   defaultDuration: number
   submitLabel: string
-  onSave: (values: BlockInput) => Promise<void>
+  /** `initial` is what an existing block's form held when it opened, to tell what changed */
+  onSave: (values: BlockInput, initial?: BlockInput) => Promise<void>
   onCancel?: () => void
 }) {
   const id = useId()
@@ -198,33 +202,34 @@ export function BlockForm({
     (type) => type.id === typeId && type.is_default && type.name === 'Habits',
   )
 
+  function fields() {
+    return {
+      title,
+      typeId,
+      habitDirection: isHabit ? habitDirection : '',
+      priorityId,
+      startDate: split(start).date,
+      endDate: split(end).date,
+      startTime: !start && !end && kept ? kept.start : noTime ? '' : split(start).time,
+      endTime: !start && !end && kept ? kept.end : noTime ? '' : split(end).time,
+      description,
+      tagIds,
+      categoryIds,
+      recurrence: recurrenceValues(),
+      repeatUntil: recurrence.kind === 'none' ? '' : recurrence.until,
+      completion:
+        completion.kind === 'goal'
+          ? { kind: 'goal', amount: toNumber(completion.amount), unit: completion.unit }
+          : { kind: 'simple' },
+    }
+  }
+  const [initial] = useState(() => (block ? blockSchema.safeParse(fields()).data : undefined))
+
   return (
     <EditorForm
       submitLabel={submitLabel}
       onCancel={onCancel}
-      onSubmit={() =>
-        onSave(
-          parse(blockSchema, {
-            title,
-            typeId,
-            habitDirection: isHabit ? habitDirection : '',
-            priorityId,
-            startDate: split(start).date,
-            endDate: split(end).date,
-            startTime: !start && !end && kept ? kept.start : noTime ? '' : split(start).time,
-            endTime: !start && !end && kept ? kept.end : noTime ? '' : split(end).time,
-            description,
-            tagIds,
-            categoryIds,
-            recurrence: recurrenceValues(),
-            repeatUntil: recurrence.kind === 'none' ? '' : recurrence.until,
-            completion:
-              completion.kind === 'goal'
-                ? { kind: 'goal', amount: toNumber(completion.amount), unit: completion.unit }
-                : { kind: 'simple' },
-          }),
-        )
-      }
+      onSubmit={() => onSave(parse(blockSchema, fields()), initial)}
     >
       <Field label="Title" htmlFor={`${id}-title`}>
         <TitleInput id={`${id}-title`} value={title} onChange={setTitle} />
@@ -333,12 +338,18 @@ export function BlockForm({
         />
         No specific time
       </label>
-      <RecurrenceFields
-        draft={recurrence}
-        onChange={setRecurrence}
-        startDate={split(start).date}
-        frequencies={lists.frequencies}
-      />
+      {repeatsWith ? (
+        <p className="rounded-lg border bg-muted p-3 text-sm">
+          It repeats along with “{repeatsWith}”, on each of its days.
+        </p>
+      ) : (
+        <RecurrenceFields
+          draft={recurrence}
+          onChange={setRecurrence}
+          startDate={split(start).date}
+          frequencies={lists.frequencies}
+        />
+      )}
       <CompletionFields draft={completion} onChange={setCompletion} />
       <Field label="Notes" htmlFor={`${id}-notes`}>
         <textarea

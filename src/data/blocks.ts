@@ -11,6 +11,29 @@ type BlockRow = Database['public']['Tables']['blocks']['Row']
 
 export type Occurrence = Database['public']['Tables']['occurrences']['Row']
 
+/** What one day of a repeating block has in place of the series' own */
+export type DayOverrides = Partial<
+  Pick<
+    BlockRow,
+    | 'title'
+    | 'type_id'
+    | 'description'
+    | 'priority_id'
+    | 'habit_direction'
+    | 'completion_kind'
+    | 'goal_amount'
+    | 'goal_unit'
+  >
+> & {
+  tag_ids?: string[]
+  category_ids?: string[]
+  is_event?: boolean
+  /** The day has no time, though the series has */
+  no_time?: boolean
+  /** For a day without a time: the days from its first to its last */
+  days?: number
+}
+
 export interface Block extends BlockRow {
   tag_ids: string[]
   category_ids: string[]
@@ -33,6 +56,14 @@ export type BlockChanges = Partial<
     | 'parent_id'
     | 'time_zone'
     | 'parent_rule'
+    | 'parent_day'
+    | 'follows_parent'
+    | 'recurrence_kind'
+    | 'recurrence_rule'
+    | 'times_per_period'
+    | 'period'
+    | 'frequency_id'
+    | 'repeat_until'
   >
 >
 
@@ -43,7 +74,10 @@ export interface Slot {
 }
 
 export type OccurrenceChanges = Partial<
-  Pick<Occurrence, 'status' | 'start_time' | 'duration_minutes' | 'pane_position' | 'moved_to'>
+  Pick<
+    Occurrence,
+    'status' | 'start_time' | 'duration_minutes' | 'pane_position' | 'moved_to' | 'overrides'
+  >
 >
 
 export interface SeriesChanges {
@@ -262,11 +296,16 @@ export const blocks = {
     const over = events.map(toBlock).filter((block) => blockStatus(block) === 'completed')
     return [...found, ...over].sort((a, b) => b.created_at.localeCompare(a.created_at))
   },
-  create: async (values: BlockInput, parentId?: string) => {
+  /** `link` says how a sub-block of a repeating block belongs to it */
+  create: async (
+    values: BlockInput,
+    parentId?: string,
+    link?: Pick<BlockChanges, 'parent_day' | 'follows_parent'>,
+  ) => {
     const created = unwrap(
       await db()
         .from('blocks')
-        .insert({ ...columns(values), parent_id: parentId })
+        .insert({ ...columns(values), parent_id: parentId, ...link })
         .select('id')
         .single(),
     )
@@ -431,6 +470,36 @@ export const blocks = {
         .delete()
         .match({ block_id: blockId, occurs_on: on, occurs_at: at, added: true }),
     ),
+  /** Deletes one day of a repeating block */
+  removeDay: async (blockId: string, { on, at }: Slot) =>
+    unwrap(await db().rpc('remove_day', { target: blockId, day_on: on, day_at: at })),
+  /** Forgets what is saved for the days from one on, when a series ends before them */
+  clearDays: async (blockId: string, fromDay: string) =>
+    unwrap(
+      await db().from('occurrences').delete().eq('block_id', blockId).gte('occurs_on', fromDay),
+    ),
+  /** Makes one day of a repeating block into a block of its own, at these dates and times */
+  detachDay: async (
+    blockId: string,
+    { on, at }: Slot,
+    when: Pick<BlockRow, 'start_date' | 'end_date' | 'start_time' | 'end_time' | 'time_zone'>,
+  ) => {
+    const single = unwrap(
+      await db().rpc('detach_day', {
+        target: blockId,
+        day_on: on,
+        day_at: at,
+        new_start_date: when.start_date!,
+        // The database takes empty values here, which its types don't show
+        new_end_date: when.end_date!,
+        new_start_time: when.start_time!,
+        new_end_time: when.end_time!,
+        new_time_zone: when.time_zone!,
+      }),
+    )
+    if (!single) throw new Error('The day was not detached')
+    return single
+  },
   /** Splits a repeating block at a day. Gives the id of the part from that day on */
   splitSeries: async (id: string, fromDay: string): Promise<string> => {
     const part = unwrap(await db().rpc('split_series', { target: id, from_day: fromDay }))

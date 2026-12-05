@@ -61,6 +61,8 @@ export function HabitsList({ lists }: { lists: TemplateLists }) {
 
   function row(block: Block) {
     const { tracking, amount, done, placements } = stand(block)
+    // The day may have details of its own
+    const shown = placements[0]?.block ?? block
     const subHabits = childrenOf(due, block.id)
     const parent = directory.data?.find((entry) => entry.id === block.parent_id)
     const nested = due.some((other) => other.id === block.parent_id)
@@ -82,7 +84,7 @@ export function HabitsList({ lists }: { lists: TemplateLists }) {
         <div className="flex items-start gap-3">
           {checkable ? (
             <CompleteButton
-              title={block.title}
+              title={shown.title}
               done={done}
               onToggle={() => void toggle(block)}
               className="mt-0.5 size-6"
@@ -93,20 +95,20 @@ export function HabitsList({ lists }: { lists: TemplateLists }) {
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <button
               type="button"
-              onClick={() => setDialog({ mode: 'edit', block, placement: placements[0] })}
+              onClick={() => setDialog({ mode: 'edit', block: shown, placement: placements[0] })}
               className={cn(
                 'self-start rounded text-left font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
                 done && checkable && 'text-muted-foreground line-through',
               )}
             >
-              {block.title}
+              {shown.title}
             </button>
             {details.length > 0 && (
               <p className="text-sm text-muted-foreground">{details.join(' · ')}</p>
             )}
             {tracking && (
               <Counter
-                block={block}
+                block={shown}
                 day={day}
                 tracking={tracking}
                 amount={amount}

@@ -1,23 +1,56 @@
 import { useState } from 'react'
 import { childrenOf } from '@/blocks/family'
+import { recurrenceOf } from '@/blocks/input'
+import type { BlockInput } from '@/blocks/schemas'
 import { BlockForm } from '@/blocks/BlockForm'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { blocks, type Block } from '@/data/blocks'
 import { DialogProgress } from '@/habits/DialogProgress'
 import { habitTypeOf } from '@/habits/habit'
 import { useChange } from '@/templates/helpers'
+import type { Scope } from './changes'
+import { addDays } from './dates'
+import { daysBetween, instanceBlock, seriesOf } from './dayDetails'
+import { changesIn, editScopes, type Edit } from './editDay'
 import { dayOf, timeOf, type Placement } from './occurrences'
 import { openBlock } from './openBlock'
 import { Relationships } from './Relationships'
+import { ScopeDialog } from './ScopeDialog'
+import type { Choices } from './shift'
 import { StatusActions } from './StatusActions'
 import { unfinishedWithin } from './subBlocks'
 import { useBlockActions } from './useBlockActions'
 import { useFamily } from './useFamily'
 
+/** The block a new one goes inside */
+interface NewParent {
+  id: string
+  title: string
+  /** The sub-block is for this one day of it */
+  day?: string
+  /** The sub-block is on every day of it, and repeats as it does */
+  every?: Block
+}
+
+/** A sub-block on every day of its parent: it repeats the same way, from the same day */
+function repeatingWith(parent: Block, values: BlockInput): BlockInput {
+  const start = parent.start_date
+  const span =
+    values.startDate && values.endDate ? daysBetween(values.startDate, values.endDate) : null
+  return {
+    ...values,
+    recurrence: recurrenceOf(parent),
+    repeatUntil: parent.repeat_until,
+    startDate: start,
+    endDate: start && span !== null ? addDays(start, span) : null,
+  }
+}
+
 /** What the dialog is for: a new block, maybe inside another, or a block to change */
 export type BlockDialogState =
-  | { mode: 'new'; startAt: string; parent?: { id: string; title: string } }
+  | { mode: 'new'; startAt: string; parent?: NewParent }
   | { mode: 'edit'; block: Block; placement?: Placement }
 
 interface Props {
@@ -43,6 +76,15 @@ function Content({
   const [error, setError] = useState('')
   const editing = state.mode === 'edit' ? state : undefined
   const close = () => onChange(null)
+  /** The day of a repeating block that was opened, if one was */
+  const instance =
+    editing?.placement?.slot && editing.block.recurrence_kind !== 'none'
+      ? editing.placement
+      : undefined
+  // A day's form holds that day's dates and times
+  const [formBlock] = useState(() => (instance ? instanceBlock(instance) : editing?.block))
+  const [saving, setSaving] = useState<{ edit: Edit; choices: Choices } | null>(null)
+  const [asking, setAsking] = useState<{ block: Block; placement: Placement } | null>(null)
 
   async function open(id: string) {
     setError('')
@@ -53,11 +95,59 @@ function Content({
     }
   }
 
-  /** A new sub-block starts when its parent does, if the parent has a time */
-  function newSubBlock(block: Block, placement: Placement | undefined) {
-    const startAt =
-      placement?.kind === 'timed' ? `${dayOf(placement.from)}T${timeOf(placement.from)}` : ''
-    onChange({ mode: 'new', startAt, parent: { id: block.id, title: block.title } })
+  /** Starts a new sub-block, for one day of its parent or, with `every`, for all of them */
+  function newSubBlock(block: Block, placement: Placement | undefined, every = false) {
+    const parent: NewParent = { id: block.id, title: block.title }
+    if (every) {
+      const series = placement ? seriesOf(placement) : block
+      const { start_date: start, start_time: time } = series
+      onChange({
+        mode: 'new',
+        startAt: start ? (time ? `${start}T${time.slice(0, 5)}` : start) : '',
+        parent: { ...parent, every: series },
+      })
+      return
+    }
+    const timed = placement?.kind === 'timed'
+    const date = placement ? dayOf(placement.from) : ''
+    onChange({
+      mode: 'new',
+      startAt: timed ? `${date}T${timeOf(placement.from)}` : placement?.slot ? date : '',
+      parent: { ...parent, day: placement?.slot?.on },
+    })
+  }
+
+  async function addBlock(values: BlockInput, parent: NewParent | undefined) {
+    if (!parent) return create(values)
+    if (parent.every) {
+      return create(repeatingWith(parent.every, values), parent.id, { follows_parent: true })
+    }
+    if (parent.day && values.recurrence.kind === 'none') {
+      return create(values, parent.id, { parent_day: parent.day })
+    }
+    return create(values, parent.id)
+  }
+
+  async function save(values: BlockInput, initial: BlockInput | undefined) {
+    if (state.mode === 'new') await addBlock(values, state.parent)
+    else if (instance && initial) {
+      const edit = { before: initial, after: values }
+      // A day of a repeating block asks how far its changes reach
+      if (changesIn(edit).any) return setSaving({ edit, choices: editScopes(instance, edit) })
+    } else await actions.update(state.block, values, defaultDuration, day)
+    close()
+  }
+
+  async function saveTo(scope: Scope) {
+    const { edit } = saving!
+    setSaving(null)
+    setError('')
+    try {
+      await actions.updateRepeat(instance!, edit, scope, defaultDuration)
+      close()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Something went wrong')
+    }
   }
 
   return (
@@ -69,6 +159,7 @@ function Content({
           lists={lists}
           unfinished={unfinishedWithin(family.subBlocks, editing.block.id, day, defaultDuration)}
           hasSubBlocks={childrenOf(family.directory, editing.block.id).length > 0}
+          subBlocks={family.subBlocks}
           defaultDuration={defaultDuration}
           onDone={close}
         />
@@ -83,33 +174,67 @@ function Content({
       {state.mode === 'new' && state.parent && (
         <p className="mb-4 text-sm text-muted-foreground">Inside “{state.parent.title}”</p>
       )}
+      {error && (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
       <BlockForm
-        block={editing?.block}
+        block={formBlock}
         startAt={state.mode === 'new' ? state.startAt : undefined}
+        repeatsWith={state.mode === 'new' && state.parent?.every ? state.parent.title : undefined}
         lists={lists}
         defaultDuration={defaultDuration}
         submitLabel={editing ? 'Save' : 'Add block'}
         onCancel={close}
-        onSave={async (values) => {
-          if (state.mode === 'edit') await actions.update(state.block, values, defaultDuration, day)
-          else if (state.parent) await create(values, state.parent.id)
-          else await create(values)
-          close()
-        }}
+        onSave={save}
       />
       {editing && (
         <Relationships
           block={editing.block}
           day={day}
           onOpen={(id) => void open(id)}
-          onNewSubBlock={() => newSubBlock(editing.block, editing.placement)}
+          onNewSubBlock={() =>
+            instance
+              ? setAsking({ block: editing.block, placement: instance })
+              : newSubBlock(editing.block, editing.placement)
+          }
           habitType={habitTypeOf(lists.types)}
         />
       )}
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
-          {error}
-        </p>
+      {asking && (
+        <Dialog open onOpenChange={(open) => !open && setAsking(null)}>
+          <DialogContent
+            title="New sub-block"
+            description="Choose which days of the parent the sub-block is for"
+            className="inset-x-4 inset-y-auto top-1/2 -translate-y-1/2 rounded-xl border md:max-w-sm"
+          >
+            <p className="mb-4 text-sm text-muted-foreground">
+              “{asking.block.title}” repeats. Add the sub-block to:
+            </p>
+            <div className="flex flex-col gap-2">
+              <Button onClick={() => newSubBlock(asking.block, asking.placement)}>
+                Only this day
+              </Button>
+              <Button onClick={() => newSubBlock(asking.block, asking.placement, true)}>
+                Every day of the series
+              </Button>
+              <Button variant="outline" onClick={() => setAsking(null)}>
+                Cancel
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+      {saving && (
+        <ScopeDialog
+          open
+          title={editing!.block.title}
+          question="Save the changes to which?"
+          choices={saving.choices}
+          onChoose={(scope) => void saveTo(scope)}
+          onCancel={() => setSaving(null)}
+        />
       )}
     </>
   )

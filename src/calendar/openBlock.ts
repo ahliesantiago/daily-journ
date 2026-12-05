@@ -9,5 +9,7 @@ export async function openBlock(
   defaultDuration: number,
 ): Promise<BlockDialogState> {
   const block = await blocks.get(id, day)
-  return { mode: 'edit', block, placement: placementsOnDay(block, day, defaultDuration)[0] }
+  const placement = placementsOnDay(block, day, defaultDuration)[0]
+  // The day may have details of its own
+  return { mode: 'edit', block: placement?.block ?? block, placement }
 }

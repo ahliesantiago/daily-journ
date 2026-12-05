@@ -198,12 +198,14 @@ export type Database = {
           description: string
           end_date: string | null
           end_time: string | null
+          follows_parent: boolean
           frequency_id: string | null
           goal_amount: number | null
           goal_unit: string | null
           habit_direction: string | null
           id: string
           pane_position: number | null
+          parent_day: string | null
           parent_id: string | null
           parent_rule: string
           period: string | null
@@ -228,12 +230,14 @@ export type Database = {
           description?: string
           end_date?: string | null
           end_time?: string | null
+          follows_parent?: boolean
           frequency_id?: string | null
           goal_amount?: number | null
           goal_unit?: string | null
           habit_direction?: string | null
           id?: string
           pane_position?: number | null
+          parent_day?: string | null
           parent_id?: string | null
           parent_rule?: string
           period?: string | null
@@ -257,12 +261,14 @@ export type Database = {
           description?: string
           end_date?: string | null
           end_time?: string | null
+          follows_parent?: boolean
           frequency_id?: string | null
           goal_amount?: number | null
           goal_unit?: string | null
           habit_direction?: string | null
           id?: string
           pane_position?: number | null
+          parent_day?: string | null
           parent_id?: string | null
           parent_rule?: string
           period?: string | null
@@ -464,7 +470,9 @@ export type Database = {
           moved_to: string | null
           occurs_at: string
           occurs_on: string
+          overrides: Json | null
           pane_position: number | null
+          removed: boolean
           start_time: string | null
           status: string | null
           updated_at: string
@@ -480,7 +488,9 @@ export type Database = {
           moved_to?: string | null
           occurs_at?: string
           occurs_on: string
+          overrides?: Json | null
           pane_position?: number | null
+          removed?: boolean
           start_time?: string | null
           status?: string | null
           updated_at?: string
@@ -495,7 +505,9 @@ export type Database = {
           moved_to?: string | null
           occurs_at?: string
           occurs_on?: string
+          overrides?: Json | null
           pane_position?: number | null
+          removed?: boolean
           start_time?: string | null
           status?: string | null
           updated_at?: string
@@ -812,7 +824,21 @@ export type Database = {
         Returns: undefined
       }
       delete_block_tree: { Args: { target: string }; Returns: undefined }
+      detach_day: {
+        Args: {
+          day_at: string
+          day_on: string
+          new_end_date: string
+          new_end_time: string
+          new_start_date: string
+          new_start_time: string
+          new_time_zone: string
+          target: string
+        }
+        Returns: string
+      }
       is_setup_complete: { Args: Record<PropertyKey, never>; Returns: boolean }
+      remove_day: { Args: { day_at: string; day_on: string; target: string }; Returns: undefined }
       seed_focus_groups: { Args: { target: string }; Returns: undefined }
       seed_frequency_defaults: { Args: { target: string }; Returns: undefined }
       seed_template_defaults: { Args: { target: string }; Returns: undefined }

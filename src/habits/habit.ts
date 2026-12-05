@@ -124,7 +124,8 @@ export function standing(
   weekStartsOn: WeekStart,
 ) {
   const placements = placementsOnDay(block, day, 30)
-  const tracking = trackingOf(block, habitType)
+  // The day may have a goal of its own
+  const tracking = trackingOf(placements[0]?.block ?? block, habitType)
   const amount = amountFor(block.id, progress, tracking?.period ?? 'day', day, weekStartsOn)
   // A repeating habit that has no day here has no status to hold, so an amount of 1 marks it
   const marked = !tracking && placements.length === 0 && block.recurrence_kind !== 'none'

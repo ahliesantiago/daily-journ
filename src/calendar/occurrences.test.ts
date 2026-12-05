@@ -243,3 +243,51 @@ describe('placementsOnDay', () => {
     })
   })
 })
+
+describe('days with changes of their own', () => {
+  const daily = { recurrence_kind: 'schedule', recurrence_rule: 'FREQ=DAILY' } as const
+  const saved = (changes: object) =>
+    [
+      { occurs_on: '2026-12-08', occurs_at: '00:00:00', added: false, ...changes },
+    ] as unknown as Block['occurrences']
+  const on = (changes: Partial<Block>, day: string) => placementsOnDay(block(changes), day, 30)
+
+  it('leaves out a deleted day', () => {
+    const series = { ...daily, occurrences: saved({ removed: true }) }
+
+    expect(on(series, '2026-12-08')).toEqual([])
+    expect(on(series, '2026-12-09')).toHaveLength(1)
+  })
+
+  it('gives a day its own details, and keeps the series beside them', () => {
+    const series = { ...daily, occurrences: saved({ overrides: { title: 'Long run' } }) }
+    const [day] = on(series, '2026-12-08')
+
+    expect(day!.block.title).toBe('Long run')
+    expect(day!.series!.title).toBe('Block')
+    expect(day!.changed).toBe(true)
+    expect(on(series, '2026-12-09')[0]!.block.title).toBe('Block')
+  })
+
+  it('can take the time off one day', () => {
+    const series = {
+      ...daily,
+      start_time: '09:00:00',
+      occurrences: saved({ overrides: { no_time: true } }),
+    }
+
+    expect(on(series, '2026-12-08')[0]!.kind).toBe('unfixed')
+    expect(on(series, '2026-12-09')[0]!.kind).toBe('timed')
+  })
+
+  it('can move or time one day of a daily count', () => {
+    const water = {
+      recurrence_kind: 'per_period',
+      period: 'day',
+      occurrences: saved({ moved_to: '2026-12-10', start_time: '10:00:00' }),
+    } as const
+
+    expect(on(water, '2026-12-08')).toEqual([])
+    expect(on(water, '2026-12-10').map((item) => item.kind)).toEqual(['unfixed', 'timed'])
+  })
+})
