@@ -3,6 +3,12 @@ import type { ThemeColor } from '@/theme/theme'
 import { getSupabase } from './supabase'
 
 export type WeekStart = 'monday' | 'sunday'
+/** Lists of ids, in the order the user wants groups of blocks shown */
+export interface GroupOrder {
+  type?: string[]
+  category?: string[]
+}
+
 /** One metric at a time, or all of their icons */
 export type MetricsView = 'carousel' | 'grid'
 
@@ -17,6 +23,8 @@ export interface Settings {
   weekStartsOn: WeekStart
   /** How the Dashboard's metrics panel starts out */
   metricsView: MetricsView
+  /** The order groups of blocks are shown in */
+  groupOrder: GroupOrder
 }
 
 /** What applies until a setting is changed. The database uses the same values */
@@ -29,6 +37,7 @@ export const defaultSettings: Settings = {
   subblocksCollapsed: true,
   weekStartsOn: 'monday',
   metricsView: 'carousel',
+  groupOrder: {},
 }
 
 export const fallbackDuration = defaultSettings.defaultDurationMinutes
@@ -48,6 +57,7 @@ export async function getSettings(): Promise<Settings> {
     subblocksCollapsed: data.subblocks_collapsed,
     weekStartsOn: data.week_starts_on as WeekStart,
     metricsView: (data.metrics_view as MetricsView) ?? defaultSettings.metricsView,
+    groupOrder: (data.group_order as GroupOrder | null) ?? {},
   }
 }
 
@@ -62,6 +72,7 @@ export async function saveSettings(changes: Partial<Settings>) {
     subblocks_collapsed: changes.subblocksCollapsed,
     week_starts_on: changes.weekStartsOn,
     metrics_view: changes.metricsView,
+    group_order: changes.groupOrder,
   }
   // Leaves out what wasn't given, so those keep their saved value
   const defined = Object.fromEntries(

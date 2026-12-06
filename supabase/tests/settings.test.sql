@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(15);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a', 'a@example.com');
 
@@ -10,6 +10,13 @@ set local role authenticated;
 set local "request.jwt.claims" to '{"sub": "00000000-0000-0000-0000-00000000000a"}';
 
 select lives_ok($$ insert into public.settings default values $$, 'settings can be created');
+select is(
+  (select group_order from public.settings), '{}'::jsonb, 'groups have no chosen order at first'
+);
+select throws_ok(
+  $$ update public.settings set group_order = '[1]' $$, '23514', null,
+  'the order of groups is a set of named lists'
+);
 select is(
   (select metrics_view from public.settings), 'carousel', 'metrics show one at a time at first'
 );

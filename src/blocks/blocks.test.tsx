@@ -694,6 +694,103 @@ describe('Blocks', () => {
     })
   })
 
+  describe('views', () => {
+    const urgent = {
+      ...block,
+      id: 'u',
+      title: 'Pay rent',
+      priority_id: 'high',
+      category_ids: ['health'],
+    }
+    const plain = { ...unscheduled, id: 'p', title: 'Sort photos', category_ids: [] }
+    const done = { ...block, id: 'd', title: 'Old job', status: 'completed' }
+
+    beforeEach(() => {
+      blocksData.list.mockResolvedValue([urgent, plain, done])
+    })
+
+    const pick = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+    it('shows cards in groups, leaving finished blocks out unless asked', async () => {
+      await open()
+      await screen.findByText('Pay rent')
+
+      pick('Cards')
+      fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'category' } })
+
+      expect(blocksData.list).toHaveBeenLastCalledWith('latest', 300)
+      const health = within(await screen.findByRole('region', { name: 'Health' }))
+      expect(health.getByRole('button', { name: /Pay rent/ })).toBeInTheDocument()
+      expect(
+        within(screen.getByRole('region', { name: 'No category' })).getByText('Sort photos'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Old job')).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByLabelText('Show finished'))
+      expect(screen.getByText('Old job')).toBeInTheDocument()
+    })
+
+    it('opens a card in the block’s dialog', async () => {
+      blocksData.get.mockResolvedValue(urgent)
+      await open()
+      await screen.findByText('Pay rent')
+      pick('Cards')
+
+      fireEvent.click(await screen.findByRole('button', { name: /Pay rent/ }))
+
+      expect(await screen.findByRole('dialog', { name: 'Edit block' })).toBeInTheDocument()
+    })
+
+    it('gives the board a column for each priority, even an empty one', async () => {
+      await open()
+      await screen.findByText('Pay rent')
+
+      pick('Board')
+
+      expect(await screen.findByRole('region', { name: 'High' })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'None' })).toBeInTheDocument()
+      expect(
+        within(screen.getByRole('region', { name: 'High' })).getByText('Pay rent'),
+      ).toBeInTheDocument()
+    })
+
+    it('finds blocks that are missing a category, priority or schedule', async () => {
+      await open()
+      await screen.findByText('Pay rent')
+
+      pick('Unorganized')
+
+      // Pay rent has all three, so only the bare one is left
+      expect(await screen.findByText('Sort photos')).toBeInTheDocument()
+      expect(screen.queryByText('Pay rent')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByLabelText('No category'))
+      fireEvent.click(screen.getByLabelText('No priority'))
+      fireEvent.click(screen.getByLabelText('No schedule'))
+      expect(await screen.findByText('Every block is organized.')).toBeInTheDocument()
+    })
+
+    it('saves the order chosen for groups', async () => {
+      settingsData.saveSettings.mockResolvedValue(undefined)
+      templatesData.categories.list.mockResolvedValue([
+        label('health', 'Health', 'green'),
+        label('work', 'Work', 'blue'),
+      ])
+      await open()
+      await screen.findByText('Pay rent')
+
+      pick('Cards')
+      fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'category' } })
+      pick('Order groups')
+      fireEvent.click(await screen.findByRole('button', { name: 'Move Work up' }))
+
+      await vi.waitFor(() =>
+        expect(settingsData.saveSettings).toHaveBeenCalledWith({
+          groupOrder: { category: ['work', 'health'] },
+        }),
+      )
+    })
+  })
+
   describe('completion', () => {
     beforeEach(() => blocksData.create.mockResolvedValue(undefined))
 

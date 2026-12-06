@@ -859,6 +859,7 @@ export type Database = {
           completed_display: string
           created_at: string
           default_duration_minutes: number
+          group_order: NonNullable<Json>
           id: string
           metrics_view: string
           skipped_display: string
@@ -874,6 +875,7 @@ export type Database = {
           completed_display?: string
           created_at?: string
           default_duration_minutes?: number
+          group_order?: NonNullable<Json>
           id?: string
           metrics_view?: string
           skipped_display?: string
@@ -888,6 +890,7 @@ export type Database = {
           completed_display?: string
           created_at?: string
           default_duration_minutes?: number
+          group_order?: NonNullable<Json>
           id?: string
           metrics_view?: string
           skipped_display?: string

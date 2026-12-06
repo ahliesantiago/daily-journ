@@ -66,6 +66,9 @@ export type BlockChanges = Partial<
     | 'period'
     | 'frequency_id'
     | 'repeat_until'
+    | 'priority_id'
+    | 'type_id'
+    | 'habit_direction'
     | 'rating'
     | 'rating_of'
     | 'rating_note'
@@ -310,14 +313,14 @@ export const blocks = {
   /** The blocks that can appear on a day */
   listForDay: (day: string): Promise<Block[]> => blocks.listForRange(day, day),
   /** Newest first. Unscheduled blocks are the ones without a date */
-  list: async (filter: BlockFilter): Promise<Block[]> => {
+  list: async (filter: BlockFilter, count = limit): Promise<Block[]> => {
     let query = db()
       .from('blocks')
       .select(withLinks)
       // A habit changed from a date onward is listed once, as it is now
       .is('replaced_by', null)
       .order('created_at', { ascending: false })
-      .limit(limit)
+      .limit(count)
     if (filter === 'unscheduled') query = query.is('start_date', null)
     if (filter === 'completed' || filter === 'cancelled') query = query.eq('status', filter)
 
@@ -406,6 +409,17 @@ export const blocks = {
         .order('created_at', { ascending: false })
         .limit(familyLimit),
     ),
+  /** Gives a block these categories and no others */
+  setCategories: async (id: string, categoryIds: string[]) => {
+    unwrap(await db().from('block_categories').delete().eq('block_id', id))
+    if (categoryIds.length) {
+      unwrap(
+        await db()
+          .from('block_categories')
+          .insert(categoryIds.map((category_id) => ({ block_id: id, category_id }))),
+      )
+    }
+  },
   /** Deletes a block along with everything inside it. `remove` keeps the sub-blocks */
   removeTree: async (id: string) => unwrap(await db().rpc('delete_block_tree', { target: id })),
   update: async (id: string, values: BlockInput) => {
