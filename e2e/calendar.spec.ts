@@ -500,8 +500,12 @@ test('keeps the calendar controls on single rows, and gives the hours most of th
   await signIn(page, `/calendar?date=${day}`, { blocks })
   await expect(page.getByRole('button', { name: /^Dentist/ })).toBeVisible()
 
-  const topOf = async (name: string) =>
-    (await page.getByRole('button', { name, exact: true }).boundingBox())!
+  const topOf = async (name: string) => {
+    const button = page.getByRole('button', { name, exact: true })
+    // A view just switched to may still be arriving
+    await expect(button).toBeVisible()
+    return (await button.boundingBox())!
+  }
   const sameRow = async (names: string[]) => {
     const boxes = await Promise.all(names.map(topOf))
     for (const box of boxes) {

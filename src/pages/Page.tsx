@@ -5,6 +5,7 @@ import type { PageInfo } from './pages'
 export function Page({
   page,
   title = page.title,
+  heading = title,
   above,
   compact,
   children,
@@ -14,6 +15,8 @@ export function Page({
   page: PageInfo
   /** Names the heading when a page has several parts */
   title?: string
+  /** What the heading says, when that differs from the page's name */
+  heading?: string
   /** Shown before the heading, such as a link back */
   above?: ReactNode
   children?: ReactNode
@@ -30,7 +33,7 @@ export function Page({
         )}
       >
         {above}
-        <h1 className="text-lg font-semibold md:text-2xl">{title}</h1>
+        <h1 className="text-lg font-semibold md:text-2xl">{heading}</h1>
       </div>
       {children ?? <p className="text-muted-foreground">Nothing here yet.</p>}
     </div>

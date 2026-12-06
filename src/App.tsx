@@ -3,7 +3,6 @@ import { Navigate, Route, Routes } from 'react-router'
 import { AuthGate } from '@/auth/AuthGate'
 import { ResetPasswordPage } from '@/auth/ResetPasswordPage'
 import { AppLayout } from '@/layout/AppLayout'
-import { DashboardPage } from '@/pages/DashboardPage'
 import { PwaGate } from '@/pwa/PwaGate'
 import { ThemeProvider } from '@/theme/ThemeProvider'
 
@@ -14,6 +13,9 @@ const CalendarPage = lazy(async () => ({
 }))
 const HabitsPage = lazy(async () => ({
   default: (await import('@/habits/HabitsPage')).HabitsPage,
+}))
+const DashboardPage = lazy(async () => ({
+  default: (await import('@/pages/DashboardPage')).DashboardPage,
 }))
 const JournalPage = lazy(async () => ({
   default: (await import('@/journal/JournalPage')).JournalPage,

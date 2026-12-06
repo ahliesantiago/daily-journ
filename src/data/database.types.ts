@@ -860,6 +860,7 @@ export type Database = {
           created_at: string
           default_duration_minutes: number
           id: string
+          metrics_view: string
           skipped_display: string
           subblocks_collapsed: boolean
           theme_color: string
@@ -874,6 +875,7 @@ export type Database = {
           created_at?: string
           default_duration_minutes?: number
           id?: string
+          metrics_view?: string
           skipped_display?: string
           subblocks_collapsed?: boolean
           theme_color?: string
@@ -887,6 +889,7 @@ export type Database = {
           created_at?: string
           default_duration_minutes?: number
           id?: string
+          metrics_view?: string
           skipped_display?: string
           subblocks_collapsed?: boolean
           theme_color?: string

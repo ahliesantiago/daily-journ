@@ -71,7 +71,7 @@ describe('App', () => {
   it('opens a page from the Dashboard grid', async () => {
     await renderSignedIn('/')
 
-    const grid = screen.getByRole('navigation', { name: 'All pages' })
+    const grid = await screen.findByRole('navigation', { name: 'All pages' })
     fireEvent.click(within(grid).getByRole('link', { name: 'Journal' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Journal' })).toBeInTheDocument()
@@ -80,7 +80,7 @@ describe('App', () => {
   it('sends unknown addresses to the Dashboard', async () => {
     await renderSignedIn('/missing')
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('navigation', { name: 'All pages' })).toBeInTheDocument()
   })
 
   it('switches to dark mode and remembers it', async () => {

@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(11);
+select plan(13);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a', 'a@example.com');
 
@@ -10,6 +10,13 @@ set local role authenticated;
 set local "request.jwt.claims" to '{"sub": "00000000-0000-0000-0000-00000000000a"}';
 
 select lives_ok($$ insert into public.settings default values $$, 'settings can be created');
+select is(
+  (select metrics_view from public.settings), 'carousel', 'metrics show one at a time at first'
+);
+select throws_ok(
+  $$ update public.settings set metrics_view = 'list' $$, '23514', null,
+  'metrics show one at a time or as a grid'
+);
 select is(
   (select default_duration_minutes from public.settings), 30, 'blocks last 30 minutes by default'
 );

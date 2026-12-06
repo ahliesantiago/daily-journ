@@ -166,4 +166,14 @@ describe('Settings', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Could not save')
     })
   })
+
+  it('chooses how the Dashboard’s metrics start', async () => {
+    await open()
+
+    fireEvent.click(screen.getByLabelText('A grid of icons'))
+
+    await vi.waitFor(() =>
+      expect(settingsData.saveSettings).toHaveBeenCalledWith({ metricsView: 'grid' }),
+    )
+  })
 })

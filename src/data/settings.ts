@@ -3,6 +3,8 @@ import type { ThemeColor } from '@/theme/theme'
 import { getSupabase } from './supabase'
 
 export type WeekStart = 'monday' | 'sunday'
+/** One metric at a time, or all of their icons */
+export type MetricsView = 'carousel' | 'grid'
 
 export interface Settings {
   defaultDurationMinutes: number
@@ -13,6 +15,8 @@ export interface Settings {
   /** Whether the Daily view starts with sub-blocks tucked into their parent */
   subblocksCollapsed: boolean
   weekStartsOn: WeekStart
+  /** How the Dashboard's metrics panel starts out */
+  metricsView: MetricsView
 }
 
 /** What applies until a setting is changed. The database uses the same values */
@@ -24,6 +28,7 @@ export const defaultSettings: Settings = {
   cancelledDisplay: defaultDisplays.cancelled,
   subblocksCollapsed: true,
   weekStartsOn: 'monday',
+  metricsView: 'carousel',
 }
 
 export const fallbackDuration = defaultSettings.defaultDurationMinutes
@@ -42,6 +47,7 @@ export async function getSettings(): Promise<Settings> {
     cancelledDisplay: data.cancelled_display as Display,
     subblocksCollapsed: data.subblocks_collapsed,
     weekStartsOn: data.week_starts_on as WeekStart,
+    metricsView: (data.metrics_view as MetricsView) ?? defaultSettings.metricsView,
   }
 }
 
@@ -55,6 +61,7 @@ export async function saveSettings(changes: Partial<Settings>) {
     cancelled_display: changes.cancelledDisplay,
     subblocks_collapsed: changes.subblocksCollapsed,
     week_starts_on: changes.weekStartsOn,
+    metrics_view: changes.metricsView,
   }
   // Leaves out what wasn't given, so those keep their saved value
   const defined = Object.fromEntries(

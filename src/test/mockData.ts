@@ -89,6 +89,7 @@ export const settingsData = {
     cancelledDisplay: 'gray_out',
     subblocksCollapsed: true,
     weekStartsOn: 'monday',
+    metricsView: 'carousel',
   },
 }
 
@@ -101,6 +102,7 @@ export const testSettings = {
   cancelledDisplay: 'gray_out',
   subblocksCollapsed: true,
   weekStartsOn: 'monday',
+  metricsView: 'carousel',
 }
 
 /** Stands in for `src/data/suggestions` */

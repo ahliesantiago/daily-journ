@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -40,14 +41,17 @@ export function DailyView({
   onDayChange,
   lists,
   planning,
+  overview,
   switcher,
 }: {
+  /** On the Dashboard: today only, with a way to the Calendar instead of moving between days */
+  overview?: boolean
   /** The buttons that change the view, shown with the controls */
   switcher?: ReactNode
   /** While planning, the list of blocks beside the day takes the place of Unscheduled */
   planning?: Planning
   day: string
-  onDayChange: (day: string) => void
+  onDayChange?: (day: string) => void
   lists: TemplateLists | undefined
 }) {
   const settings = useSettings().data ?? defaultSettings
@@ -117,41 +121,51 @@ export function DailyView({
     <>
       <div className="mb-2 flex flex-wrap items-center gap-1.5 md:mb-3 md:gap-2">
         {switcher}
-        <div className="flex min-w-0 items-center gap-1.5 max-md:flex-1 md:gap-2">
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Previous day"
-            onClick={() => onDayChange(addDays(day, -1))}
-          >
-            <ChevronLeft aria-hidden />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Next day"
-            onClick={() => onDayChange(addDays(day, 1))}
-          >
-            <ChevronRight aria-hidden />
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={day === today}
-            onClick={() => onDayChange(today)}
-          >
-            Today
-          </Button>
-          <Input
-            type="date"
-            aria-label="Go to date"
-            value={day}
-            // Ignores a cleared field, since a day is always shown
-            onChange={(event) => event.target.value && onDayChange(event.target.value)}
-            className="h-8 w-auto min-w-0 flex-1 px-2 md:flex-none md:px-3"
-          />
-        </div>
+        {!overview && (
+          <div className="flex min-w-0 items-center gap-1.5 max-md:flex-1 md:gap-2">
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label="Previous day"
+              onClick={() => onDayChange?.(addDays(day, -1))}
+            >
+              <ChevronLeft aria-hidden />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label="Next day"
+              onClick={() => onDayChange?.(addDays(day, 1))}
+            >
+              <ChevronRight aria-hidden />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={day === today}
+              onClick={() => onDayChange?.(today)}
+            >
+              Today
+            </Button>
+            <Input
+              type="date"
+              aria-label="Go to date"
+              value={day}
+              // Ignores a cleared field, since a day is always shown
+              onChange={(event) => event.target.value && onDayChange?.(event.target.value)}
+              className="h-8 w-auto min-w-0 flex-1 px-2 md:flex-none md:px-3"
+            />
+          </div>
+        )}
         <ViewHeading full={longDay(day)} short={mediumDay(day)} />
+        {overview && (
+          <Link
+            to={`/calendar?view=daily&date=${day}`}
+            className="text-sm text-primary hover:underline"
+          >
+            Open calendar
+          </Link>
+        )}
         {hiddenCount > 0 && (
           <label className="flex items-center gap-2 text-sm max-md:order-last">
             <input
@@ -186,7 +200,15 @@ export function DailyView({
         </p>
       )}
       <div
-        className={cn('md:min-h-0 md:flex-1', planning ? 'flex flex-col gap-4' : 'calendar-layout')}
+        className={cn(
+          'md:min-h-0 md:flex-1',
+          // Beside other panels, the sections go above and below the hours
+          planning
+            ? 'flex flex-col gap-4'
+            : overview
+              ? 'flex min-h-0 flex-1 flex-col gap-2'
+              : 'calendar-layout',
+        )}
       >
         <NoFixedSchedule
           items={unfixed}
@@ -201,7 +223,7 @@ export function DailyView({
         />
         <div
           style={{ gridArea: 'hours' }}
-          className={cn('min-h-0 min-w-0', planning && 'md:flex-1')}
+          className={cn('min-h-0 min-w-0', (planning || overview) && 'md:flex-1')}
         >
           {dayQuery.isPending && <p className="text-muted-foreground">Loading…</p>}
           {dayQuery.isError && <p role="alert">{dayQuery.error.message}</p>}
@@ -210,7 +232,7 @@ export function DailyView({
               // Starts at the right time of day again for each day
               key={day}
               columns={[{ day, items: gridItems, nowMinutes }]}
-              fill={!planning}
+              fill={!planning && !overview}
               onAdd={(startAt) => {
                 if (planning?.placing) planning.onPlace(startAt)
                 else if (lists) setDialog({ mode: 'new', startAt })
