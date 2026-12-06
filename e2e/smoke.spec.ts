@@ -86,3 +86,23 @@ test('fits the Journal page on the screen', async ({ page }) => {
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   }
 })
+
+test('fits the Statistics page on the screen', async ({ page }) => {
+  await signIn(page, '/statistics')
+
+  for (const name of [
+    'Overview',
+    'Habits',
+    'Blocks',
+    'Metrics',
+    'Notes',
+    'Week',
+    'Month',
+    'Year',
+  ]) {
+    const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  }
+  const width = await page.evaluate(() => document.documentElement.scrollWidth)
+  expect(width).toBeLessThanOrEqual(page.viewportSize()!.width)
+})

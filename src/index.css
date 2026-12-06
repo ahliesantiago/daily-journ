@@ -184,3 +184,29 @@
     grid-template-rows: auto minmax(0, 1fr);
   }
 }
+
+/* Chart colors: one hue for what is counted, a blue ramp for amounts, grays around them */
+.viz {
+  --viz-series: #257de0;
+  --viz-grid: #e7e7e7;
+  --viz-axis: #c2c2c2;
+  --viz-none: #efefef;
+  --viz-step-1: #cce3fd;
+  --viz-step-2: #84b9f3;
+  --viz-step-3: #338ced;
+  --viz-step-4: #1b64be;
+  --viz-step-5: #0e3d7e;
+}
+
+.dark .viz {
+  --viz-series: #338ced;
+  --viz-grid: #303030;
+  --viz-axis: #474747;
+  --viz-none: #303030;
+  /* Amounts get lighter as they grow, so the largest stand out on the dark surface */
+  --viz-step-1: #0e3d7e;
+  --viz-step-2: #1757ac;
+  --viz-step-3: #257de0;
+  --viz-step-4: #519ced;
+  --viz-step-5: #9dc8f7;
+}

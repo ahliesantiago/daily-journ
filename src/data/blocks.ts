@@ -284,6 +284,29 @@ export const blocks = {
         .order('created_at', { ascending: false })
         .limit(limit),
     ).map(toBlock),
+  /**
+   * Every block that has a say in the statistics between two days: the ones listed for a
+   * range, and repeating ones with no days of their own, such as a goal per week
+   */
+  listForStats: async (first: string, last: string): Promise<Block[]> => {
+    const [ranged, repeating] = await Promise.all([
+      blocks.listForRange(first, last),
+      withDays(first, last)
+        .neq('recurrence_kind', 'none')
+        .or(`start_date.is.null,start_date.lte.${last}`)
+        .or(`repeat_until.is.null,repeat_until.gte.${first}`),
+    ])
+    const found = new Map(ranged.map((block) => [block.id, block]))
+    for (const row of unwrapList(repeating)) if (!found.has(row.id)) found.set(row.id, toBlock(row))
+    return [...found.values()]
+  },
+  /** The day the oldest block was made, for statistics over all time */
+  earliest: async (): Promise<string | null> => {
+    const [oldest] = unwrapList(
+      await db().from('blocks').select('created_at').order('created_at').limit(1),
+    )
+    return oldest ? oldest.created_at.slice(0, 10) : null
+  },
   /** The blocks that can appear on a day */
   listForDay: (day: string): Promise<Block[]> => blocks.listForRange(day, day),
   /** Newest first. Unscheduled blocks are the ones without a date */

@@ -112,6 +112,28 @@ function addedOnDay(block: Block, day: string, defaultDuration: number): Placeme
   })
 }
 
+/**
+ * A repeat rule remembers the days it has worked out, so it is kept for the next time a
+ * day is asked about. Statistics ask about hundreds of days in a row
+ */
+const rules = new Map<string, RRule>()
+
+function ruleFor(text: string, start: Date, until: string | null) {
+  const key = `${text}|${start.getTime()}|${until ?? ''}`
+  let rule = rules.get(key)
+  if (!rule) {
+    // Rules that are no longer asked about shouldn't pile up
+    if (rules.size > 500) rules.clear()
+    rule = new RRule({
+      ...RRule.parseString(text),
+      dtstart: start,
+      until: until ? clock(until, '23:59') : null,
+    })
+    rules.set(key, rule)
+  }
+  return rule
+}
+
 /** Where a block lands on a day. Repeating blocks can land more than once. Often not at all */
 export function placementsOnDay(block: Block, day: string, defaultDuration: number): Placement[] {
   const found = [
@@ -219,11 +241,7 @@ function ownPlacements(block: Block, day: string, defaultDuration: number): Plac
       ...changed.map((row) => (overridesOf(row)?.days ?? 0) * dayLength),
     )
     try {
-      const rule = new RRule({
-        ...RRule.parseString(block.recurrence_rule!),
-        dtstart: start,
-        until: block.repeat_until ? clock(block.repeat_until, '23:59') : null,
-      })
+      const rule = ruleFor(block.recurrence_rule!, start, block.repeat_until)
       // Starts from before the day count too, when the block lasts into it
       starts = rule.between(new Date(dayStart.getTime() - longest), dayEnd, true)
     } catch {

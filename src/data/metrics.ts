@@ -10,6 +10,16 @@ const db = () => getSupabase()
 export const metricEntries = {
   listForDay: async (day: string): Promise<MetricEntry[]> =>
     unwrapList(await db().from('metric_entries').select('*').eq('logged_on', day)),
+  /** Everything recorded between two days */
+  between: async (first: string, last: string): Promise<MetricEntry[]> =>
+    unwrapList(
+      await db()
+        .from('metric_entries')
+        .select('*')
+        .gte('logged_on', first)
+        .lte('logged_on', last)
+        .order('logged_on'),
+    ),
   save: async (metricId: string, day: string, value: number, note: string) =>
     unwrap(
       await db()

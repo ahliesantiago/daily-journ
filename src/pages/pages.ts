@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  ChartColumn,
   House,
   LayoutList,
   ListChecks,
@@ -52,6 +53,12 @@ export const journal: PageInfo = {
   icon: NotebookPen,
 }
 
+export const statistics: PageInfo = {
+  path: '/statistics',
+  title: 'Statistics',
+  icon: ChartColumn,
+}
+
 export const templates: PageInfo = {
   path: '/templates',
   title: 'Templates',
@@ -65,4 +72,14 @@ export const settings: PageInfo = {
 }
 
 /** In navigation order */
-export const pages = [dashboard, blocks, calendar, planning, habits, journal, templates, settings]
+export const pages = [
+  dashboard,
+  blocks,
+  calendar,
+  planning,
+  habits,
+  journal,
+  statistics,
+  templates,
+  settings,
+]

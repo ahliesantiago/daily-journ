@@ -48,6 +48,8 @@ export const blocksData = {
   listForDay: vi.fn(),
   listForRange: vi.fn(),
   listFloating: vi.fn(),
+  listForStats: vi.fn(),
+  earliest: vi.fn(),
   removeDay: vi.fn(),
   versions: vi.fn(),
   hasRecords: vi.fn(),
@@ -128,7 +130,7 @@ export const schedulesData = {
 
 /** Stands in for `src/data/metrics` */
 export const metricsData = {
-  metricEntries: { listForDay: vi.fn(), save: vi.fn(), remove: vi.fn() },
+  metricEntries: { listForDay: vi.fn(), between: vi.fn(), save: vi.fn(), remove: vi.fn() },
 }
 
 /** Stands in for `src/data/journal` */
