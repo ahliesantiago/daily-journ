@@ -24,9 +24,17 @@ import { useRecording } from './useRecording'
  * The habits of a day, with their counts and sub-habits. It keeps to itself, so the
  * Habits page and the Journal can both show it
  */
-export function HabitsList({ lists }: { lists: TemplateLists }) {
+export function HabitsList({
+  lists,
+  day: shared,
+}: {
+  lists: TemplateLists
+  /** The day to show, when the page around it chooses one. Otherwise it has its own controls */
+  day?: string
+}) {
   const today = toDay(new Date())
-  const [day, setDay] = useState(today)
+  const [own, setDay] = useState(today)
+  const day = shared ?? own
   const settings = useSettings().data ?? defaultSettings
   const habitType = habitTypeOf(lists.types)
   const habits = useQuery({
@@ -131,35 +139,39 @@ export function HabitsList({ lists }: { lists: TemplateLists }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Previous day"
-          onClick={() => setDay(addDays(day, -1))}
-        >
-          <ChevronLeft aria-hidden />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Next day"
-          onClick={() => setDay(addDays(day, 1))}
-        >
-          <ChevronRight aria-hidden />
-        </Button>
-        <Button variant="outline" disabled={day === today} onClick={() => setDay(today)}>
-          Today
-        </Button>
-        <Input
-          type="date"
-          aria-label="Habits on"
-          value={day}
-          onChange={(event) => event.target.value && setDay(event.target.value)}
-          className="w-auto min-w-0"
-        />
-      </div>
-      <h2 className="text-lg font-medium">{longDay(day)}</h2>
+      {!shared && (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Previous day"
+              onClick={() => setDay(addDays(day, -1))}
+            >
+              <ChevronLeft aria-hidden />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Next day"
+              onClick={() => setDay(addDays(day, 1))}
+            >
+              <ChevronRight aria-hidden />
+            </Button>
+            <Button variant="outline" disabled={day === today} onClick={() => setDay(today)}>
+              Today
+            </Button>
+            <Input
+              type="date"
+              aria-label="Habits on"
+              value={day}
+              onChange={(event) => event.target.value && setDay(event.target.value)}
+              className="w-auto min-w-0"
+            />
+          </div>
+          <h2 className="text-lg font-medium">{longDay(day)}</h2>
+        </>
+      )}
       {(error || completion.error) && (
         <p role="alert" className="text-sm text-destructive">
           {error || completion.error}

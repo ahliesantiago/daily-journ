@@ -11,6 +11,7 @@ import {
   signOut,
   verifyPassword,
 } from '@/data/account'
+import { clearDrafts } from '@/journal/drafts'
 import { useSession } from './authContext'
 import { emailSchema, passwordSchema, profileSchema } from './schemas'
 
@@ -131,7 +132,13 @@ export function AccountSection() {
         <Button variant="outline" onClick={() => void sendResetLink()}>
           Forgot your password? Email a reset link
         </Button>
-        <Button variant="outline" onClick={() => void signOut()}>
+        <Button
+          variant="outline"
+          onClick={() => {
+            clearDrafts()
+            void signOut()
+          }}
+        >
           Sign out
         </Button>
       </div>

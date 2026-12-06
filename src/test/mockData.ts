@@ -128,3 +128,14 @@ export const schedulesData = {
 export const metricsData = {
   metricEntries: { listForDay: vi.fn(), save: vi.fn(), remove: vi.fn() },
 }
+
+/** Stands in for `src/data/journal` */
+export const journalData = {
+  journalEntries: {
+    get: vi.fn(),
+    latest: vi.fn(),
+    between: vi.fn(),
+    save: vi.fn(),
+    remove: vi.fn(),
+  },
+}

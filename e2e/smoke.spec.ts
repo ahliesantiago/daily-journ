@@ -81,8 +81,8 @@ test('fits the Habits page on the screen', async ({ page }) => {
 test('fits the Journal page on the screen', async ({ page }) => {
   await signIn(page, '/journal')
 
-  for (const name of ['Previous day', 'Next day', 'Today']) {
-    const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!
+  for (const name of ['Day', 'List', 'Calendar', 'Previous day', 'Next day', 'Today']) {
+    const box = (await page.getByRole('button', { name, exact: true }).first().boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   }
 })
