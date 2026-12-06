@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { BlockDialog, type BlockDialogState } from '@/calendar/BlockDialog'
-import { toDay } from '@/calendar/dates'
+import { addDays, toDay } from '@/calendar/dates'
 import { openBlock } from '@/calendar/openBlock'
 import { Button } from '@/components/ui/button'
 import { blocks, type Block, type BlockFilter } from '@/data/blocks'
@@ -19,9 +19,13 @@ import { Loaded } from '@/templates/Loaded'
 import { BlockItems } from './BlockItems'
 import { BoardView } from './BoardView'
 import { CardsView } from './CardsView'
+import { GanttView } from './GanttView'
+import { ganttDays, ganttStart } from './ganttWindow'
 import { GroupOrder } from './GroupOrder'
 import { groupBlocks, groupings, missingOf, type GroupBy, type Missing } from './grouping'
+import { MatrixView } from './MatrixView'
 import { NewBlock } from './NewBlock'
+import { TimelineView } from './TimelineView'
 import { useTemplateLists } from './useTemplateLists'
 
 type Filter = BlockFilter | 'unorganized'
@@ -38,6 +42,9 @@ const views = [
   { value: 'list', label: 'List' },
   { value: 'cards', label: 'Cards' },
   { value: 'board', label: 'Board' },
+  { value: 'matrix', label: 'Matrix' },
+  { value: 'gantt', label: 'Gantt' },
+  { value: 'timeline', label: 'Timeline' },
 ] as const
 
 type View = (typeof views)[number]['value']
@@ -70,24 +77,41 @@ export function BlocksPage() {
   const [showFinished, setShowFinished] = useState(false)
   const [missing, setMissing] = useState<Missing[]>(['category', 'priority', 'schedule'])
   const [adding, setAdding] = useState(false)
+  const [chartStart, setChartStart] = useState<string | null>(null)
   const [dialog, setDialog] = useState<BlockDialogState | null>(null)
   const [error, setError] = useState('')
   const queryClient = useQueryClient()
-  const settings = useSettings().data ?? defaultSettings
+  const saved = useSettings().data
+  // Settings saved before a newer setting existed don't have it yet
+  const settings = saved ? { ...defaultSettings, ...saved } : defaultSettings
   const { ready: lists, error: listsError } = useTemplateLists()
 
   // The board has columns, so it always has something to group by
   const grouping: GroupBy = view === 'board' && by === 'none' ? 'priority' : by
+  // These views show blocks by date, so the filters of the lists don't apply to them
+  const byDate = view === 'matrix' || view === 'gantt' || view === 'timeline'
   const fetched: BlockFilter = filter === 'unorganized' ? 'latest' : filter
   const plain = view === 'list' && grouping === 'none'
   const count = plain ? undefined : viewCount
   const query = useQuery({
     queryKey: ['blocks', fetched, count ?? 'usual'],
     queryFn: () => (count ? blocks.list(fetched, count) : blocks.list(fetched)),
+    enabled: view !== 'gantt' && view !== 'timeline',
+  })
+  const today = toDay(new Date())
+  const first = chartStart ?? ganttStart(today, settings.weekStartsOn)
+  const dated = useQuery({
+    queryKey: ['blocks', 'dated', today, showFinished],
+    queryFn: () => blocks.listDated(today, showFinished),
+    enabled: view === 'timeline',
+  })
+  const span = useQuery({
+    queryKey: ['blocks', 'range', first, addDays(first, ganttDays - 1)],
+    queryFn: () => blocks.listForRange(first, addDays(first, ganttDays - 1)),
+    enabled: view === 'gantt',
   })
   const defaultDuration = settings.defaultDurationMinutes || fallbackDuration
   const order = settings.groupOrder ?? {}
-  const today = toDay(new Date())
 
   async function open(block: Block) {
     setError('')
@@ -131,7 +155,7 @@ export function BlocksPage() {
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
-            {filters.map(({ value, label }) => (
+            {(byDate ? [] : filters).map(({ value, label }) => (
               <Button
                 key={value}
                 variant={filter === value ? 'default' : 'outline'}
@@ -163,34 +187,40 @@ export function BlocksPage() {
               </Button>
             ))}
           </div>
-          <label htmlFor="group-by" className="sr-only">
-            Group by
-          </label>
-          <select
-            id="group-by"
-            value={grouping}
-            onChange={(event) => setBy(event.target.value as GroupBy)}
-            className={selectClass}
-          >
-            {groupings
-              .filter((item) => view !== 'board' || item.value !== 'none')
-              .map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.value === 'none' ? item.label : `Group by ${item.label.toLowerCase()}`}
-                </option>
-              ))}
-          </select>
-          {grouping !== 'none' && (
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-pressed={ordering}
-              onClick={() => setOrdering(!ordering)}
-            >
-              Order groups
-            </Button>
+          {view !== 'matrix' && (
+            <>
+              <label htmlFor="group-by" className="sr-only">
+                Group by
+              </label>
+              <select
+                id="group-by"
+                value={grouping}
+                onChange={(event) => setBy(event.target.value as GroupBy)}
+                className={selectClass}
+              >
+                {groupings
+                  .filter((item) => view !== 'board' || item.value !== 'none')
+                  .map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.value === 'none' ? item.label : `Group by ${item.label.toLowerCase()}`}
+                    </option>
+                  ))}
+              </select>
+              {grouping !== 'none' && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-pressed={ordering}
+                  onClick={() => setOrdering(!ordering)}
+                >
+                  Order groups
+                </Button>
+              )}
+            </>
           )}
-          {filter === 'latest' && !plain && (
+          {((filter === 'latest' && !plain && !byDate) ||
+            view === 'gantt' ||
+            view === 'timeline') && (
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -200,7 +230,7 @@ export function BlocksPage() {
               Show finished
             </label>
           )}
-          {filter === 'unorganized' && (
+          {filter === 'unorganized' && !byDate && (
             <fieldset className="flex flex-wrap items-center gap-3 text-sm">
               <legend className="sr-only">Missing</legend>
               {(Object.keys(missingLabels) as Missing[]).map((reason) => (
@@ -229,53 +259,102 @@ export function BlocksPage() {
             <NewBlock title="block" lists={lists} onClose={() => setAdding(false)} />
           </div>
         )}
-        {ordering && lists && grouping !== 'none' && (
+        {ordering && lists && grouping !== 'none' && view !== 'matrix' && (
           <GroupOrder
             by={grouping}
             groups={groupBlocks([], grouping, lists, order, true)}
             onChange={(ids) => void reorder(ids)}
           />
         )}
-        <Loaded query={query}>
-          {(all) => {
-            const items = shown(all)
-            if (items.length === 0) {
-              return <p className="text-muted-foreground">{emptyMessages[filter]}</p>
-            }
-            if (!lists) return <p className="text-muted-foreground">Loading…</p>
-            const groups = groupBlocks(items, grouping, lists, order, view === 'board')
-            if (view === 'board') {
+        {view === 'gantt' && lists && (
+          <Loaded query={span}>
+            {(all) => (
+              <GanttView
+                items={all.filter(
+                  (block) =>
+                    block.recurrence_kind === 'none' &&
+                    (showFinished ||
+                      (block.status !== 'completed' && block.status !== 'cancelled')),
+                )}
+                by={grouping}
+                lists={lists}
+                first={first}
+                today={today}
+                onMove={(days) => setChartStart(addDays(first, days))}
+                onOpen={(block) => void open(block)}
+              />
+            )}
+          </Loaded>
+        )}
+        {view === 'timeline' && lists && (
+          <Loaded query={dated}>
+            {(all) => (
+              <TimelineView
+                items={all.filter((block) => !block.is_event || showFinished)}
+                by={grouping}
+                lists={lists}
+                today={today}
+                onOpen={(block) => void open(block)}
+              />
+            )}
+          </Loaded>
+        )}
+        {view !== 'gantt' && view !== 'timeline' && (
+          <Loaded query={query}>
+            {(all) => {
+              const items = shown(all)
+              if (items.length === 0) {
+                return <p className="text-muted-foreground">{emptyMessages[filter]}</p>
+              }
+              if (!lists) return <p className="text-muted-foreground">Loading…</p>
+              const groups = groupBlocks(items, grouping, lists, order, view === 'board')
+              if (view === 'board') {
+                return (
+                  <BoardView
+                    groups={groups}
+                    by={grouping}
+                    lists={lists}
+                    onOpen={(block) => void open(block)}
+                    onMoved={() => queryClient.invalidateQueries({ queryKey: ['blocks'] })}
+                  />
+                )
+              }
+              if (view === 'matrix') {
+                return (
+                  <MatrixView
+                    items={items}
+                    lists={lists}
+                    today={today}
+                    rules={{
+                      important: settings.matrixImportant,
+                      urgentDays: settings.matrixUrgentDays,
+                    }}
+                    onOpen={(block) => void open(block)}
+                  />
+                )
+              }
+              if (view === 'cards') {
+                return (
+                  <CardsView groups={groups} lists={lists} onOpen={(block) => void open(block)} />
+                )
+              }
               return (
-                <BoardView
-                  groups={groups}
-                  by={grouping}
-                  lists={lists}
-                  onOpen={(block) => void open(block)}
-                  onMoved={() => queryClient.invalidateQueries({ queryKey: ['blocks'] })}
-                />
+                <div className="flex max-w-2xl flex-col gap-5">
+                  {groups.map((group) => (
+                    <section key={group.key} aria-label={group.label}>
+                      {groups.length > 1 && (
+                        <h2 className="mb-2 text-sm font-medium text-muted-foreground">
+                          {group.label} <span className="font-normal">({group.items.length})</span>
+                        </h2>
+                      )}
+                      <BlockItems items={group.items} lists={lists} />
+                    </section>
+                  ))}
+                </div>
               )
-            }
-            if (view === 'cards') {
-              return (
-                <CardsView groups={groups} lists={lists} onOpen={(block) => void open(block)} />
-              )
-            }
-            return (
-              <div className="flex max-w-2xl flex-col gap-5">
-                {groups.map((group) => (
-                  <section key={group.key} aria-label={group.label}>
-                    {groups.length > 1 && (
-                      <h2 className="mb-2 text-sm font-medium text-muted-foreground">
-                        {group.label} <span className="font-normal">({group.items.length})</span>
-                      </h2>
-                    )}
-                    <BlockItems items={group.items} lists={lists} />
-                  </section>
-                ))}
-              </div>
-            )
-          }}
-        </Loaded>
+            }}
+          </Loaded>
+        )}
       </div>
       <BlockDialog
         state={dialog}

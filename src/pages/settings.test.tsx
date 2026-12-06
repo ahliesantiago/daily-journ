@@ -1,11 +1,12 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { account, settingsData, testSettings } from '../test/mockData'
+import { account, settingsData, templatesData, testSettings } from '../test/mockData'
 import { lightDevice, renderApp, session } from '../test/renderApp'
 
 vi.mock('@/data/account', async () => (await import('../test/mockData')).account)
 vi.mock('@/data/supabase', async () => (await import('../test/mockData')).database)
 vi.mock('@/data/settings', async () => (await import('../test/mockData')).settingsData)
+vi.mock('@/data/templates', async () => (await import('../test/mockData')).templatesData)
 
 describe('Settings', () => {
   beforeEach(() => {
@@ -20,6 +21,9 @@ describe('Settings', () => {
     account.getProfile.mockResolvedValue({ name: 'Sam', username: 'sam' })
     settingsData.getSettings.mockResolvedValue(testSettings)
     settingsData.saveSettings.mockResolvedValue(undefined)
+    for (const list of ['tags', 'categories', 'types', 'priorities', 'frequencies'] as const) {
+      templatesData[list].list.mockResolvedValue([])
+    }
   })
 
   async function open() {
@@ -174,6 +178,34 @@ describe('Settings', () => {
 
     await vi.waitFor(() =>
       expect(settingsData.saveSettings).toHaveBeenCalledWith({ metricsView: 'grid' }),
+    )
+  })
+
+  it('chooses what the matrix counts as important and urgent', async () => {
+    templatesData.priorities.list.mockResolvedValue([
+      { id: 'high', name: 'High', position: 1, is_none: false },
+      { id: 'med', name: 'Medium', position: 2, is_none: false },
+      { id: 'low', name: 'Low', position: 3, is_none: false },
+      { id: 'none', name: 'None', position: 4, is_none: true },
+    ])
+    await open()
+
+    // The first two start out important
+    expect(await screen.findByLabelText('Medium')).toBeChecked()
+    expect(screen.getByLabelText('Low')).not.toBeChecked()
+    fireEvent.click(screen.getByLabelText('Low'))
+    await vi.waitFor(() =>
+      expect(settingsData.saveSettings).toHaveBeenCalledWith({
+        matrixImportant: expect.arrayContaining(['high', 'med', 'low']),
+      }),
+    )
+
+    fireEvent.change(screen.getByLabelText('Urgent when dated within (days)'), {
+      target: { value: '5' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save days' }))
+    await vi.waitFor(() =>
+      expect(settingsData.saveSettings).toHaveBeenCalledWith({ matrixUrgentDays: 5 }),
     )
   })
 })

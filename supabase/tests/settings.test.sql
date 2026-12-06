@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(15);
+select plan(18);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a', 'a@example.com');
 
@@ -10,6 +10,17 @@ set local role authenticated;
 set local "request.jwt.claims" to '{"sub": "00000000-0000-0000-0000-00000000000a"}';
 
 select lives_ok($$ insert into public.settings default values $$, 'settings can be created');
+select is(
+  (select matrix_urgent_days from public.settings), 2::smallint, 'a block is urgent within 2 days'
+);
+select is(
+  (select matrix_important_priorities from public.settings), null::uuid[],
+  'and the first two priorities are important, until chosen'
+);
+select throws_ok(
+  $$ update public.settings set matrix_urgent_days = 100 $$, '23514', null,
+  'urgent can reach up to 60 days ahead'
+);
 select is(
   (select group_order from public.settings), '{}'::jsonb, 'groups have no chosen order at first'
 );

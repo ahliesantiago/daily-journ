@@ -25,6 +25,10 @@ export interface Settings {
   metricsView: MetricsView
   /** The order groups of blocks are shown in */
   groupOrder: GroupOrder
+  /** Priorities the matrix counts as important. Null: the first two, by their order */
+  matrixImportant: string[] | null
+  /** The matrix counts a block dated within this many days, or earlier, as urgent */
+  matrixUrgentDays: number
 }
 
 /** What applies until a setting is changed. The database uses the same values */
@@ -38,6 +42,8 @@ export const defaultSettings: Settings = {
   weekStartsOn: 'monday',
   metricsView: 'carousel',
   groupOrder: {},
+  matrixImportant: null,
+  matrixUrgentDays: 2,
 }
 
 export const fallbackDuration = defaultSettings.defaultDurationMinutes
@@ -58,6 +64,8 @@ export async function getSettings(): Promise<Settings> {
     weekStartsOn: data.week_starts_on as WeekStart,
     metricsView: (data.metrics_view as MetricsView) ?? defaultSettings.metricsView,
     groupOrder: (data.group_order as GroupOrder | null) ?? {},
+    matrixImportant: data.matrix_important_priorities ?? null,
+    matrixUrgentDays: data.matrix_urgent_days ?? defaultSettings.matrixUrgentDays,
   }
 }
 
@@ -73,6 +81,8 @@ export async function saveSettings(changes: Partial<Settings>) {
     week_starts_on: changes.weekStartsOn,
     metrics_view: changes.metricsView,
     group_order: changes.groupOrder,
+    matrix_important_priorities: changes.matrixImportant,
+    matrix_urgent_days: changes.matrixUrgentDays,
   }
   // Leaves out what wasn't given, so those keep their saved value
   const defined = Object.fromEntries(

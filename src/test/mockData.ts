@@ -52,6 +52,7 @@ export const blocksData = {
   earliest: vi.fn(),
   removeDay: vi.fn(),
   setCategories: vi.fn(),
+  listDated: vi.fn(),
   versions: vi.fn(),
   hasRecords: vi.fn(),
   removeHabit: vi.fn(),
@@ -94,6 +95,8 @@ export const settingsData = {
     weekStartsOn: 'monday',
     metricsView: 'carousel',
     groupOrder: {},
+    matrixImportant: null,
+    matrixUrgentDays: 2,
   },
 }
 
@@ -108,6 +111,8 @@ export const testSettings = {
   weekStartsOn: 'monday',
   metricsView: 'carousel',
   groupOrder: {},
+  matrixImportant: null,
+  matrixUrgentDays: 2,
 }
 
 /** Stands in for `src/data/suggestions` */

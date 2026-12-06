@@ -861,6 +861,8 @@ export type Database = {
           default_duration_minutes: number
           group_order: NonNullable<Json>
           id: string
+          matrix_important_priorities: string[] | null
+          matrix_urgent_days: number
           metrics_view: string
           skipped_display: string
           subblocks_collapsed: boolean
@@ -877,6 +879,8 @@ export type Database = {
           default_duration_minutes?: number
           group_order?: NonNullable<Json>
           id?: string
+          matrix_important_priorities?: string[] | null
+          matrix_urgent_days?: number
           metrics_view?: string
           skipped_display?: string
           subblocks_collapsed?: boolean
@@ -892,6 +896,8 @@ export type Database = {
           default_duration_minutes?: number
           group_order?: NonNullable<Json>
           id?: string
+          matrix_important_priorities?: string[] | null
+          matrix_urgent_days?: number
           metrics_view?: string
           skipped_display?: string
           subblocks_collapsed?: boolean

@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { toDay } from '@/calendar/dates'
 import {
   account,
   blocksData,
@@ -767,6 +768,69 @@ describe('Blocks', () => {
       fireEvent.click(screen.getByLabelText('No priority'))
       fireEvent.click(screen.getByLabelText('No schedule'))
       expect(await screen.findByText('Every block is organized.')).toBeInTheDocument()
+    })
+
+    it('sorts open blocks into the matrix by priority and date', async () => {
+      const today = new Date()
+      const on = (days: number) => {
+        const date = new Date(today)
+        date.setDate(date.getDate() + days)
+        return date.toISOString().slice(0, 10)
+      }
+      blocksData.list.mockResolvedValue([
+        { ...urgent, start_date: on(1), end_date: on(1) },
+        { ...urgent, id: 'p2', title: 'Plan holiday', start_date: on(30), end_date: on(30) },
+        { ...plain, id: 'q', title: 'Reply to email', priority_id: 'none', start_date: on(0) },
+        { ...plain, id: 'l', title: 'Sort photos' },
+        done,
+      ])
+      await open()
+      await screen.findByText('Pay rent')
+
+      pick('Matrix')
+
+      const section = (name: string) => within(screen.getByRole('region', { name }))
+      expect(await screen.findByRole('region', { name: 'Do first' })).toBeInTheDocument()
+      expect(section('Do first').getByText('Pay rent')).toBeInTheDocument()
+      expect(section('Plan').getByText('Plan holiday')).toBeInTheDocument()
+      expect(section('Quick or hand off').getByText('Reply to email')).toBeInTheDocument()
+      expect(section('Later').getByText('Sort photos')).toBeInTheDocument()
+      expect(screen.queryByText('Old job')).not.toBeInTheDocument()
+    })
+
+    it('lists dated blocks by day on the timeline, labeled with their group', async () => {
+      blocksData.listDated.mockResolvedValue([
+        { ...urgent, start_date: '2030-03-04' },
+        { ...block, id: 'x', title: 'Dentist', start_date: '2030-03-06' },
+      ])
+      await open()
+      await screen.findByText('Pay rent')
+
+      pick('Timeline')
+      fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'category' } })
+
+      expect(await screen.findByText('Pay rent')).toBeInTheDocument()
+      const days = screen.getAllByRole('region').map((item) => item.getAttribute('aria-label'))
+      expect(days.findIndex((name) => name?.includes('March 4'))).toBeGreaterThanOrEqual(0)
+      expect(days.findIndex((name) => name?.includes('March 4'))).toBeLessThan(
+        days.findIndex((name) => name?.includes('March 6')),
+      )
+      expect(blocksData.listDated).toHaveBeenCalled()
+      expect(screen.getAllByText('Health').length).toBeGreaterThan(0)
+    })
+
+    it('draws bars for dated blocks on the Gantt chart, and opens one', async () => {
+      blocksData.get.mockResolvedValue(urgent)
+      blocksData.listForRange.mockResolvedValue([
+        { ...urgent, start_date: toDay(new Date()), end_date: toDay(new Date()) },
+      ])
+      await open()
+      await screen.findByText('Pay rent')
+
+      pick('Gantt')
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Pay rent on the chart' }))
+      expect(await screen.findByRole('dialog', { name: 'Edit block' })).toBeInTheDocument()
     })
 
     it('saves the order chosen for groups', async () => {

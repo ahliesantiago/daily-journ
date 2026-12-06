@@ -409,6 +409,21 @@ export const blocks = {
         .order('created_at', { ascending: false })
         .limit(familyLimit),
     ),
+  /**
+   * One-time blocks with a date: those still open from before today, and all from today on.
+   * With `finished`, completed and cancelled ones too
+   */
+  listDated: async (today: string, finished: boolean): Promise<Block[]> => {
+    const dated = () => {
+      const query = db().from('blocks').select(withLinks).eq('recurrence_kind', 'none')
+      return finished ? query : query.is('status', null)
+    }
+    const [overdue, coming] = await Promise.all([
+      dated().lt('start_date', today).order('start_date', { ascending: false }).limit(100),
+      dated().gte('start_date', today).order('start_date').limit(400),
+    ])
+    return [...unwrapList(overdue).reverse(), ...unwrapList(coming)].map(toBlock)
+  },
   /** Gives a block these categories and no others */
   setCategories: async (id: string, categoryIds: string[]) => {
     unwrap(await db().from('block_categories').delete().eq('block_id', id))
