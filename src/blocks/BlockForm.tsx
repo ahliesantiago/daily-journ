@@ -8,8 +8,8 @@ import { colorClass } from '@/templates/colors'
 import { EditorForm, Field } from '@/templates/fields'
 import { parse } from '@/templates/helpers'
 import { CompletionFields, type CompletionDraft } from './CompletionFields'
-import { addMinutes, join, minutesBetween, split } from './datetime'
-import { formatTime } from './format'
+import { addDays, daysBetween } from '@/calendar/dates'
+import { addMinutes, minutesBetween, split } from './datetime'
 import { draftFrom, resolveMonthDay, resolveWeekdays } from './recurrence'
 import { RecurrenceFields } from './RecurrenceFields'
 import { TitleInput } from './TitleInput'
@@ -73,6 +73,7 @@ function Row({ children }: { children: ReactNode }) {
 /** The form for adding or changing a block. Opens empty without a `block` */
 export function BlockForm({
   block,
+  startFrom,
   startAt,
   lists,
   defaultDuration,
@@ -88,6 +89,8 @@ export function BlockForm({
   /** For a sub-block of one day of its parent, which can be one-time even as a habit */
   onceOnly?: boolean
   block?: Block
+  /** For a new block that starts as a copy of another: what it copies. Nothing is saved yet */
+  startFrom?: Block
   /** The type a new block begins as. Without one, the first in the list */
   typeId?: string
   /**
@@ -104,90 +107,112 @@ export function BlockForm({
   onCancel?: () => void
 }) {
   const id = useId()
+  // What the fields start with: the block being changed, or the one being copied
+  const source = block ?? startFrom
   const noPriority = lists.priorities.find((priority) => priority.is_none)
 
-  const [title, setTitle] = useState(block?.title ?? '')
-  const [typeId, setTypeId] = useState(block?.type_id ?? startingType ?? lists.types[0]?.id ?? '')
-  const [habitDirection, setHabitDirection] = useState(block?.habit_direction ?? 'positive')
-  const [priorityId, setPriorityId] = useState(block?.priority_id ?? noPriority?.id ?? '')
-  // A block with a date but no time takes part of the day, not a set time
-  const dateOnly = !block && startAt?.length === 10
-  const [noTime, setNoTime] = useState(dateOnly || Boolean(block?.start_date && !block.start_time))
-  // A postponed block has times but no date. They are kept until it gets a new start
-  const [kept, setKept] = useState(
-    block && !block.start_date && block.start_time
-      ? { start: block.start_time.slice(0, 5), end: block.end_time?.slice(0, 5) ?? '' }
-      : null,
+  const [title, setTitle] = useState(source?.title ?? '')
+  const [typeId, setTypeId] = useState(source?.type_id ?? startingType ?? lists.types[0]?.id ?? '')
+  const [habitDirection, setHabitDirection] = useState(source?.habit_direction ?? 'positive')
+  const [priorityId, setPriorityId] = useState(source?.priority_id ?? noPriority?.id ?? '')
+  // A date without a time takes part of the day, not a set time. A time without a date
+  // belongs to a postponed block, which keeps its time until it gets a new date
+  const [startDate, setStartDate] = useState(
+    source ? (source.start_date ?? '') : split(startAt ?? '').date,
   )
-  const [start, setStart] = useState(
-    block ? join(block.start_date, block.start_time) : (startAt ?? ''),
+  const [startTime, setStartTime] = useState(
+    source ? (source.start_time?.slice(0, 5) ?? '') : split(startAt ?? '').time,
   )
-  const [end, setEnd] = useState(
-    block
-      ? join(block.end_date ?? (block.end_time ? block.start_date : null), block.end_time)
-      : startAt && !dateOnly
-        ? addMinutes(startAt, defaultDuration)
+  // Empty means the same day as the start
+  const [endDate, setEndDate] = useState(
+    source
+      ? source.end_date && source.end_date !== source.start_date
+        ? source.end_date
+        : ''
+      : startAt && startAt.length > 10
+        ? split(addMinutes(startAt, defaultDuration)).date === split(startAt).date
+          ? ''
+          : split(addMinutes(startAt, defaultDuration)).date
+        : '',
+  )
+  const [endTime, setEndTime] = useState(
+    source
+      ? (source.end_time?.slice(0, 5) ?? '')
+      : startAt && startAt.length > 10
+        ? split(addMinutes(startAt, defaultDuration)).time
         : '',
   )
   // The last complete start. Moving the start moves the end by the same amount
-  const lastStart = useRef(noTime ? '' : start)
-  const [description, setDescription] = useState(block?.description ?? '')
-  const [recurrence, setRecurrence] = useState(() => draftFrom(block))
+  const lastStart = useRef(startDate && startTime ? `${startDate}T${startTime}` : '')
+  const [description, setDescription] = useState(source?.description ?? '')
+  const [recurrence, setRecurrence] = useState(() => draftFrom(source))
   const [completion, setCompletion] = useState<CompletionDraft>({
-    kind: block?.completion_kind === 'goal' ? 'goal' : 'simple',
-    amount: block?.goal_amount == null ? '' : String(block.goal_amount),
-    unit: block?.goal_unit ?? '',
+    kind: source?.completion_kind === 'goal' ? 'goal' : 'simple',
+    amount: source?.goal_amount == null ? '' : String(source.goal_amount),
+    unit: source?.goal_unit ?? '',
   })
-  const [askRating, setAskRating] = useState(Boolean(block?.ask_rating))
-  const [ratingScaleId, setRatingScaleId] = useState(block?.rating_scale_id ?? '')
-  const [tagIds, setTagIds] = useState(block?.tag_ids ?? [])
-  const [categoryIds, setCategoryIds] = useState(block?.category_ids ?? [])
+  const [askRating, setAskRating] = useState(Boolean(source?.ask_rating))
+  const [ratingScaleId, setRatingScaleId] = useState(source?.rating_scale_id ?? '')
+  const [tagIds, setTagIds] = useState(source?.tag_ids ?? [])
+  const [categoryIds, setCategoryIds] = useState(source?.category_ids ?? [])
 
-  function changeStart(next: string) {
-    setStart(next)
-    if (noTime || !next) return
-    const previous = lastStart.current
-    lastStart.current = next
-    if (!end) setEnd(addMinutes(next, defaultDuration))
-    else if (previous) setEnd(addMinutes(end, minutesBetween(previous, next)))
-  }
-
-  /** Gives a postponed block a date again, at the times it kept */
-  function reschedule(date: string) {
-    if (!date || !kept) return
-    const next = `${date}T${kept.start}`
-    setStart(next)
-    if (kept.end) {
-      // Times that cross midnight end the next day
-      const endDay = kept.end > kept.start ? date : split(addMinutes(`${date}T00:00`, 24 * 60)).date
-      setEnd(`${endDay}T${kept.end}`)
-    } else {
-      setEnd(addMinutes(next, defaultDuration))
+  /** Puts the end after the start: at the default duration, or as far from it as before */
+  function followStart(joined: string, previous: string) {
+    let end: { date: string; time: string } | null = null
+    if (!endTime) end = split(addMinutes(joined, defaultDuration))
+    else if (previous) {
+      const before = `${endDate || split(previous).date}T${endTime}`
+      end = split(addMinutes(before, minutesBetween(previous, joined)))
     }
-    lastStart.current = next
+    if (!end) return
+    setEndTime(end.time)
+    setEndDate(end.date === split(joined).date ? '' : end.date)
   }
 
-  function changeNoTime(checked: boolean) {
-    setNoTime(checked)
-    if (checked) {
-      const day = split(start).date
-      setStart(day)
-      const endDay = split(end).date
-      // The end day is only needed for blocks that last longer than a day
-      setEnd(endDay === day ? '' : endDay)
+  function changeStartDate(next: string) {
+    const before = startDate
+    setStartDate(next)
+    if (!next) {
       lastStart.current = ''
-    } else if (start) {
-      const next = `${start}T09:00`
-      setStart(next)
-      setEnd(addMinutes(next, defaultDuration))
-      lastStart.current = next
-    } else {
-      setEnd('')
+      return
     }
+    if (before && endDate) {
+      // Moving the start moves a last day along with it
+      setEndDate(addDays(endDate, daysBetween(before, next)))
+    } else if (!before && startTime && endTime && !endDate && endTime <= startTime) {
+      // A postponed block's times that cross midnight end the next day
+      setEndDate(addDays(next, 1))
+    }
+    if (startTime) {
+      const joined = `${next}T${startTime}`
+      const previous = lastStart.current
+      lastStart.current = joined
+      if (!endTime) followStart(joined, previous)
+    }
+  }
+
+  function changeStartTime(next: string) {
+    setStartTime(next)
+    if (!next) {
+      // A block with no start time has no end time either
+      setEndTime('')
+      lastStart.current = ''
+      return
+    }
+    if (!startDate) return
+    const joined = `${startDate}T${next}`
+    const previous = lastStart.current
+    lastStart.current = joined
+    followStart(joined, previous)
+  }
+
+  function clearTimes() {
+    setStartTime('')
+    setEndTime('')
+    lastStart.current = ''
   }
 
   function recurrenceValues() {
-    const startDate = split(start).date
     switch (shownRecurrence.kind) {
       case 'schedule':
         return {
@@ -222,10 +247,11 @@ export function BlockForm({
       typeId,
       habitDirection: isHabit ? habitDirection : '',
       priorityId,
-      startDate: split(start).date,
-      endDate: split(end).date,
-      startTime: !start && !end && kept ? kept.start : noTime ? '' : split(start).time,
-      endTime: !start && !end && kept ? kept.end : noTime ? '' : split(end).time,
+      startDate,
+      // A block with an end time ends on its start's day unless the end date says otherwise
+      endDate: endDate || (endTime ? startDate : ''),
+      startTime,
+      endTime,
       description,
       askRating,
       ratingScaleId: ratingScaleId || null,
@@ -245,7 +271,13 @@ export function BlockForm({
     <EditorForm
       submitLabel={submitLabel}
       onCancel={onCancel}
-      onSubmit={() => onSave(parse(blockSchema, fields()), initial)}
+      onSubmit={() => {
+        // Only a postponed block can have a time and no date
+        if (startTime && !startDate && !(block && !block.start_date)) {
+          throw new Error('Add a start date to go with the time')
+        }
+        return onSave(parse(blockSchema, fields()), initial)
+      }}
     >
       <Field label="Title" htmlFor={`${id}-title`}>
         <TitleInput id={`${id}-title`} value={title} onChange={setTitle} />
@@ -305,55 +337,60 @@ export function BlockForm({
           ))}
         </fieldset>
       )}
-      {kept && !start && !end && (
-        <div className="flex flex-col gap-3 rounded-lg border bg-muted p-3">
-          <p className="text-sm">
-            Postponed. It keeps its time, {formatTime(kept.start)}
-            {kept.end && ` – ${formatTime(kept.end)}`}, until it gets a new start.
-          </p>
-          <div className="flex flex-wrap items-end gap-2">
-            <Field label="Reschedule to" htmlFor={`${id}-reschedule`}>
-              <Input
-                id={`${id}-reschedule`}
-                type="date"
-                value=""
-                onChange={(event) => reschedule(event.target.value)}
-              />
-            </Field>
-            <Button type="button" variant="outline" onClick={() => setKept(null)}>
-              Clear time
-            </Button>
-          </div>
-        </div>
-      )}
-      <Row>
-        <Field label="Start" htmlFor={`${id}-start`}>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Start date" htmlFor={`${id}-start-date`}>
           <Input
-            key={noTime ? 'date' : 'datetime'}
-            id={`${id}-start`}
-            type={noTime ? 'date' : 'datetime-local'}
-            value={start}
-            onChange={(event) => changeStart(event.target.value)}
+            id={`${id}-start-date`}
+            type="date"
+            value={startDate}
+            onChange={(event) => changeStartDate(event.target.value)}
           />
         </Field>
-        <Field label="End" htmlFor={`${id}-end`}>
+        <Field label="Start time" htmlFor={`${id}-start-time`}>
           <Input
-            key={noTime ? 'date' : 'datetime'}
-            id={`${id}-end`}
-            type={noTime ? 'date' : 'datetime-local'}
-            value={end}
-            onChange={(event) => setEnd(event.target.value)}
+            id={`${id}-start-time`}
+            type="time"
+            value={startTime}
+            onChange={(event) => changeStartTime(event.target.value)}
           />
         </Field>
-      </Row>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={noTime}
-          onChange={(event) => changeNoTime(event.target.checked)}
-        />
-        No specific time
-      </label>
+        <Field label="End date" htmlFor={`${id}-end-date`}>
+          <Input
+            id={`${id}-end-date`}
+            type="date"
+            value={endDate}
+            min={startDate || undefined}
+            onChange={(event) => setEndDate(event.target.value)}
+          />
+        </Field>
+        <Field label="End time" htmlFor={`${id}-end-time`}>
+          <Input
+            id={`${id}-end-time`}
+            type="time"
+            value={endTime}
+            disabled={!startTime}
+            onChange={(event) => setEndTime(event.target.value)}
+          />
+        </Field>
+      </div>
+      <div className="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span>
+          {!startDate && (startTime || endTime)
+            ? 'No date yet, so it waits unscheduled with its times kept.'
+            : 'Leave the end date empty for the same day, and the times empty for no specific time.'}
+        </span>
+        {(startTime || endTime) && (
+          <Button
+            type="button"
+            variant="link"
+            size="xs"
+            className="h-auto p-0"
+            onClick={clearTimes}
+          >
+            Clear times
+          </Button>
+        )}
+      </div>
       {repeatsWith ? (
         <p className="rounded-lg border bg-muted p-3 text-sm">
           It repeats along with “{repeatsWith}”, on each of its days.
@@ -363,7 +400,7 @@ export function BlockForm({
           habit={reused}
           draft={shownRecurrence}
           onChange={setRecurrence}
-          startDate={split(start).date}
+          startDate={startDate}
           frequencies={lists.frequencies}
         />
       )}

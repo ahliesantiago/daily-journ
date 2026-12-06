@@ -441,9 +441,10 @@ describe('Calendar', () => {
       fireEvent.click(grid, { clientY: 9 * 56 + 20 })
 
       const dialog = await screen.findByRole('dialog', { name: 'New block' })
-      expect(within(dialog).getByLabelText('Start')).toHaveValue('2026-12-07T09:15')
+      expect(within(dialog).getByLabelText('Start date')).toHaveValue('2026-12-07')
+      expect(within(dialog).getByLabelText('Start time')).toHaveValue('09:15')
       // The end follows from the default duration
-      expect(within(dialog).getByLabelText('End')).toHaveValue('2026-12-07T09:45')
+      expect(within(dialog).getByLabelText('End time')).toHaveValue('09:45')
     })
 
     it('saves the new block and closes', async () => {
@@ -481,7 +482,8 @@ describe('Calendar', () => {
       click('New block')
 
       const dialog = await screen.findByRole('dialog', { name: 'New block' })
-      expect(within(dialog).getByLabelText('Start')).toHaveValue('2026-12-07T09:00')
+      expect(within(dialog).getByLabelText('Start date')).toHaveValue('2026-12-07')
+      expect(within(dialog).getByLabelText('Start time')).toHaveValue('09:00')
     })
 
     it('opens a block to change it, without starting a new one', async () => {
@@ -490,7 +492,8 @@ describe('Calendar', () => {
 
       const dialog = await screen.findByRole('dialog', { name: 'Edit block' })
       expect(within(dialog).getByLabelText('Title')).toHaveValue('Dentist')
-      expect(within(dialog).getByLabelText('Start')).toHaveValue('2026-12-07T09:00')
+      expect(within(dialog).getByLabelText('Start date')).toHaveValue('2026-12-07')
+      expect(within(dialog).getByLabelText('Start time')).toHaveValue('09:00')
       expect(screen.queryByRole('dialog', { name: 'New block' })).not.toBeInTheDocument()
     })
 
@@ -620,7 +623,13 @@ describe('Calendar', () => {
     it('offers complete, postpone, cancel and delete for a one-time block', async () => {
       const dialog = await openBlock('Dentist')
 
-      expect(actionNames(dialog)).toEqual(['Complete', 'Cancel block', 'Postpone', 'Delete'])
+      expect(actionNames(dialog)).toEqual([
+        'Complete',
+        'Cancel block',
+        'Postpone',
+        'Duplicate',
+        'Delete',
+      ])
     })
 
     it('offers skip for habits', async () => {
@@ -630,6 +639,18 @@ describe('Calendar', () => {
       const dialog = await openBlock('Dentist')
 
       expect(actionNames(dialog)).toContain('Skip')
+    })
+
+    it('starts a copy of a block from its dialog', async () => {
+      const dialog = await openBlock('Dentist')
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Duplicate' }))
+
+      const form = within(await screen.findByRole('dialog', { name: 'New block' }))
+      expect(form.getByText(/A copy of “Dentist”/)).toBeInTheDocument()
+      expect(form.getByLabelText('Title')).toHaveValue('Dentist')
+      expect(form.getByLabelText('Start time')).toHaveValue('09:00')
+      expect(blocksData.create).not.toHaveBeenCalled()
     })
 
     it('cancels a block and closes', async () => {
@@ -661,6 +682,7 @@ describe('Calendar', () => {
         'Skip',
         'Cancel block',
         'Detach from series',
+        'Duplicate',
         'Delete',
       ])
 
@@ -787,7 +809,8 @@ describe('Calendar', () => {
       async function rename() {
         const dialog = await openBlock('Gym')
         // The form holds the day that was opened
-        expect(dialog.getByLabelText('Start')).toHaveValue('2026-12-07T18:00')
+        expect(dialog.getByLabelText('Start date')).toHaveValue('2026-12-07')
+        expect(dialog.getByLabelText('Start time')).toHaveValue('18:00')
         fireEvent.change(dialog.getByLabelText('Title'), { target: { value: 'Swim' } })
         fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
         return within(await screen.findByRole('dialog', { name: 'Change repeating block' }))
@@ -896,7 +919,10 @@ describe('Calendar', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Unscheduled (1)' }))
       fireEvent.click(screen.getByRole('button', { name: 'Buy milk' }))
       const dialog = within(await screen.findByRole('dialog', { name: 'Edit block' }))
-      expect(dialog.getByText(/Postponed. It keeps its time/)).toBeInTheDocument()
+      // The times stay in their fields, and the block waits for a date
+      expect(dialog.getByLabelText('Start date')).toHaveValue('')
+      expect(dialog.getByLabelText('Start time')).toHaveValue('22:00')
+      expect(dialog.getByText(/No date yet/)).toBeInTheDocument()
 
       fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
       await vi.waitFor(() =>
@@ -908,11 +934,12 @@ describe('Calendar', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: 'Buy milk' }))
       const again = within(await screen.findByRole('dialog', { name: 'Edit block' }))
-      fireEvent.change(again.getByLabelText('Reschedule to'), { target: { value: '2026-12-10' } })
+      fireEvent.change(again.getByLabelText('Start date'), { target: { value: '2026-12-10' } })
 
-      expect(again.getByLabelText('Start')).toHaveValue('2026-12-10T22:00')
+      expect(again.getByLabelText('Start time')).toHaveValue('22:00')
       // The times cross midnight, so it ends the next day
-      expect(again.getByLabelText('End')).toHaveValue('2026-12-11T06:00')
+      expect(again.getByLabelText('End date')).toHaveValue('2026-12-11')
+      expect(again.getByLabelText('End time')).toHaveValue('06:00')
     })
 
     it('shows a problem saving', async () => {
@@ -1115,7 +1142,8 @@ describe('Calendar', () => {
       fireEvent.click(dialog.getByRole('button', { name: 'New sub-block' }))
       const form = within(await screen.findByRole('dialog', { name: 'New block' }))
       expect(form.getByText('Inside “Routine”')).toBeInTheDocument()
-      expect(form.getByLabelText('Start')).toHaveValue('2026-12-07T07:00')
+      expect(form.getByLabelText('Start date')).toHaveValue('2026-12-07')
+      expect(form.getByLabelText('Start time')).toHaveValue('07:00')
       fireEvent.change(form.getByLabelText('Title'), { target: { value: 'Journal' } })
       fireEvent.click(form.getByRole('button', { name: 'Add block' }))
 

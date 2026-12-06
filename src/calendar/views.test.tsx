@@ -174,8 +174,8 @@ describe('calendar views', () => {
       fireEvent.click(document.querySelector('[data-date="2026-12-16"]')!)
 
       const dialog = within(await screen.findByRole('dialog', { name: 'New block' }))
-      expect(dialog.getByRole('checkbox', { name: 'No specific time' })).toBeChecked()
-      expect(dialog.getByLabelText('Start')).toHaveValue('2026-12-16')
+      expect(dialog.getByLabelText('Start date')).toHaveValue('2026-12-16')
+      expect(dialog.getByLabelText('Start time')).toHaveValue('')
       fireEvent.change(dialog.getByLabelText('Title'), { target: { value: 'Taxes' } })
       fireEvent.click(dialog.getByRole('button', { name: 'Add block' }))
 
@@ -390,7 +390,8 @@ describe('calendar views', () => {
       fireEvent.click(document.querySelector('[data-day="2026-12-12"]')!, { clientY: 14 * 56 })
 
       const dialog = within(await screen.findByRole('dialog', { name: 'New block' }))
-      expect(dialog.getByLabelText('Start')).toHaveValue('2026-12-12T14:00')
+      expect(dialog.getByLabelText('Start date')).toHaveValue('2026-12-12')
+      expect(dialog.getByLabelText('Start time')).toHaveValue('14:00')
     })
 
     it('opens a block, and a day in the Daily view', async () => {

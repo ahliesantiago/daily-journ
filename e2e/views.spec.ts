@@ -74,7 +74,7 @@ test('moves a card to another column of the board', async ({ page, isMobile }) =
 test('fits the Blocks page views on the screen', async ({ page }) => {
   await signIn(page, '/blocks')
 
-  for (const name of ['List', 'Cards', 'Board', 'Unorganized']) {
+  for (const name of ['List', 'Cards', 'Board', 'Matrix', 'Gantt', 'Timeline', 'Unorganized']) {
     const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   }

@@ -357,6 +357,7 @@ export const blocks = {
     )
     if (!created) throw new Error('The block was not saved')
     await saveLinks(created.id, values)
+    const id = created.id
     // A habit with no set schedule that is given a day starts with a record on it
     const { habitDirection, recurrence, startDate, startTime, endDate, endTime } = values
     if (habitDirection && recurrence.kind === 'general' && startDate) {
@@ -368,6 +369,7 @@ export const blocks = {
           : null
       await blocks.addInstance(created.id, startDate, startTime, length)
     }
+    return id
   },
   /** One block, with what differs from its series around a day */
   get: async (id: string, day: string): Promise<Block> => {

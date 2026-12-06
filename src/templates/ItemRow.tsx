@@ -19,9 +19,9 @@ export function ItemRow({
   children: ReactNode
   extraActions?: ReactNode
   edit: (close: () => void) => ReactNode
-  onRemove?: () => Promise<void>
+  onRemove?: () => Promise<unknown>
   /** For an item with others inside: deletes them too. `onRemove` then keeps them */
-  onRemoveAll?: () => Promise<void>
+  onRemoveAll?: () => Promise<unknown>
 }) {
   const [mode, setMode] = useState<'view' | 'edit' | 'confirm'>('view')
   const [error, setError] = useState('')

@@ -85,3 +85,7 @@ export function monthGrid(day: string, weekStartsOn: 'monday' | 'sunday') {
 /** `count` days from `first` */
 export const daysFrom = (first: string, count: number) =>
   Array.from({ length: count }, (_, index) => addDays(first, index))
+
+/** Whole days between two dates */
+export const daysBetween = (first: string, last: string) =>
+  Math.round((Date.parse(last) - Date.parse(first)) / 86_400_000)

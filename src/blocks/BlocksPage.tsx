@@ -174,7 +174,7 @@ export function BlocksPage() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="View" className="flex gap-1.5">
+          <div role="group" aria-label="View" className="flex flex-wrap gap-1.5">
             {views.map(({ value, label }) => (
               <Button
                 key={value}

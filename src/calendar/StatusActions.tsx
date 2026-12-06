@@ -2,6 +2,7 @@ import {
   CalendarClock,
   CalendarMinus,
   Check,
+  Copy,
   RotateCcw,
   SkipForward,
   Trash2,
@@ -33,6 +34,7 @@ export function StatusActions({
   unfinished,
   hasSubBlocks,
   subBlocks,
+  onDuplicate,
   defaultDuration,
   onDone,
 }: {
@@ -44,6 +46,8 @@ export function StatusActions({
   /** What inside the block has no status yet */
   unfinished: Target[]
   hasSubBlocks: boolean
+  /** Starts a copy of the block */
+  onDuplicate: () => void
   defaultDuration: number
   onDone: () => void
 }) {
@@ -158,6 +162,10 @@ export function StatusActions({
             Reset to series
           </Button>
         )}
+        <Button size="sm" variant="outline" onClick={onDuplicate}>
+          <Copy aria-hidden />
+          Duplicate
+        </Button>
         <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>
           <Trash2 aria-hidden />
           Delete

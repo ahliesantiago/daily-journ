@@ -1,5 +1,5 @@
 import type { Block, DayOverrides, Occurrence } from '@/data/blocks'
-import { addDays } from './dates'
+import { addDays, daysBetween } from './dates'
 import { dayOf, timeOf, type Placement } from './occurrences'
 
 export const overridesOf = (row: Occurrence | undefined) =>
@@ -18,8 +18,6 @@ export function onItsDay(block: Block, row: Occurrence | undefined): Block {
 
 /** The series a placement is a day of. Its own block, unless the day has details of its own */
 export const seriesOf = (placement: Placement) => placement.series ?? placement.block
-
-const dayMinutes = 24 * 60
 
 /** One day of a repeating block, with that day's own dates and times, ready for the form */
 export function instanceBlock(placement: Placement): Block {
@@ -47,6 +45,4 @@ export function instanceBlock(placement: Placement): Block {
   }
 }
 
-/** Whole days between two dates */
-export const daysBetween = (first: string, last: string) =>
-  Math.round((Date.parse(last) - Date.parse(first)) / (dayMinutes * 60_000))
+export { daysBetween }

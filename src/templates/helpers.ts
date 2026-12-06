@@ -9,13 +9,14 @@ export function parse<Schema extends z.ZodType>(schema: Schema, values: unknown)
 }
 
 /** Makes a change, then reloads the list it belongs to. The list's query key is its table name */
-export function useChange<Args extends unknown[]>(
+export function useChange<Args extends unknown[], Result = unknown>(
   table: string,
-  change: (...args: Args) => Promise<unknown>,
+  change: (...args: Args) => Promise<Result>,
 ) {
   const queryClient = useQueryClient()
   return async (...args: Args) => {
-    await change(...args)
+    const result = await change(...args)
     await queryClient.invalidateQueries({ queryKey: [table] })
+    return result
   }
 }

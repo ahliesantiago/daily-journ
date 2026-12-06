@@ -90,8 +90,9 @@ test('opens a new block where the hours are clicked', async ({ page }) => {
 
   const dialog = page.getByRole('dialog', { name: 'New block' })
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByLabel('Start')).toHaveValue(`${day}T14:00`)
-  await expect(dialog.getByLabel('End')).toHaveValue(`${day}T14:30`)
+  await expect(dialog.getByLabel('Start date')).toHaveValue(day)
+  await expect(dialog.getByLabel('Start time')).toHaveValue('14:00')
+  await expect(dialog.getByLabel('End time')).toHaveValue('14:30')
 
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()

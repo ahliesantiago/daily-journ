@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { childrenOf } from '@/blocks/family'
+import { copyOf, copyState, copySubBlocks } from '@/blocks/copy'
+import { DuplicateDialog } from '@/blocks/DuplicateDialog'
 import { recurrenceOf } from '@/blocks/input'
 import type { BlockInput } from '@/blocks/schemas'
 import { BlockForm } from '@/blocks/BlockForm'
@@ -55,7 +57,13 @@ function repeatingWith(parent: Block, values: BlockInput): BlockInput {
 
 /** What the dialog is for: a new block, maybe inside another, or a block to change */
 export type BlockDialogState =
-  | { mode: 'new'; startAt: string; parent?: NewParent }
+  | {
+      mode: 'new'
+      startAt: string
+      parent?: NewParent
+      /** The new block starts as a copy of this one */
+      copy?: { source: Block; withSubBlocks: boolean }
+    }
   | { mode: 'edit'; block: Block; placement?: Placement }
 
 interface Props {
@@ -91,6 +99,7 @@ function Content({
   const [formBlock] = useState(() => (instance ? instanceBlock(instance) : editing?.block))
   const [saving, setSaving] = useState<{ edit: Edit; choices: Choices } | null>(null)
   const [asking, setAsking] = useState<{ block: Block; placement: Placement } | null>(null)
+  const [copying, setCopying] = useState<Block | null>(null)
 
   async function open(id: string) {
     setError('')
@@ -134,8 +143,29 @@ function Content({
     return create(values, parent.id)
   }
 
+  /** Saves a new block that began as a copy, then copies what was inside the original */
+  async function addCopy(values: BlockInput, copy: { source: Block; withSubBlocks: boolean }) {
+    const { source } = copy
+    const parentId = source.parent_id ?? undefined
+    const id = await create(
+      values,
+      parentId,
+      parentId
+        ? { parent_day: source.parent_day, follows_parent: source.follows_parent }
+        : undefined,
+    )
+    if (copy.withSubBlocks && id) await copySubBlocks(source.id, id)
+  }
+
+  function duplicate(block: Block) {
+    const inside = childrenOf(family.directory, block.id).length > 0
+    if (inside) setCopying(block)
+    else onChange(copyState(block, false))
+  }
+
   async function save(values: BlockInput, initial: BlockInput | undefined) {
-    if (state.mode === 'new') await addBlock(values, state.parent)
+    if (state.mode === 'new' && state.copy) await addCopy(values, state.copy)
+    else if (state.mode === 'new') await addBlock(values, state.parent)
     else if (instance && initial) {
       const edit = { before: initial, after: values }
       // A day of a repeating block asks how far its changes reach
@@ -168,6 +198,7 @@ function Content({
           unfinished={unfinishedWithin(family.subBlocks, editing.block.id, day, defaultDuration)}
           hasSubBlocks={childrenOf(family.directory, editing.block.id).length > 0}
           subBlocks={family.subBlocks}
+          onDuplicate={() => duplicate(editing.block)}
           defaultDuration={defaultDuration}
           onDone={close}
         />
@@ -186,6 +217,11 @@ function Content({
           'completed' && (
           <BlockRating block={editing.block} slot={editing.placement?.slot ?? null} />
         )}
+      {state.mode === 'new' && state.copy && (
+        <p className="mb-4 text-sm text-muted-foreground">
+          A copy of “{state.copy.source.title}”. It isn’t saved until you add it.
+        </p>
+      )}
       {state.mode === 'new' && state.parent && (
         <p className="mb-4 text-sm text-muted-foreground">Inside “{state.parent.title}”</p>
       )}
@@ -196,6 +232,7 @@ function Content({
       )}
       <BlockForm
         block={formBlock}
+        startFrom={state.mode === 'new' && state.copy ? copyOf(state.copy.source) : undefined}
         startAt={state.mode === 'new' ? state.startAt : undefined}
         repeatsWith={state.mode === 'new' && state.parent?.every ? state.parent.title : undefined}
         onceOnly={
@@ -220,6 +257,16 @@ function Content({
               : newSubBlock(editing.block, editing.placement)
           }
           habitType={habitTypeOf(lists.types)}
+        />
+      )}
+      {copying && (
+        <DuplicateDialog
+          title={copying.title}
+          onChoose={(withSubBlocks) => {
+            onChange(copyState(copying, withSubBlocks))
+            setCopying(null)
+          }}
+          onCancel={() => setCopying(null)}
         />
       )}
       {asking && (
@@ -265,7 +312,10 @@ export function BlockDialog(props: Props) {
   const { state, lists, onChange } = props
   const editing = state?.mode === 'edit'
   // Starts the contents over for each block shown
-  const key = state?.mode === 'edit' ? state.block.id : `new-${state?.parent?.id ?? ''}`
+  const key =
+    state?.mode === 'edit'
+      ? state.block.id
+      : `new-${state?.parent?.id ?? ''}-${state?.copy?.source.id ?? ''}`
 
   return (
     <Dialog open={state !== null} onOpenChange={(open) => !open && onChange(null)}>

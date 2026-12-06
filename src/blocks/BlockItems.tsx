@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Network } from 'lucide-react'
+import { Copy, Network } from 'lucide-react'
 import { useState } from 'react'
 import { BlockDialog, type BlockDialogState } from '@/calendar/BlockDialog'
 import { toDay } from '@/calendar/dates'
@@ -18,6 +18,8 @@ import { colorClass } from '@/templates/colors'
 import { useChange } from '@/templates/helpers'
 import { ItemRow } from '@/templates/ItemRow'
 import { BlockForm } from './BlockForm'
+import { copyState } from './copy'
+import { DuplicateDialog } from './DuplicateDialog'
 import { childrenOf } from './family'
 import { describeSchedule, describeUntil } from './format'
 import { describeRecurrence } from './recurrence'
@@ -102,6 +104,7 @@ export function BlockItems({
   const directory = useQuery({ queryKey: ['blocks', 'directory'], queryFn: blocks.directory })
   const [dialog, setDialog] = useState<BlockDialogState | null>(null)
   const [error, setError] = useState('')
+  const [copying, setCopying] = useState<Block | null>(null)
   const today = toDay(new Date())
 
   async function showLinks(id: string) {
@@ -131,14 +134,28 @@ export function BlockItems({
                 : undefined
             }
             extraActions={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Sub-blocks and related blocks of ${block.title}`}
-                onClick={() => void showLinks(block.id)}
-              >
-                <Network aria-hidden />
-              </Button>
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Duplicate ${block.title}`}
+                  onClick={() =>
+                    childrenOf(directory.data ?? [], block.id).length > 0
+                      ? setCopying(block)
+                      : setDialog(copyState(block, false))
+                  }
+                >
+                  <Copy aria-hidden />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Sub-blocks and related blocks of ${block.title}`}
+                  onClick={() => void showLinks(block.id)}
+                >
+                  <Network aria-hidden />
+                </Button>
+              </>
             }
             edit={(close) =>
               lists ? (
@@ -173,6 +190,16 @@ export function BlockItems({
           </ItemRow>
         ))}
       </ul>
+      {copying && (
+        <DuplicateDialog
+          title={copying.title}
+          onChoose={(withSubBlocks) => {
+            setDialog(copyState(copying, withSubBlocks))
+            setCopying(null)
+          }}
+          onCancel={() => setCopying(null)}
+        />
+      )}
       <HabitSaveDialog question={habit.question} />
       <BlockDialog
         state={dialog}

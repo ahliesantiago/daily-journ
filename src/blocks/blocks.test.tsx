@@ -213,8 +213,10 @@ describe('Blocks', () => {
 
     type_('Title', 'Run', form)
     type_('Priority', 'high', form)
-    type_('Start', '2026-12-06T06:30', form)
-    type_('End', '2026-12-06T07:15', form)
+    type_('Start date', '2026-12-06', form)
+    type_('Start time', '06:30', form)
+    type_('End date', '2026-12-06', form)
+    type_('End time', '07:15', form)
     fireEvent.click(form.getByRole('checkbox', { name: 'Health' }))
     fireEvent.click(form.getByRole('checkbox', { name: 'planning' }))
     fireEvent.click(form.getByRole('button', { name: 'Add block' }))
@@ -257,12 +259,17 @@ describe('Blocks', () => {
     ['asks for a title', {}, 'Enter a title'],
     [
       'rejects an end date without a start date',
-      { Title: 'x', End: '2026-12-06T10:00' },
+      { Title: 'x', 'End date': '2026-12-06' },
       'Add a start date before an end date',
     ],
     [
       'rejects a block that ends before it starts',
-      { Title: 'x', Start: '2026-12-06T10:00', End: '2026-12-06T09:00' },
+      {
+        Title: 'x',
+        'Start date': '2026-12-06',
+        'Start time': '10:00',
+        'End time': '09:00',
+      },
       'A block must end after it starts',
     ],
   ])('%s', async (_name, values, message) => {
@@ -282,8 +289,10 @@ describe('Blocks', () => {
     const form = await openForm()
 
     type_('Title', 'Night shift', form)
-    type_('Start', '2026-12-05T22:00', form)
-    type_('End', '2026-12-06T06:00', form)
+    type_('Start date', '2026-12-05', form)
+    type_('Start time', '22:00', form)
+    type_('End date', '2026-12-06', form)
+    type_('End time', '06:00', form)
     fireEvent.click(form.getByRole('button', { name: 'Add block' }))
 
     await vi.waitFor(() => expect(blocksData.create).toHaveBeenCalled())
@@ -294,9 +303,11 @@ describe('Blocks', () => {
       await open()
       const form = await openForm()
 
-      type_('Start', '2026-12-06T23:45', form)
+      type_('Start date', '2026-12-06', form)
+      type_('Start time', '23:45', form)
 
-      expect(form.getByLabelText('End')).toHaveValue('2026-12-07T00:15')
+      expect(form.getByLabelText('End date')).toHaveValue('2026-12-07')
+      expect(form.getByLabelText('End time')).toHaveValue('00:15')
     })
 
     it('uses the default duration from the settings', async () => {
@@ -305,20 +316,52 @@ describe('Blocks', () => {
       const form = await openForm()
       await vi.waitFor(() => expect(settingsData.getSettings).toHaveBeenCalled())
 
-      type_('Start', '2026-12-06T09:00', form)
+      type_('Start date', '2026-12-06', form)
+      type_('Start time', '09:00', form)
 
-      expect(form.getByLabelText('End')).toHaveValue('2026-12-06T09:45')
+      // Ending on the same day leaves the end date empty
+      expect(form.getByLabelText('End date')).toHaveValue('')
+      expect(form.getByLabelText('End time')).toHaveValue('09:45')
     })
 
     it('keeps the duration when the start moves, and lets the end be changed', async () => {
       await open()
       const form = await openForm()
 
-      type_('Start', '2026-12-06T09:00', form)
-      type_('End', '2026-12-06T11:00', form)
-      type_('Start', '2026-12-06T13:00', form)
+      type_('Start date', '2026-12-06', form)
+      type_('Start time', '09:00', form)
+      type_('End date', '2026-12-06', form)
+      type_('End time', '11:00', form)
+      type_('Start date', '2026-12-06', form)
+      type_('Start time', '13:00', form)
 
-      expect(form.getByLabelText('End')).toHaveValue('2026-12-06T15:00')
+      expect(form.getByLabelText('End time')).toHaveValue('15:00')
+    })
+
+    it('clears both times with one button, and a start time needs a date', async () => {
+      blocksData.create.mockResolvedValue(undefined)
+      await open()
+      const form = await openForm()
+      type_('Title', 'Tidy up', form)
+
+      type_('Start time', '09:00', form)
+      fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Add a start date to go with the time',
+      )
+
+      type_('Start date', '2026-12-06', form)
+      expect(form.getByLabelText('End time')).toHaveValue('09:30')
+      fireEvent.click(form.getByRole('button', { name: 'Clear times' }))
+      expect(form.getByLabelText('Start time')).toHaveValue('')
+      expect(form.getByLabelText('End time')).toHaveValue('')
+      fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.create).toHaveBeenCalledWith(
+          expect.objectContaining({ startDate: '2026-12-06', startTime: null, endTime: null }),
+        ),
+      )
     })
 
     it('has no times when the block has no specific time', async () => {
@@ -326,10 +369,11 @@ describe('Blocks', () => {
       await open()
       const form = await openForm()
 
-      fireEvent.click(form.getByRole('checkbox', { name: 'No specific time' }))
       type_('Title', 'Tidy up', form)
-      type_('Start', '2026-12-06', form)
-      expect(form.getByLabelText('End')).toHaveValue('')
+      type_('Start date', '2026-12-06', form)
+      // With no time, there is no end to fill in
+      expect(form.getByLabelText('End date')).toHaveValue('')
+      expect(form.getByLabelText('End time')).toHaveValue('')
       fireEvent.click(form.getByRole('button', { name: 'Add block' }))
 
       await vi.waitFor(() =>
@@ -477,7 +521,8 @@ describe('Blocks', () => {
     it('repeats every 2 weeks on chosen days, until a date', async () => {
       const form = await openRepeat()
 
-      type_('Start', '2026-12-07T18:00', form)
+      type_('Start date', '2026-12-07', form)
+      type_('Start time', '18:00', form)
       type_('Repeats', 'schedule', form)
       type_('Every', '2', form)
       type_('Unit', 'week', form)
@@ -517,7 +562,8 @@ describe('Blocks', () => {
     it('uses the start date for the day of the month when it is set first', async () => {
       const form = await openRepeat()
 
-      type_('Start', '2026-12-15T09:00', form)
+      type_('Start date', '2026-12-15', form)
+      type_('Start time', '09:00', form)
       type_('Repeats', 'schedule', form)
       type_('Unit', 'month', form)
       expect(form.getByLabelText('Day of the month')).toHaveValue('15')
@@ -536,7 +582,8 @@ describe('Blocks', () => {
         expect(form.getByLabelText('Day of the month')).toHaveValue('3')
         type_('Day of the month', '-1', form)
         // A chosen day stays when the start date changes
-        type_('Start', '2026-12-20T09:00', form)
+        type_('Start date', '2026-12-20', form)
+        type_('Start time', '09:00', form)
         expect(form.getByLabelText('Day of the month')).toHaveValue('-1')
         add(form)
 
@@ -551,7 +598,8 @@ describe('Blocks', () => {
 
       type_('Repeats', 'schedule', form)
       type_('Unit', 'month', form)
-      type_('Start', '2026-12-09T09:00', form)
+      type_('Start date', '2026-12-09', form)
+      type_('Start time', '09:00', form)
 
       expect(form.getByLabelText('Day of the month')).toHaveValue('9')
     })
@@ -596,7 +644,8 @@ describe('Blocks', () => {
     it('rejects a repeat end before the start', async () => {
       const form = await openRepeat()
 
-      type_('Start', '2026-12-07T09:00', form)
+      type_('Start date', '2026-12-07', form)
+      type_('Start time', '09:00', form)
       type_('Repeats', 'schedule', form)
       type_('Repeat until (optional)', '2026-12-01', form)
       add(form)
@@ -670,7 +719,7 @@ describe('Blocks', () => {
     })
 
     it('offers a new time only from a date onward', async () => {
-      const ask = await change('Start', '2026-12-20T07:00')
+      const ask = await change('Start time', '07:00')
       expect(ask.queryByRole('button', { name: 'All, past days too' })).not.toBeInTheDocument()
       fireEvent.change(ask.getByLabelText('From'), { target: { value: '2026-12-15' } })
       fireEvent.click(ask.getByRole('button', { name: 'From this date onward' }))
@@ -681,7 +730,7 @@ describe('Blocks', () => {
       await vi.waitFor(() =>
         expect(blocksData.update).toHaveBeenCalledWith(
           'h1',
-          expect.objectContaining({ startDate: '2026-12-20', startTime: '07:00' }),
+          expect.objectContaining({ startTime: '07:00' }),
         ),
       )
     })
@@ -692,6 +741,105 @@ describe('Blocks', () => {
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Nothing was saved')
       expect(blocksData.update).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('duplicating', () => {
+    const copyRow = async (name: string) => {
+      await open()
+      await screen.findByText(name)
+      click(`Duplicate ${name}`)
+      return within(await screen.findByRole('dialog', { name: 'New block' }))
+    }
+
+    beforeEach(() => blocksData.create.mockResolvedValue('copy'))
+
+    /** Lets the list of blocks with others inside arrive, since it decides what Duplicate asks */
+    const settled = async () => {
+      await vi.waitFor(() => expect(blocksData.directory).toHaveBeenCalled())
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    }
+
+    it('opens a copy in the new block form, with everything but its status', async () => {
+      blocksData.list.mockResolvedValue([
+        { ...block, status: 'completed', rating: 3, rating_of: 5 },
+      ])
+      const form = await copyRow('Dentist')
+
+      expect(form.getByText(/A copy of “Dentist”/)).toBeInTheDocument()
+      expect(form.getByLabelText('Title')).toHaveValue('Dentist')
+      expect(form.getByLabelText('Start date')).toHaveValue('2026-12-05')
+      expect(form.getByLabelText('Start time')).toHaveValue('09:00')
+      // Nothing is saved until the copy is added
+      expect(blocksData.create).not.toHaveBeenCalled()
+      fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: 'Dentist',
+            startDate: '2026-12-05',
+            startTime: '09:00',
+            tagIds: ['planning'],
+            categoryIds: ['health'],
+          }),
+          undefined,
+          undefined,
+        ),
+      )
+      expect(blocksData.patch).not.toHaveBeenCalled()
+    })
+
+    it('asks about sub-blocks only when there are some, and copies them if told to', async () => {
+      const child = { ...block, id: 'kid', title: 'Bring forms', parent_id: 'b1' }
+      blocksData.directory.mockResolvedValue([{ id: 'kid', title: 'Bring forms', parent_id: 'b1' }])
+      blocksData.listSubBlocks.mockResolvedValue([child])
+      await open()
+      await screen.findByText('Dentist')
+      await settled()
+
+      click('Duplicate Dentist')
+      fireEvent.click(await screen.findByRole('button', { name: 'Yes, copy them' }))
+      const form = within(await screen.findByRole('dialog', { name: 'New block' }))
+      fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+      await vi.waitFor(() => expect(blocksData.create).toHaveBeenCalledTimes(2))
+      expect(blocksData.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({ title: 'Bring forms' }),
+        'copy',
+        { parent_day: undefined, follows_parent: undefined },
+      )
+    })
+
+    it('can leave the sub-blocks out', async () => {
+      blocksData.directory.mockResolvedValue([{ id: 'kid', title: 'Bring forms', parent_id: 'b1' }])
+      await open()
+      await screen.findByText('Dentist')
+      await settled()
+
+      click('Duplicate Dentist')
+      fireEvent.click(await screen.findByRole('button', { name: 'No, only this block' }))
+      const form = within(await screen.findByRole('dialog', { name: 'New block' }))
+      fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+      await vi.waitFor(() => expect(blocksData.create).toHaveBeenCalledTimes(1))
+    })
+
+    it('copies a habit without the dates its records began from', async () => {
+      blocksData.list.mockResolvedValue([
+        {
+          ...unscheduled,
+          id: 'h',
+          title: 'Read',
+          type_id: 'habits',
+          habit_direction: 'positive',
+          recurrence_kind: 'general',
+          start_date: '2026-12-01',
+        },
+      ])
+      const form = await copyRow('Read')
+
+      expect(form.getByLabelText('Start date')).toHaveValue('')
     })
   })
 
@@ -934,8 +1082,10 @@ describe('Blocks', () => {
 
     click('Edit Dentist')
     const row = within(screen.getAllByRole('listitem')[0]!)
-    expect(row.getByLabelText('Start')).toHaveValue('2026-12-05T09:00')
-    expect(row.getByLabelText('End')).toHaveValue('2026-12-05T09:30')
+    expect(row.getByLabelText('Start date')).toHaveValue('2026-12-05')
+    expect(row.getByLabelText('Start time')).toHaveValue('09:00')
+    expect(row.getByLabelText('End date')).toHaveValue('')
+    expect(row.getByLabelText('End time')).toHaveValue('09:30')
     type_('Title', 'Dentist visit', row)
     fireEvent.click(row.getByRole('checkbox', { name: 'planning' }))
     fireEvent.click(row.getByRole('button', { name: 'Save' }))
