@@ -10,9 +10,9 @@ import { Button } from '@/components/ui/button'
 import { blocks, type Block } from '@/data/blocks'
 import { fallbackDuration } from '@/data/settings'
 import { useSettings } from '@/data/useSettings'
-import { HabitSaveDialog } from '@/habits/HabitSaveDialog'
-import { useHabitSave } from '@/habits/useHabitSave'
-import { isReusable, removeWhole } from '@/habits/versions'
+import { RepeatSaveDialog } from '@/habits/RepeatSaveDialog'
+import { useRepeatSave } from '@/habits/useRepeatSave'
+import { removeWhole } from '@/habits/versions'
 import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
 import { useChange } from '@/templates/helpers'
@@ -100,7 +100,7 @@ export function BlockItems({
   const defaultDuration = useSettings().data?.defaultDurationMinutes ?? fallbackDuration
   const update = useChange('blocks', saveForm)
   const remove = useChange('blocks', removeWhole)
-  const habit = useHabitSave(defaultDuration)
+  const repeat = useRepeatSave(defaultDuration)
   const directory = useQuery({ queryKey: ['blocks', 'directory'], queryFn: blocks.directory })
   const [dialog, setDialog] = useState<BlockDialogState | null>(null)
   const [error, setError] = useState('')
@@ -166,8 +166,9 @@ export function BlockItems({
                   submitLabel="Save"
                   onCancel={close}
                   onSave={async (values, initial) => {
-                    if (initial && isReusable(block)) {
-                      await habit.save(block, initial, values, today)
+                    // A repeating block asks how far the changes reach
+                    if (initial && block.recurrence_kind !== 'none') {
+                      await repeat.save(block, initial, values, today)
                     } else await update(block, values, defaultDuration, today)
                     close()
                   }}
@@ -200,7 +201,7 @@ export function BlockItems({
           onCancel={() => setCopying(null)}
         />
       )}
-      <HabitSaveDialog question={habit.question} />
+      <RepeatSaveDialog question={repeat.question} />
       <BlockDialog
         state={dialog}
         lists={lists}

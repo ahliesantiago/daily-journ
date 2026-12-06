@@ -2,18 +2,18 @@ import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import type { useHabitSave } from './useHabitSave'
+import type { useRepeatSave } from './useRepeatSave'
 
-type Question = NonNullable<ReturnType<typeof useHabitSave>['question']>
+type Question = NonNullable<ReturnType<typeof useRepeatSave>['question']>
 
-function Choices({ title, today, allowAll, answer }: Question) {
+function Choices({ title, today, allowAll, habit, answer }: Question) {
   const id = useId()
   const [from, setFrom] = useState(today)
 
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">
-        “{title}” has a history. Save the changes to which?
+        {habit ? `“${title}” has a history.` : `“${title}” repeats.`} Save the changes to which?
       </p>
       <div className="flex flex-col gap-1.5">
         <label htmlFor={id} className="text-sm font-medium">
@@ -28,7 +28,7 @@ function Choices({ title, today, allowAll, answer }: Question) {
         From this date onward
       </Button>
       {allowAll ? (
-        <Button onClick={() => answer(null)}>All, past days too</Button>
+        <Button onClick={() => answer(null)}>{habit ? 'All, past days too' : 'All'}</Button>
       ) : (
         <p className="text-sm text-muted-foreground">
           Time, schedule and goal changes can’t rewrite past days.
@@ -41,12 +41,12 @@ function Choices({ title, today, allowAll, answer }: Question) {
   )
 }
 
-export function HabitSaveDialog({ question }: { question: Question | null }) {
+export function RepeatSaveDialog({ question }: { question: Question | null }) {
   if (!question) return null
   return (
     <Dialog open onOpenChange={(open) => !open && question.answer(undefined)}>
       <DialogContent
-        title="Change habit"
+        title={question.habit ? 'Change habit' : 'Change repeating block'}
         description={`Choose from when ${question.title} changes`}
         className="inset-x-4 inset-y-auto top-1/2 -translate-y-1/2 rounded-xl border md:max-w-sm"
       >

@@ -257,7 +257,7 @@ export function StatusActions({
         <p className="mt-3 text-sm text-muted-foreground">
           {slot
             ? `Status buttons apply to this day only.${placement?.changed ? ' This day has its own changes.' : ''} Saving the form below asks which repeats to change.`
-            : 'Changes in the form below apply to every repeat.'}
+            : 'Saving the form below asks how far its changes reach.'}
         </p>
       )}
       {error && (

@@ -691,6 +691,75 @@ describe('Blocks', () => {
     })
   })
 
+  describe('changing a repeating block that isn’t a habit', () => {
+    const weekly = {
+      ...block,
+      id: 'w1',
+      title: 'Standup',
+      start_date: '2026-12-01',
+      end_date: '2026-12-01',
+      recurrence_kind: 'schedule',
+      recurrence_rule: 'FREQ=WEEKLY;BYDAY=TU',
+    }
+
+    beforeEach(() => {
+      blocksData.list.mockResolvedValue([weekly])
+      blocksData.update.mockResolvedValue(undefined)
+      blocksData.splitSeries.mockResolvedValue('w2')
+      blocksData.get.mockResolvedValue({ ...weekly, id: 'w2', start_date: '2026-12-15' })
+    })
+
+    async function change(label: string, value: string) {
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit Standup' }))
+      const row = within(screen.getAllByRole('listitem')[0]!)
+      await vi.waitFor(() => expect(row.getByLabelText(label)).toBeInTheDocument())
+      type_(label, value, row)
+      fireEvent.click(row.getByRole('button', { name: 'Save' }))
+      return within(await screen.findByRole('dialog', { name: 'Change repeating block' }))
+    }
+
+    it('asks how far a change reaches, and offers all even for a new time', async () => {
+      const ask = await change('Start time', '10:00')
+
+      expect(ask.getByRole('button', { name: 'From this date onward' })).toBeInTheDocument()
+      fireEvent.click(ask.getByRole('button', { name: 'All' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.update).toHaveBeenCalledWith(
+          'w1',
+          expect.objectContaining({ startTime: '10:00', startDate: '2026-12-01' }),
+        ),
+      )
+      expect(blocksData.splitSeries).not.toHaveBeenCalled()
+    })
+
+    it('splits the block at the chosen date for a change from then on', async () => {
+      const ask = await change('Title', 'Team standup')
+      fireEvent.change(ask.getByLabelText('From'), { target: { value: '2026-12-15' } })
+      fireEvent.click(ask.getByRole('button', { name: 'From this date onward' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.splitSeries).toHaveBeenCalledWith('w1', '2026-12-15'),
+      )
+      await vi.waitFor(() =>
+        expect(blocksData.update).toHaveBeenCalledWith(
+          'w2',
+          expect.objectContaining({ title: 'Team standup' }),
+        ),
+      )
+      expect(blocksData.update).not.toHaveBeenCalledWith('w1', expect.anything())
+    })
+
+    it('saves nothing when cancelled, or when nothing changed', async () => {
+      const ask = await change('Title', 'Team standup')
+      fireEvent.click(ask.getByRole('button', { name: 'Cancel' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Nothing was saved')
+      expect(blocksData.update).not.toHaveBeenCalled()
+    })
+  })
+
   describe('changing a habit that has a history', () => {
     const habit = {
       ...unscheduled,

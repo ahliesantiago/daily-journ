@@ -130,6 +130,46 @@ export async function saveHabit(
   }
 }
 
+/**
+ * Saves a repeating block that isn't a habit, edited as a whole: all of it, or from a day
+ * onward, which splits it there and gives the later part the changes
+ */
+export async function saveFromDate(
+  block: Block,
+  edit: Edit,
+  from: string | null,
+  defaultDuration: number,
+  today: string,
+) {
+  if (!from) return saveForm(block, edit.after, defaultDuration, today)
+
+  const changes = changesIn(edit)
+  const day = await splitDay(block, from, changes.repeat)
+  if (block.repeat_until && block.repeat_until < day) {
+    throw new Error('This block stops repeating before that date')
+  }
+  let target = block
+  if (!(block.start_date && block.start_date >= day)) {
+    const subBlocks = await blocks.listSubBlocks(day)
+    const part = await blocks.splitSeries(block.id, day)
+    if (part !== block.id) {
+      if (descendantsOf(subBlocks, block.id).length) {
+        await splitChildren(block.id, part, day, subBlocks)
+      }
+      target = await blocks.get(part, day)
+    }
+  }
+  if (changes.date && edit.after.startDate && edit.after.startDate < day) {
+    throw new Error('The new start is before the date the changes apply from')
+  }
+  const next = seriesInput(target, edit)
+  if (changes.date) {
+    next.startDate = edit.after.startDate
+    next.endDate = edit.after.endDate
+  }
+  await saveForm(target, next, defaultDuration, today)
+}
+
 /** Deletes a block. A habit goes with all its parts, and maybe what is inside them */
 export async function removeWhole(block: Block, withSubBlocks = false) {
   if (!block.habit_id) {
