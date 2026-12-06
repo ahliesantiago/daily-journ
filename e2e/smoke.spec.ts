@@ -35,10 +35,13 @@ test('changes page from the menu on phones', async ({ page, isMobile }) => {
   await expect(page.getByRole('navigation', { name: 'Menu' })).toHaveCount(0)
 })
 
-test('reaches Planning from the Dashboard grid', async ({ page }) => {
+test('reaches Planning from the Dashboard grid on phones', async ({ page, isMobile }) => {
   await signIn(page)
 
   const grid = page.getByRole('navigation', { name: 'All pages' })
+  // Larger screens have the sidebar instead
+  await expect(grid).toBeVisible({ visible: isMobile })
+  if (!isMobile) return
   await grid.getByRole('link', { name: 'Planning' }).click()
 
   await expect(page.getByRole('heading', { level: 1, name: 'Planning' })).toBeVisible()

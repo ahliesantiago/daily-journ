@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(25);
 
 insert into auth.users (id, email, raw_user_meta_data)
 values ('00000000-0000-0000-0000-00000000000a', 'a@example.com',
@@ -26,6 +26,15 @@ select results_eq(
   $$ values ('Mood'), ('Hydration'), ('Weight'), ('Sleep'), ('Stress'), ('Physical health'),
             ('Mental health'), ('Headache'), ('Period') $$,
   'a new account starts with the metrics'
+);
+select results_eq(
+  $$ select name, icon from public.metrics where name in ('Weight', 'Sleep') order by created_at $$,
+  $$ values ('Weight', 'scale'), ('Sleep', 'moon') $$,
+  'Weight and Sleep start with a scale and a moon'
+);
+select is_empty(
+  $$ select 1 from public.metrics where coalesce(icon, '') = '' $$,
+  'and every metric a new account starts with has an icon'
 );
 select results_eq(
   $$ select (select count(*) from public.tags), (select count(*) from public.categories) $$,

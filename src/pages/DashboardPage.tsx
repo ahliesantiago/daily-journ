@@ -26,7 +26,8 @@ export function DashboardPage() {
 
   return (
     <Page page={dashboard} heading={greeting(profile.data?.name, visit.at, visit.pick)}>
-      <nav aria-label="All pages">
+      {/* On larger screens the sidebar already has every page */}
+      <nav aria-label="All pages" className="md:hidden">
         <ul className="grid grid-cols-4 gap-2 md:flex md:flex-wrap">
           {pages
             .filter((page) => page !== dashboard)
