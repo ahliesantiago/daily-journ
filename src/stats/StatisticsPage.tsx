@@ -1,4 +1,3 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { isDay, toDay } from '@/calendar/dates'
@@ -7,16 +6,15 @@ import { Page } from '@/pages/Page'
 import { statistics } from '@/pages/pages'
 import { BlocksTab } from './BlocksTab'
 import { visible, type Filters } from './filters'
-import { HabitsTab } from './HabitsTab'
 import { MetricsTab } from './MetricsTab'
 import { NotesTab } from './NotesTab'
 import { OverviewTab } from './OverviewTab'
-import { presets, shiftAnchor, type Preset } from './range'
+import { presets, type Preset } from './range'
+import { RangeBar } from './RangeBar'
 import { useStats } from './useStats'
 
 const tabs = [
   { value: 'overview', label: 'Overview' },
-  { value: 'habits', label: 'Habits' },
   { value: 'blocks', label: 'Blocks' },
   { value: 'metrics', label: 'Metrics' },
   { value: 'notes', label: 'Notes' },
@@ -43,7 +41,6 @@ export function StatisticsPage() {
     )
   const scoped = visible(stats.all, filters)
   const { lists } = stats
-  const current = stats.range.first <= today && today <= stats.range.last
 
   return (
     <Page page={statistics}>
@@ -62,48 +59,13 @@ export function StatisticsPage() {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
-          <div role="group" aria-label="Range" className="flex gap-1.5">
-            {presets.map(({ value, label }) => (
-              <Button
-                key={value}
-                size="sm"
-                variant={preset === value ? 'secondary' : 'outline'}
-                aria-pressed={preset === value}
-                onClick={() => show({ range: value, date: today })}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-          {preset !== 'all' && (
-            <>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                aria-label="Earlier"
-                onClick={() => show({ date: shiftAnchor(preset, anchor, -1) })}
-              >
-                <ChevronLeft aria-hidden />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                aria-label="Later"
-                onClick={() => show({ date: shiftAnchor(preset, anchor, 1) })}
-              >
-                <ChevronRight aria-hidden />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={current}
-                onClick={() => show({ date: today })}
-              >
-                Now
-              </Button>
-            </>
-          )}
-          <span className="text-sm font-medium">{stats.range.title}</span>
+          <RangeBar
+            preset={preset}
+            anchor={anchor}
+            range={stats.range}
+            today={today}
+            onChange={show}
+          />
           {lists && tab !== 'metrics' && tab !== 'notes' && (
             <div className="ml-auto flex flex-wrap gap-1.5">
               <label className="sr-only" htmlFor="stats-category">
@@ -146,7 +108,6 @@ export function StatisticsPage() {
         {!stats.loading && (
           <div className="mt-1">
             {tab === 'overview' && <OverviewTab stats={stats} scoped={scoped} preset={preset} />}
-            {tab === 'habits' && <HabitsTab stats={stats} scoped={scoped} preset={preset} />}
             {tab === 'blocks' && <BlocksTab stats={stats} scoped={scoped} />}
             {tab === 'metrics' && <MetricsTab stats={stats} />}
             {tab === 'notes' && <NotesTab stats={stats} />}

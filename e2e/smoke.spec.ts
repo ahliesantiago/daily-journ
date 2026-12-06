@@ -72,7 +72,7 @@ test('keeps every filter on the Blocks page on the screen', async ({ page }) => 
 test('fits the Habits page on the screen', async ({ page }) => {
   await signIn(page, '/habits')
 
-  for (const name of ['By day', 'All habits', 'New habit', 'Today']) {
+  for (const name of ['By day', 'All habits', 'Statistics', 'New habit', 'Today']) {
     const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   }
@@ -90,16 +90,7 @@ test('fits the Journal page on the screen', async ({ page }) => {
 test('fits the Statistics page on the screen', async ({ page }) => {
   await signIn(page, '/statistics')
 
-  for (const name of [
-    'Overview',
-    'Habits',
-    'Blocks',
-    'Metrics',
-    'Notes',
-    'Week',
-    'Month',
-    'Year',
-  ]) {
+  for (const name of ['Overview', 'Blocks', 'Metrics', 'Notes', 'Week', 'Month', 'Year']) {
     const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   }

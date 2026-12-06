@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   account,
   blocksData,
+  metricsData,
   relationsData,
   settingsData,
   suggestionsData,
@@ -17,6 +18,7 @@ vi.mock('@/data/supabase', async () => (await import('../test/mockData')).databa
 vi.mock('@/data/templates', async () => (await import('../test/mockData')).templatesData)
 vi.mock('@/data/settings', async () => (await import('../test/mockData')).settingsData)
 vi.mock('@/data/suggestions', async () => (await import('../test/mockData')).suggestionsData)
+vi.mock('@/data/metrics', async () => (await import('../test/mockData')).metricsData)
 vi.mock('@/data/blocks', async () => {
   const mocks = await import('../test/mockData')
   return { blocks: mocks.blocksData, relations: mocks.relationsData }
@@ -312,5 +314,79 @@ describe('Habits', () => {
     const form = within(screen.getByRole('region', { name: 'Add a habit' }))
     expect(form.getByLabelText('Type')).toHaveValue('habits')
     expect(form.getByLabelText('Repeats')).toHaveValue('general')
+  })
+
+  describe('statistics', () => {
+    const ago = (days: number) => {
+      const date = new Date()
+      date.setDate(date.getDate() - days)
+      return toDay(date)
+    }
+    const done = (days: number) => ({
+      occurs_on: ago(days),
+      occurs_at: '00:00:00',
+      added: false,
+      removed: false,
+      status: 'completed',
+      moved_to: null,
+      rating: null,
+      rating_of: null,
+      rating_note: '',
+    })
+
+    beforeEach(() => {
+      templatesData.metrics.list.mockResolvedValue([])
+      metricsData.metricEntries.between.mockResolvedValue([])
+      blocksData.listForStats.mockResolvedValue([
+        habit('s', 'Stretch', {
+          start_date: ago(9),
+          end_date: ago(9),
+          is_event: false,
+          rating: null,
+          rating_of: null,
+          rating_note: '',
+          occurrences: [1, 2, 3].map(done),
+        }),
+      ])
+      blocksData.earliest.mockResolvedValue(ago(30))
+    })
+
+    async function openStatistics() {
+      renderApp('/habits')
+      await screen.findByRole('navigation', { name: 'Sidebar' })
+      fireEvent.click(await screen.findByRole('button', { name: 'Statistics' }))
+    }
+
+    it('lists habits with their streaks, and opens one’s days', async () => {
+      await openStatistics()
+
+      const list = within(await screen.findByRole('list', { name: 'Habits by completion rate' }))
+      fireEvent.click(list.getByRole('button', { name: /Stretch/ }))
+
+      expect(await screen.findByText('Current streak')).toBeInTheDocument()
+      expect(screen.getByText('Best streak')).toBeInTheDocument()
+      expect(screen.getByRole('img', { name: 'Stretch, day by day' })).toBeInTheDocument()
+    })
+
+    it('moves between ranges, and leaves out habits the category doesn’t include', async () => {
+      templatesData.categories.list.mockResolvedValue([
+        { id: 'work', name: 'Work', color: 'blue', ...stamps },
+      ])
+      await openStatistics()
+      await screen.findByRole('list', { name: 'Habits by completion rate' })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Earlier' }))
+      await vi.waitFor(() => expect(blocksData.listForStats.mock.calls.length).toBeGreaterThan(1))
+      fireEvent.change(await screen.findByLabelText('Category'), { target: { value: 'work' } })
+
+      expect(await screen.findByText('No habits to show for these filters.')).toBeInTheDocument()
+    })
+
+    it('has no New habit button of its own', async () => {
+      await openStatistics()
+      await screen.findByRole('list', { name: 'Habits by completion rate' })
+
+      expect(screen.queryByRole('button', { name: 'New habit' })).not.toBeInTheDocument()
+    })
   })
 })

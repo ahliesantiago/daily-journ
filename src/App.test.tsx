@@ -35,13 +35,13 @@ describe('App', () => {
 
     expect(linkNames('Sidebar')).toEqual([
       'Dashboard',
-      'Blocks',
       'Calendar',
       'Planning',
+      'Blocks',
       'Habits',
+      'Templates',
       'Journal',
       'Statistics',
-      'Templates',
       'Settings',
     ])
   })
@@ -53,13 +53,13 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
     expect(linkNames('Menu')).toEqual([
       'Dashboard',
-      'Blocks',
       'Calendar',
       'Planning',
+      'Blocks',
       'Habits',
+      'Templates',
       'Journal',
       'Statistics',
-      'Templates',
       'Settings',
     ])
 

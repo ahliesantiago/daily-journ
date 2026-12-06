@@ -46,7 +46,8 @@ export function Heatmap({
     (parseDay(last).getTime() - parseDay(start).getTime()) / (7 * 86_400_000) + 0.01,
   )
   const days = weeks * 7
-  const width = left + weeks * (size + gap)
+  // Wide enough for the name of a month above even a single week
+  const width = Math.max(left + weeks * (size + gap), left + 40)
 
   useEffect(() => {
     scroller.current?.scrollTo?.({ left: scroller.current.scrollWidth })

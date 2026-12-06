@@ -74,12 +74,12 @@ export const settings: PageInfo = {
 /** In navigation order */
 export const pages = [
   dashboard,
-  blocks,
   calendar,
   planning,
+  blocks,
   habits,
+  templates,
   journal,
   statistics,
-  templates,
   settings,
 ]

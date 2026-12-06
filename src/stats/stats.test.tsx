@@ -138,26 +138,6 @@ describe('Statistics', () => {
     expect(figure.getByRole('button', { name: 'Show chart' })).toBeInTheDocument()
   })
 
-  it('lists habits with their streaks, and opens one’s days', async () => {
-    await open('habits')
-
-    const list = within(await screen.findByRole('list', { name: 'Habits by completion rate' }))
-    fireEvent.click(list.getByRole('button', { name: /Stretch/ }))
-
-    expect(await screen.findByText('Current streak')).toBeInTheDocument()
-    expect(screen.getByText('Best streak')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Stretch, day by day' })).toBeInTheDocument()
-  })
-
-  it('leaves out blocks that the filters don’t let through', async () => {
-    await open('habits')
-    await screen.findByRole('list', { name: 'Habits by completion rate' })
-
-    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'work' } })
-
-    expect(await screen.findByText('No habits to show for these filters.')).toBeInTheDocument()
-  })
-
   it('charts a metric, and lists the notes left on it', async () => {
     await open('metrics')
     expect(await screen.findByRole('img', { name: 'Mood over time' })).toBeInTheDocument()

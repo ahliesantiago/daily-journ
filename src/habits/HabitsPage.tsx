@@ -3,15 +3,18 @@ import { useState } from 'react'
 import { NewBlock } from '@/blocks/NewBlock'
 import { useTemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Page } from '@/pages/Page'
 import { habits } from '@/pages/pages'
 import { AllHabits } from './AllHabits'
 import { habitTypeOf } from './habit'
+import { HabitStatistics } from './HabitStatistics'
 import { HabitsList } from './HabitsList'
 
 const views = [
   { value: 'day', label: 'By day' },
   { value: 'all', label: 'All habits' },
+  { value: 'statistics', label: 'Statistics' },
 ] as const
 
 export function HabitsPage() {
@@ -21,7 +24,7 @@ export function HabitsPage() {
 
   return (
     <Page page={habits}>
-      <div className="flex max-w-2xl flex-col gap-4">
+      <div className={cn('flex flex-col gap-4', view === 'statistics' ? 'max-w-5xl' : 'max-w-2xl')}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div role="group" aria-label="Show" className="flex gap-2">
             {views.map(({ value, label }) => (
@@ -36,7 +39,7 @@ export function HabitsPage() {
               </Button>
             ))}
           </div>
-          {!adding && (
+          {!adding && view !== 'statistics' && (
             <Button size="sm" disabled={!lists} onClick={() => setAdding(true)}>
               <Plus aria-hidden />
               New habit
@@ -53,7 +56,9 @@ export function HabitsPage() {
             onClose={() => setAdding(false)}
           />
         )}
-        {lists && (view === 'day' ? <HabitsList lists={lists} /> : <AllHabits lists={lists} />)}
+        {view === 'statistics' && <HabitStatistics />}
+        {lists && view === 'day' && <HabitsList lists={lists} />}
+        {lists && view === 'all' && <AllHabits lists={lists} />}
       </div>
     </Page>
   )
