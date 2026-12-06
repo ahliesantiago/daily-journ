@@ -123,17 +123,13 @@ export function BlockForm({
   const [startTime, setStartTime] = useState(
     source ? (source.start_time?.slice(0, 5) ?? '') : split(startAt ?? '').time,
   )
-  // Empty means the same day as the start
+  // The end date is the start date until it is changed
   const [endDate, setEndDate] = useState(
     source
-      ? source.end_date && source.end_date !== source.start_date
-        ? source.end_date
-        : ''
+      ? (source.end_date ?? source.start_date ?? '')
       : startAt && startAt.length > 10
-        ? split(addMinutes(startAt, defaultDuration)).date === split(startAt).date
-          ? ''
-          : split(addMinutes(startAt, defaultDuration)).date
-        : '',
+        ? split(addMinutes(startAt, defaultDuration)).date
+        : (startAt ?? ''),
   )
   const [endTime, setEndTime] = useState(
     source
@@ -166,22 +162,25 @@ export function BlockForm({
     }
     if (!end) return
     setEndTime(end.time)
-    setEndDate(end.date === split(joined).date ? '' : end.date)
+    setEndDate(end.date)
   }
 
   function changeStartDate(next: string) {
     const before = startDate
     setStartDate(next)
     if (!next) {
+      // An end date needs a start date
+      setEndDate('')
       lastStart.current = ''
       return
     }
     if (before && endDate) {
-      // Moving the start moves a last day along with it
+      // Moving the start moves the end day along with it
       setEndDate(addDays(endDate, daysBetween(before, next)))
-    } else if (!before && startTime && endTime && !endDate && endTime <= startTime) {
+    } else {
       // A postponed block's times that cross midnight end the next day
-      setEndDate(addDays(next, 1))
+      const overnight = startTime && endTime && endTime <= startTime
+      setEndDate(overnight ? addDays(next, 1) : next)
     }
     if (startTime) {
       const joined = `${next}T${startTime}`
@@ -377,7 +376,7 @@ export function BlockForm({
         <span>
           {!startDate && (startTime || endTime)
             ? 'No date yet, so it waits unscheduled with its times kept.'
-            : 'Leave the end date empty for the same day, and the times empty for no specific time.'}
+            : 'Leave the times empty for no specific time.'}
         </span>
         {(startTime || endTime) && (
           <Button

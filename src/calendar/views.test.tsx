@@ -181,7 +181,11 @@ describe('calendar views', () => {
 
       await vi.waitFor(() =>
         expect(blocksData.create).toHaveBeenCalledWith(
-          expect.objectContaining({ startDate: '2026-12-16', startTime: null, endDate: null }),
+          expect.objectContaining({
+            startDate: '2026-12-16',
+            startTime: null,
+            endDate: '2026-12-16',
+          }),
         ),
       )
     })

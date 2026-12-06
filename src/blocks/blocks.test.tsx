@@ -319,8 +319,8 @@ describe('Blocks', () => {
       type_('Start date', '2026-12-06', form)
       type_('Start time', '09:00', form)
 
-      // Ending on the same day leaves the end date empty
-      expect(form.getByLabelText('End date')).toHaveValue('')
+      // It ends on the day it starts
+      expect(form.getByLabelText('End date')).toHaveValue('2026-12-06')
       expect(form.getByLabelText('End time')).toHaveValue('09:45')
     })
 
@@ -336,6 +336,20 @@ describe('Blocks', () => {
       type_('Start time', '13:00', form)
 
       expect(form.getByLabelText('End time')).toHaveValue('15:00')
+    })
+
+    it('moves the end date along with the start date, and keeps a longer stay', async () => {
+      await open()
+      const form = await openForm()
+
+      type_('Start date', '2026-12-06', form)
+      expect(form.getByLabelText('End date')).toHaveValue('2026-12-06')
+      type_('End date', '2026-12-09', form)
+      type_('Start date', '2026-12-10', form)
+
+      expect(form.getByLabelText('End date')).toHaveValue('2026-12-13')
+      type_('Start date', '', form)
+      expect(form.getByLabelText('End date')).toHaveValue('')
     })
 
     it('clears both times with one button, and a start time needs a date', async () => {
@@ -371,8 +385,8 @@ describe('Blocks', () => {
 
       type_('Title', 'Tidy up', form)
       type_('Start date', '2026-12-06', form)
-      // With no time, there is no end to fill in
-      expect(form.getByLabelText('End date')).toHaveValue('')
+      // With no time, the end date is the start date and there is no end time to fill in
+      expect(form.getByLabelText('End date')).toHaveValue('2026-12-06')
       expect(form.getByLabelText('End time')).toHaveValue('')
       fireEvent.click(form.getByRole('button', { name: 'Add block' }))
 
@@ -380,7 +394,7 @@ describe('Blocks', () => {
         expect(blocksData.create).toHaveBeenCalledWith(
           expect.objectContaining({
             startDate: '2026-12-06',
-            endDate: null,
+            endDate: '2026-12-06',
             startTime: null,
             endTime: null,
           }),
@@ -1084,7 +1098,7 @@ describe('Blocks', () => {
     const row = within(screen.getAllByRole('listitem')[0]!)
     expect(row.getByLabelText('Start date')).toHaveValue('2026-12-05')
     expect(row.getByLabelText('Start time')).toHaveValue('09:00')
-    expect(row.getByLabelText('End date')).toHaveValue('')
+    expect(row.getByLabelText('End date')).toHaveValue('2026-12-05')
     expect(row.getByLabelText('End time')).toHaveValue('09:30')
     type_('Title', 'Dentist visit', row)
     fireEvent.click(row.getByRole('checkbox', { name: 'planning' }))
