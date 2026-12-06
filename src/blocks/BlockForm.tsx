@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
+import { RatingSettings } from '@/ratings/RatingSettings'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Block } from '@/data/blocks'
@@ -137,6 +138,8 @@ export function BlockForm({
     amount: block?.goal_amount == null ? '' : String(block.goal_amount),
     unit: block?.goal_unit ?? '',
   })
+  const [askRating, setAskRating] = useState(Boolean(block?.ask_rating))
+  const [ratingScaleId, setRatingScaleId] = useState(block?.rating_scale_id ?? '')
   const [tagIds, setTagIds] = useState(block?.tag_ids ?? [])
   const [categoryIds, setCategoryIds] = useState(block?.category_ids ?? [])
 
@@ -224,6 +227,8 @@ export function BlockForm({
       startTime: !start && !end && kept ? kept.start : noTime ? '' : split(start).time,
       endTime: !start && !end && kept ? kept.end : noTime ? '' : split(end).time,
       description,
+      askRating,
+      ratingScaleId: ratingScaleId || null,
       tagIds,
       categoryIds,
       recurrence: recurrenceValues(),
@@ -363,6 +368,14 @@ export function BlockForm({
         />
       )}
       <CompletionFields draft={completion} onChange={setCompletion} />
+      <RatingSettings
+        // Events complete on their own, so there is no moment to ask
+        canAsk={!lists.types.some((t) => t.id === typeId && t.is_default && t.name === 'Events')}
+        ask={askRating}
+        onAsk={setAskRating}
+        scaleId={ratingScaleId}
+        onScale={setRatingScaleId}
+      />
       <Field label="Notes" htmlFor={`${id}-notes`}>
         <textarea
           id={`${id}-notes`}

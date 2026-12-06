@@ -29,6 +29,8 @@ const details = [
   'priorityId',
   'habitDirection',
   'completion',
+  'askRating',
+  'ratingScaleId',
   'tagIds',
   'categoryIds',
 ] as const
@@ -153,6 +155,8 @@ export function dayChanges(placement: Placement, edit: Edit): OccurrenceChanges 
     if (key === 'priorityId') keep({ priority_id: after.priorityId }, differs)
     if (key === 'habitDirection') keep({ habit_direction: after.habitDirection }, differs)
     if (key === 'tagIds') keep({ tag_ids: after.tagIds }, differs)
+    if (key === 'askRating') keep({ ask_rating: after.askRating }, differs)
+    if (key === 'ratingScaleId') keep({ rating_scale_id: after.ratingScaleId }, differs)
     if (key === 'categoryIds') keep({ category_ids: after.categoryIds }, differs)
     if (key === 'completion') {
       const goal = after.completion.kind === 'goal' ? after.completion : null

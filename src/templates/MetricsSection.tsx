@@ -11,10 +11,11 @@ import { metricSchema, type MetricInput } from './schemas'
 
 type Kind = MetricInput['kind']
 
-const kindLabels: Record<Kind, string> = { rating: 'Rating', number: 'Number' }
+const kindLabels: Record<Kind, string> = { rating: 'Rating', number: 'Number', yes_no: 'Yes or no' }
 
 function describe(metric: Metric) {
   if (metric.kind === 'rating') return `Rating, out of ${metric.rating_max}`
+  if (metric.kind === 'yes_no') return 'Yes or no'
   return metric.unit ? `Number, in ${metric.unit}` : 'Number'
 }
 
@@ -74,7 +75,7 @@ function Editor({
           ))}
         </select>
       </Field>
-      {kind === 'rating' ? (
+      {kind === 'yes_no' ? null : kind === 'rating' ? (
         <Field label="Out of" htmlFor={`${id}-max`}>
           <Input
             id={`${id}-max`}

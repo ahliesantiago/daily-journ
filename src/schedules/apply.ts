@@ -137,6 +137,8 @@ export function blockFrom(
     startTime: time,
     endTime: end?.time ?? null,
     description: entry.description,
+    askRating: false,
+    ratingScaleId: null,
     tagIds: existing(entry.tag_ids, lists.tags),
     categoryIds: existing(entry.category_ids, lists.categories),
     recurrence: habit ? { kind: 'general', frequencyId: null } : { kind: 'none' },

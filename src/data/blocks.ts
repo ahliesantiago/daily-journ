@@ -23,6 +23,8 @@ export type DayOverrides = Partial<
     | 'completion_kind'
     | 'goal_amount'
     | 'goal_unit'
+    | 'ask_rating'
+    | 'rating_scale_id'
   >
 > & {
   tag_ids?: string[]
@@ -64,6 +66,9 @@ export type BlockChanges = Partial<
     | 'period'
     | 'frequency_id'
     | 'repeat_until'
+    | 'rating'
+    | 'rating_of'
+    | 'rating_note'
   >
 >
 
@@ -76,7 +81,15 @@ export interface Slot {
 export type OccurrenceChanges = Partial<
   Pick<
     Occurrence,
-    'status' | 'start_time' | 'duration_minutes' | 'pane_position' | 'moved_to' | 'overrides'
+    | 'status'
+    | 'start_time'
+    | 'duration_minutes'
+    | 'pane_position'
+    | 'moved_to'
+    | 'overrides'
+    | 'rating'
+    | 'rating_of'
+    | 'rating_note'
   >
 >
 
@@ -163,6 +176,8 @@ function columns(values: BlockInput) {
     description: values.description,
     priority_id: values.priorityId,
     habit_direction: values.habitDirection,
+    ask_rating: values.askRating,
+    rating_scale_id: values.ratingScaleId,
     start_date: values.startDate,
     end_date: values.endDate,
     start_time: values.startTime,
@@ -486,19 +501,21 @@ export const blocks = {
     )
     const next = highest + 1
     const pad = (value: number) => String(value).padStart(2, '0')
+    const at = `00:${pad(Math.floor(next / 60))}:${pad(next % 60)}`
     unwrap(
       await db()
         .from('occurrences')
         .insert({
           block_id: blockId,
           occurs_on: day,
-          occurs_at: `00:${pad(Math.floor(next / 60))}:${pad(next % 60)}`,
+          occurs_at: at,
           added: true,
           start_time: startTime,
           duration_minutes: duration,
           ...(status ? { status } : {}),
         }),
     )
+    return { on: day, at }
   },
   /** Takes an added instance off its day */
   removeInstance: async (blockId: string, { on, at }: Slot) =>

@@ -12,11 +12,13 @@ import { habitTypeOf } from '@/habits/habit'
 import { HabitSaveDialog } from '@/habits/HabitSaveDialog'
 import { useHabitSave } from '@/habits/useHabitSave'
 import { isReusable } from '@/habits/versions'
+import { BlockRating } from '@/ratings/BlockRating'
 import { useChange } from '@/templates/helpers'
 import type { Scope } from './changes'
 import { addDays } from './dates'
 import { daysBetween, instanceBlock, seriesOf } from './dayDetails'
 import { changesIn, editScopes, type Edit } from './editDay'
+import { blockStatus } from './events'
 import { dayOf, timeOf, type Placement } from './occurrences'
 import { openBlock } from './openBlock'
 import { Relationships } from './Relationships'
@@ -177,6 +179,13 @@ function Content({
           lists={lists}
         />
       )}
+      {editing &&
+        (editing.placement
+          ? editing.placement.status
+          : editing.block.recurrence_kind === 'none' && blockStatus(editing.block)) ===
+          'completed' && (
+          <BlockRating block={editing.block} slot={editing.placement?.slot ?? null} />
+        )}
       {state.mode === 'new' && state.parent && (
         <p className="mb-4 text-sm text-muted-foreground">Inside “{state.parent.title}”</p>
       )}

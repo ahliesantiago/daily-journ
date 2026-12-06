@@ -4,6 +4,7 @@ import { toDay } from './dates'
 import { deleteDays, detachDay, resetDay, saveRepeat } from './editDay'
 import { syncParents } from '@/habits/sync'
 import { removeWhole } from '@/habits/versions'
+import { offerRating } from '@/ratings/prompt'
 import { useChange } from '@/templates/helpers'
 import { saveDrag, saveForm, savePostpone } from './moveFamily'
 import type { Target } from './subBlocks'
@@ -24,6 +25,7 @@ export function useBlockActions() {
     async (block: Block, slot: Slot | null, status: BlockStatus | null) => {
       if (slot) await blocks.saveOccurrence(block.id, { on: slot.on, at: slot.at }, { status })
       else await blocks.patch(block.id, { status })
+      if (status === 'completed') offerRating(block, slot)
       // A parent habit may now be done, or no longer
       await syncParents(block.parent_id, slot?.on ?? block.start_date ?? toDay(new Date()))
     },
@@ -36,6 +38,8 @@ export function useBlockActions() {
     }
     const [first] = targets
     if (first) {
+      // Only the block that was completed asks, not what is inside it
+      offerRating(first.block, first.slot)
       await syncParents(
         first.block.parent_id,
         first.slot?.on ?? first.block.start_date ?? toDay(new Date()),

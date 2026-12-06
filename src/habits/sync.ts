@@ -8,7 +8,10 @@ import { countsRecords, markDone } from './records'
 
 /** Marks a block completed on a day, or takes that back. Skipped and cancelled stay as they are */
 export async function setDone(block: Block, day: string, done: boolean) {
-  if (countsRecords(block)) return markDone(block, day, done)
+  if (countsRecords(block)) {
+    await markDone(block, day, done)
+    return
+  }
   const from = done ? null : 'completed'
   const to = done ? ('completed' as const) : null
   if (block.recurrence_kind === 'none') {

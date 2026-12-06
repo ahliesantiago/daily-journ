@@ -4,8 +4,6 @@ import { AuthGate } from '@/auth/AuthGate'
 import { ResetPasswordPage } from '@/auth/ResetPasswordPage'
 import { AppLayout } from '@/layout/AppLayout'
 import { DashboardPage } from '@/pages/DashboardPage'
-import { Page } from '@/pages/Page'
-import { journal } from '@/pages/pages'
 import { PwaGate } from '@/pwa/PwaGate'
 import { ThemeProvider } from '@/theme/ThemeProvider'
 
@@ -16,6 +14,9 @@ const CalendarPage = lazy(async () => ({
 }))
 const HabitsPage = lazy(async () => ({
   default: (await import('@/habits/HabitsPage')).HabitsPage,
+}))
+const JournalPage = lazy(async () => ({
+  default: (await import('@/journal/JournalPage')).JournalPage,
 }))
 const PlanningPage = lazy(async () => ({
   default: (await import('@/planning/PlanningPage')).PlanningPage,
@@ -30,8 +31,6 @@ const TemplateSectionPage = lazy(async () => ({
   default: (await import('@/templates/TemplatesPage')).TemplateSectionPage,
 }))
 
-const emptyPages = [journal]
-
 export function App() {
   return (
     <ThemeProvider>
@@ -40,9 +39,7 @@ export function App() {
           <Routes>
             <Route element={<AppLayout />}>
               <Route index element={<DashboardPage />} />
-              {emptyPages.map((page) => (
-                <Route key={page.path} path={page.path} element={<Page page={page} />} />
-              ))}
+              <Route path="journal" element={<JournalPage />} />
               <Route path="blocks" element={<BlocksPage />} />
               <Route path="calendar" element={<CalendarPage />} />
               <Route path="planning" element={<PlanningPage />} />

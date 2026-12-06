@@ -1,4 +1,4 @@
-import type { ColoredInput, MetricInput, TypeInput } from '@/templates/schemas'
+import type { ColoredInput, MetricInput, ScaleInput, TypeInput } from '@/templates/schemas'
 import { unwrap, unwrapList } from './query'
 import { getSupabase } from './supabase'
 import type { Database } from './database.types'
@@ -10,6 +10,7 @@ export type BlockType = Tables['types']['Row']
 export type Priority = Tables['priorities']['Row']
 export type Metric = Tables['metrics']['Row']
 export type Frequency = Tables['frequencies']['Row']
+export type RatingScale = Tables['rating_scales']['Row']
 
 const db = () => getSupabase()
 
@@ -64,6 +65,14 @@ export const priorities = {
     results.forEach(unwrap)
   },
   remove: async (id: string) => unwrap(await db().from('priorities').delete().eq('id', id)),
+}
+
+export const ratingScales = {
+  list: async () => unwrapList(await db().from('rating_scales').select('*').order('created_at')),
+  create: async (values: ScaleInput) => unwrap(await db().from('rating_scales').insert(values)),
+  update: async (id: string, values: ScaleInput) =>
+    unwrap(await db().from('rating_scales').update(values).eq('id', id)),
+  remove: async (id: string) => unwrap(await db().from('rating_scales').delete().eq('id', id)),
 }
 
 /** Everything about a metric except its kind, which can't change */

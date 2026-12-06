@@ -74,6 +74,7 @@ describe('Templates', () => {
       expect.stringContaining('Schedules'),
       expect.stringContaining('Types'),
       expect.stringContaining('Metrics'),
+      expect.stringContaining('Rating scales'),
       expect.stringContaining('Categories'),
       expect.stringContaining('Tags'),
       expect.stringContaining('Priorities'),

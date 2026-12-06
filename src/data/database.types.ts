@@ -193,6 +193,7 @@ export type Database = {
       }
       blocks: {
         Row: {
+          ask_rating: boolean
           completion_kind: string
           created_at: string
           description: string
@@ -211,6 +212,10 @@ export type Database = {
           parent_rule: string
           period: string | null
           priority_id: string | null
+          rating: number | null
+          rating_note: string
+          rating_of: number | null
+          rating_scale_id: string | null
           recurrence_kind: string
           recurrence_rule: string | null
           repeat_until: string | null
@@ -227,6 +232,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ask_rating?: boolean
           completion_kind?: string
           created_at?: string
           description?: string
@@ -245,6 +251,10 @@ export type Database = {
           parent_rule?: string
           period?: string | null
           priority_id?: string | null
+          rating?: number | null
+          rating_note?: string
+          rating_of?: number | null
+          rating_scale_id?: string | null
           recurrence_kind?: string
           recurrence_rule?: string | null
           repeat_until?: string | null
@@ -260,6 +270,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          ask_rating?: boolean
           completion_kind?: string
           created_at?: string
           description?: string
@@ -278,6 +289,10 @@ export type Database = {
           parent_rule?: string
           period?: string | null
           priority_id?: string | null
+          rating?: number | null
+          rating_note?: string
+          rating_of?: number | null
+          rating_scale_id?: string | null
           recurrence_kind?: string
           recurrence_rule?: string | null
           repeat_until?: string | null
@@ -312,6 +327,13 @@ export type Database = {
             columns: ['priority_id']
             isOneToOne: false
             referencedRelation: 'priorities'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'blocks_rating_scale_id_fkey'
+            columns: ['rating_scale_id']
+            isOneToOne: false
+            referencedRelation: 'rating_scales'
             referencedColumns: ['id']
           },
           {
@@ -433,6 +455,48 @@ export type Database = {
         }
         Relationships: []
       }
+      metric_entries: {
+        Row: {
+          created_at: string
+          id: string
+          logged_on: string
+          metric_id: string
+          note: string
+          updated_at: string
+          user_id: string
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          logged_on: string
+          metric_id: string
+          note?: string
+          updated_at?: string
+          user_id?: string
+          value: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          logged_on?: string
+          metric_id?: string
+          note?: string
+          updated_at?: string
+          user_id?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'metric_entries_metric_id_fkey'
+            columns: ['metric_id']
+            isOneToOne: false
+            referencedRelation: 'metrics'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       metrics: {
         Row: {
           created_at: string
@@ -485,6 +549,9 @@ export type Database = {
           occurs_on: string
           overrides: Json | null
           pane_position: number | null
+          rating: number | null
+          rating_note: string
+          rating_of: number | null
           removed: boolean
           start_time: string | null
           status: string | null
@@ -503,6 +570,9 @@ export type Database = {
           occurs_on: string
           overrides?: Json | null
           pane_position?: number | null
+          rating?: number | null
+          rating_note?: string
+          rating_of?: number | null
           removed?: boolean
           start_time?: string | null
           status?: string | null
@@ -520,6 +590,9 @@ export type Database = {
           occurs_on?: string
           overrides?: Json | null
           pane_position?: number | null
+          rating?: number | null
+          rating_note?: string
+          rating_of?: number | null
           removed?: boolean
           start_time?: string | null
           status?: string | null
@@ -592,6 +665,37 @@ export type Database = {
           updated_at?: string
           user_id?: string
           username?: string
+        }
+        Relationships: []
+      }
+      rating_scales: {
+        Row: {
+          created_at: string
+          id: string
+          is_default: boolean
+          name: string
+          steps: string[]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name: string
+          steps: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name?: string
+          steps?: string[]
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -855,6 +959,7 @@ export type Database = {
       remove_day: { Args: { day_at: string; day_on: string; target: string }; Returns: undefined }
       seed_focus_groups: { Args: { target: string }; Returns: undefined }
       seed_frequency_defaults: { Args: { target: string }; Returns: undefined }
+      seed_rating_defaults: { Args: { target: string }; Returns: undefined }
       seed_template_defaults: { Args: { target: string }; Returns: undefined }
       shift_series: {
         Args: {

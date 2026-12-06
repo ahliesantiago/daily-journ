@@ -64,7 +64,7 @@ describe('App', () => {
     // Choosing a page closes the menu
     const menu = within(screen.getByRole('navigation', { name: 'Menu' }))
     fireEvent.click(menu.getByRole('link', { name: 'Journal' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Journal' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Journal' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Menu' })).not.toBeInTheDocument()
   })
 
@@ -74,7 +74,7 @@ describe('App', () => {
     const grid = screen.getByRole('navigation', { name: 'All pages' })
     fireEvent.click(within(grid).getByRole('link', { name: 'Journal' }))
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Journal' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Journal' })).toBeInTheDocument()
   })
 
   it('sends unknown addresses to the Dashboard', async () => {

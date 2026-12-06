@@ -1,4 +1,6 @@
+import { placementsOnDay } from '@/calendar/occurrences'
 import { blocks, type Block } from '@/data/blocks'
+import { offerRating } from '@/ratings/prompt'
 import { reached, trackingOf, type Tracking } from './habit'
 import { setDone, syncParents } from './sync'
 
@@ -18,7 +20,16 @@ export async function logAmount(
   const tracking: Tracking | null = trackingOf(block, habitType)
   if (tracking && !tracking.negative && tracking.period === 'day') {
     // Read again, as an open dialog may hold the block as it was before earlier taps
-    await setDone(await blocks.get(block.id, day), day, reached(total, tracking))
+    const fresh = await blocks.get(block.id, day)
+    const done = reached(total, tracking)
+    const first = placementsOnDay(fresh, day, 30)[0]
+    const before = fresh.recurrence_kind === 'none' ? fresh.status : first?.status
+    await setDone(fresh, day, done)
+    // Asked once, on reaching the goal
+    if (done && !before) {
+      if (fresh.recurrence_kind === 'none') offerRating(block, null)
+      else if (first?.slot) offerRating(block, first.slot)
+    }
   }
   await syncParents(block.parent_id, day)
 }

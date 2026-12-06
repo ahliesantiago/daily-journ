@@ -366,6 +366,72 @@ describe('Calendar', () => {
     })
   })
 
+  describe('ratings', () => {
+    const faces = { id: 'faces', name: 'Faces', steps: ['😞', '🙂', '😄'], is_default: true }
+
+    beforeEach(() => {
+      templatesData.ratingScales.list.mockResolvedValue([faces])
+      blocksData.patch.mockResolvedValue(undefined)
+    })
+
+    const complete = async () =>
+      fireEvent.click(await screen.findByRole('button', { name: 'Complete “Dentist”' }))
+
+    it('asks how it went when a block is set to, and saves the answer', async () => {
+      blocksData.listForDay.mockResolvedValue([{ ...block, ask_rating: true }])
+      await open()
+      await complete()
+
+      const ask = within(await screen.findByRole('dialog', { name: 'How did it go?' }))
+      fireEvent.click(await ask.findByRole('button', { name: '3 of 3: 😄' }))
+      fireEvent.change(ask.getByLabelText('Note (optional)'), { target: { value: 'Quick' } })
+      fireEvent.click(ask.getByRole('button', { name: 'Save rating' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.patch).toHaveBeenCalledWith('b1', {
+          rating: 3,
+          rating_of: 3,
+          rating_note: 'Quick',
+        }),
+      )
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    })
+
+    it('can be skipped', async () => {
+      blocksData.listForDay.mockResolvedValue([{ ...block, ask_rating: true }])
+      await open()
+      await complete()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Skip' }))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(blocksData.patch).toHaveBeenCalledTimes(1)
+    })
+
+    it('asks nothing of a block that isn’t set to', async () => {
+      await open()
+      await complete()
+      await vi.waitFor(() => expect(blocksData.patch).toHaveBeenCalled())
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('shows the rating of a completed block when it is opened', async () => {
+      blocksData.listForDay.mockResolvedValue([
+        { ...block, status: 'completed', rating: 2, rating_of: 3, rating_note: 'Fine' },
+      ])
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: /^Dentist/ }))
+
+      const section = within(await screen.findByRole('region', { name: 'How it went' }))
+      expect(section.getByRole('button', { name: '2 of 3: 🙂' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      expect(section.getByLabelText('Note (optional)')).toHaveValue('Fine')
+    })
+  })
+
   describe('adding and changing blocks', () => {
     it('opens a new block at the time clicked, rounded to a quarter of an hour', async () => {
       const grid = await open()

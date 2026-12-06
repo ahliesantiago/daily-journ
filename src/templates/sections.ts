@@ -6,6 +6,7 @@ import {
   Palette,
   Repeat,
   Shapes,
+  Star,
   Tag,
   type LucideIcon,
 } from 'lucide-react'
@@ -14,6 +15,7 @@ import { CategoriesSection, TagsSection } from './ColoredSection'
 import { FrequenciesSection } from './FrequenciesSection'
 import { MetricsSection } from './MetricsSection'
 import { PrioritiesSection } from './PrioritiesSection'
+import { RatingScalesSection } from './RatingScalesSection'
 import { FocusGroupsSection } from '@/schedules/FocusGroupsSection'
 import { SchedulesSection } from '@/schedules/SchedulesSection'
 import { TypesSection } from './TypesSection'
@@ -49,6 +51,13 @@ export const templateSections: TemplateSection[] = [
     description: 'Daily values to track',
     icon: Gauge,
     Component: MetricsSection,
+  },
+  {
+    slug: 'rating-scales',
+    title: 'Rating scales',
+    description: 'Ways to rate how a block went',
+    icon: Star,
+    Component: RatingScalesSection,
   },
   {
     slug: 'categories',

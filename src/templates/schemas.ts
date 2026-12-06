@@ -15,13 +15,23 @@ export const nameSchema = z.object({ name })
 
 export const metricSchema = z.object({
   name,
-  kind: z.enum(['rating', 'number']),
+  kind: z.enum(['rating', 'number', 'yes_no']),
   ratingMax: z.number().int().min(2, 'Use 2 to 10').max(10, 'Use 2 to 10'),
   unit: z.string().trim().max(20, 'Use 20 characters or fewer'),
   /** Empty means no icon */
   icon: z.enum(['', ...iconNames]),
 })
 
+export const scaleSchema = z.object({
+  name,
+  /** From worst to best */
+  steps: z
+    .array(z.string().trim().min(1, 'Fill in every step').max(20, 'Use 20 characters or fewer'))
+    .min(2, 'Use 2 to 10 steps')
+    .max(10, 'Use 2 to 10 steps'),
+})
+
+export type ScaleInput = z.output<typeof scaleSchema>
 export type ColoredInput = z.output<typeof coloredSchema>
 export type TypeInput = z.output<typeof typeSchema>
 export type MetricInput = z.output<typeof metricSchema>

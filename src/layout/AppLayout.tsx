@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router'
 import { MobileMenu } from './MobileMenu'
 import { PageLoadBoundary } from './PageLoadBoundary'
 import { Sidebar } from './Sidebar'
+import { RatingPrompt } from '@/ratings/RatingPrompt'
 import { useSyncedThemeColor } from '@/theme/useSyncedThemeColor'
 
 export function AppLayout() {
@@ -19,6 +20,7 @@ export function AppLayout() {
             <Outlet />
           </Suspense>
         </PageLoadBoundary>
+        <RatingPrompt />
       </main>
     </div>
   )

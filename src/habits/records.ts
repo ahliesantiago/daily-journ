@@ -1,5 +1,6 @@
 import { periodRange } from './habit'
 import { placementsOnDay } from '@/calendar/occurrences'
+import { ratingOf } from '@/ratings/rating'
 import { blocks, type Block } from '@/data/blocks'
 import type { WeekStart } from '@/data/settings'
 
@@ -31,16 +32,22 @@ export function timesDone(block: Block, day: string, weekStartsOn: WeekStart) {
 
 /**
  * Records that a habit was done on a day, or takes that back. A record planned for the day
- * is used when there is one
+ * is used when there is one. Gives the record that was newly completed
  */
 export async function markDone(block: Block, day: string, done: boolean) {
   // Read again, since what is on screen may be from before earlier taps
-  const found = placementsOnDay(await blocks.get(block.id, day), day, 30)
+  const fresh = await blocks.get(block.id, day)
+  const found = placementsOnDay(fresh, day, 30)
   if (!done) {
     for (const { slot, status, changed } of found) {
       if (status !== 'completed' || !slot) continue
       // A record the tick made, with nothing of its own, leaves no trace
-      if (slot.added && !changed && found.every((item) => item.kind === 'unfixed')) {
+      if (
+        slot.added &&
+        !changed &&
+        !ratingOf(fresh, slot) &&
+        found.every((item) => item.kind === 'unfixed')
+      ) {
         await blocks.removeInstance(block.id, slot)
       } else await blocks.saveOccurrence(block.id, { on: slot.on, at: slot.at }, { status: null })
     }
@@ -49,10 +56,9 @@ export async function markDone(block: Block, day: string, done: boolean) {
   if (found.some((item) => item.status === 'completed')) return
   const planned = found.find((item) => item.slot && !item.status)?.slot
   if (planned) {
-    await blocks.saveOccurrence(
-      block.id,
-      { on: planned.on, at: planned.at },
-      { status: 'completed' },
-    )
-  } else await blocks.addInstance(block.id, day, null, null, 'completed')
+    const slot = { on: planned.on, at: planned.at }
+    await blocks.saveOccurrence(block.id, slot, { status: 'completed' })
+    return slot
+  }
+  return blocks.addInstance(block.id, day, null, null, 'completed')
 }

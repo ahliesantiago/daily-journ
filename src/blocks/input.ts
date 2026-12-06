@@ -14,6 +14,8 @@ export function inputOf(block: Block): BlockInput {
     startTime: block.start_time?.slice(0, 5) ?? null,
     endTime: block.end_time?.slice(0, 5) ?? null,
     description: block.description,
+    askRating: Boolean(block.ask_rating),
+    ratingScaleId: block.rating_scale_id ?? null,
     tagIds: block.tag_ids,
     categoryIds: block.category_ids,
     recurrence: recurrenceOf(block),

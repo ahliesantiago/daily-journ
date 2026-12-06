@@ -39,6 +39,7 @@ export const templatesData = {
   },
   metrics: table(),
   frequencies: { list: vi.fn(), create: vi.fn(), rename: vi.fn(), remove: vi.fn() },
+  ratingScales: table(),
 }
 
 /** Stands in for `src/data/blocks` */
@@ -121,4 +122,9 @@ export const schedulesData = {
     updateEntry: vi.fn(),
     removeEntry: vi.fn(),
   },
+}
+
+/** Stands in for `src/data/metrics` */
+export const metricsData = {
+  metricEntries: { listForDay: vi.fn(), save: vi.fn(), remove: vi.fn() },
 }

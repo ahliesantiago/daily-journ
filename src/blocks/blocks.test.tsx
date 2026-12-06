@@ -191,6 +191,8 @@ describe('Blocks', () => {
         startTime: null,
         endTime: null,
         description: '',
+        askRating: false,
+        ratingScaleId: null,
         tagIds: [],
         categoryIds: [],
         recurrence: { kind: 'none' },

@@ -71,6 +71,10 @@ export const blockSchema = z
     startTime: optional(time),
     endTime: optional(time),
     description: z.string().trim().max(2000, 'Use 2000 characters or fewer'),
+    /** Whether completing it asks how it went */
+    askRating: z.boolean(),
+    /** Null uses the default scale */
+    ratingScaleId: z.string().nullable(),
     tagIds: z.array(z.string()),
     categoryIds: z.array(z.string()),
     recurrence: recurrenceSchema,
