@@ -4,10 +4,11 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { Page } from '@/pages/Page'
 import { calendar } from '@/pages/pages'
-import { isDay, toDay } from './dates'
+import { addDays, addMonths, isDay, toDay } from './dates'
 import { AgendaView } from './AgendaView'
 import { DailyView } from './DailyView'
 import { MonthlyView } from './MonthlyView'
+import { useSwipe } from './useSwipe'
 import { WeekView } from './WeekView'
 
 const views = [
@@ -61,10 +62,16 @@ export function CalendarPage() {
   const onOpenDay = (next: string) => update({ view: 'daily', date: next })
   // The hourly views fill the window and scroll within it. The others scroll the page
   const hourly = view === 'daily' || view === 'weekly'
+  // Swiping sideways moves by a day, week or month, like the arrows
+  const swiper = useSwipe((direction) => {
+    if (view === 'daily') update({ date: addDays(day, direction) })
+    else if (view === 'weekly') update({ date: addDays(day, direction * 7) })
+    else if (view === 'monthly') update({ date: addMonths(day, direction) })
+  })
 
   return (
     <Page page={calendar} compact>
-      <div className={cn(hourly && 'md:flex md:h-[calc(100dvh-3rem)] md:flex-col')}>
+      <div ref={swiper} className={cn(hourly && 'md:flex md:h-[calc(100dvh-3rem)] md:flex-col')}>
         {listsError && <p role="alert">{listsError.message}</p>}
         {view === 'daily' && <DailyView {...shared} />}
         {view === 'weekly' && <WeekView {...shared} onOpenDay={onOpenDay} />}

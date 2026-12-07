@@ -610,3 +610,42 @@ test('keeps the Planning page within a large window', async ({ page, isMobile },
   expect(hours.height).toBeGreaterThan(page.viewportSize()!.height * 0.6)
   await page.screenshot({ path: testInfo.outputPath('planning-wide.png') })
 })
+
+test.describe('swiping', () => {
+  /** A finger drawn across the page from one point to another */
+  async function swipe(page: Page, from: number, to: number) {
+    // The hours are replaced while a new day loads
+    await expect(page.getByTestId('day-grid')).toBeVisible()
+    await page.evaluate(
+      ([x1, x2]) => {
+        const target = document.querySelector('[data-testid=day-grid]')!
+        const point = (x: number) => new Touch({ identifier: 1, target, clientX: x, clientY: 300 })
+        const fire = (type: string, x: number) =>
+          target.dispatchEvent(
+            new TouchEvent(type, {
+              bubbles: true,
+              touches: type === 'touchend' ? [] : [point(x)],
+              changedTouches: [point(x)],
+            }),
+          )
+        fire('touchstart', x1!)
+        fire('touchmove', (x1! + x2!) / 2)
+        fire('touchend', x2!)
+      },
+      [from, to],
+    )
+  }
+
+  test('moves to the next and previous day', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'swiping is for touch screens')
+    await signIn(page, '/calendar?view=daily&date=2026-12-07')
+    await expect(page.getByTestId('day-grid')).toBeVisible()
+
+    await swipe(page, 300, 100)
+    await expect(page).toHaveURL(/date=2026-12-08/)
+    await swipe(page, 100, 300)
+    await expect(page).toHaveURL(/date=2026-12-07/)
+    await swipe(page, 100, 300)
+    await expect(page).toHaveURL(/date=2026-12-06/)
+  })
+})
