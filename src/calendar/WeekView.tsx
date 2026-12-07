@@ -30,7 +30,7 @@ import { useDragging } from './useDragging'
 import { useSelecting } from './useSelecting'
 import { useNow } from './useNow'
 import { useRange } from './useRange'
-import { useUnscheduled } from './useUnscheduled'
+import { placedBlocks, useUnscheduled } from './useUnscheduled'
 import { ViewHeading } from './ViewHeading'
 
 const shortDate = (day: string) =>
@@ -72,6 +72,7 @@ export function WeekView({
     look: extras.look,
     parentName: extras.parentName,
     progress: (block) => extras.progress(block, day),
+    placed: placedBlocks(range.byDay.get(day) ?? []),
   })
   const hiddenCount = range.hiddenCount + unscheduled.hiddenCount
 

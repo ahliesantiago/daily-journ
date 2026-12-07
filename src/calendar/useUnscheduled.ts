@@ -8,12 +8,21 @@ import { countsRecords, doneBetween } from '@/habits/records'
 import { useProgress } from '@/habits/useProgress'
 import { useRecording } from '@/habits/useRecording'
 import { isHidden } from './look'
+import type { Placement } from './occurrences'
 import type { SideItem } from './SideSections'
 import { useCounting } from './useCounting'
 
 /** Repeats without set days: counted or ticked on whichever day is being looked at */
 const floats = (block: Block) =>
   block.recurrence_kind === 'per_period' || block.recurrence_kind === 'general'
+
+/** The blocks with a place on a day. One that was cancelled or skipped there has none left */
+export const placedBlocks = (placements: Placement[]) =>
+  new Set(
+    placements
+      .filter(({ status }) => status !== 'cancelled' && status !== 'skipped')
+      .map(({ block }) => block.id),
+  )
 
 /**
  * The Unscheduled list of a day: blocks without a date, and ones that have started but
@@ -27,6 +36,7 @@ export function useUnscheduled({
   look,
   parentName,
   progress,
+  placed,
 }: {
   day: string
   lists: TemplateLists | undefined
@@ -35,6 +45,8 @@ export function useUnscheduled({
   look: (block: Block, status: string | null) => string
   parentName: (block: Block) => string | undefined
   progress: (block: Block) => string
+  /** The blocks that are already on the day, which the list leaves out */
+  placed: ReadonlySet<string>
 }) {
   // The same list as the Unscheduled filter on the Blocks page
   const undated = useQuery({
@@ -65,6 +77,8 @@ export function useUnscheduled({
   const all = [...(floating.data ?? []), ...waiting]
     // A repeat that has ended has nothing left to do
     .filter((block) => !(block.repeat_until && block.repeat_until < day))
+    // A repeat without set days that was given a place on the day is found there instead
+    .filter((block) => !(floats(block) && placed.has(block.id)))
     .map((block) => {
       const tracking = floats(block) ? trackingOf(block, habitType) : null
       const records = countsRecords(block)

@@ -26,7 +26,7 @@ import { SelectionBar } from './SelectionBar'
 import { useDragging } from './useDragging'
 import { useSelecting } from './useSelecting'
 import { useNow } from './useNow'
-import { useUnscheduled } from './useUnscheduled'
+import { placedBlocks, useUnscheduled } from './useUnscheduled'
 import { ViewHeading } from './ViewHeading'
 
 /** What the Planning page adds to the day */
@@ -82,6 +82,7 @@ export function DailyView({
     look: extras.look,
     parentName: extras.parentName,
     progress: (block) => extras.progress(block, day),
+    placed: placedBlocks(placements),
   })
 
   const shown = (status: string | null) => showHidden || !isHidden(settings, status)

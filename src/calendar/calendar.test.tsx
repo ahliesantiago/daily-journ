@@ -9,6 +9,7 @@ import {
   templatesData,
   testSettings,
 } from '../test/mockData'
+import type { Block } from '@/data/blocks'
 import { lightDevice, renderApp, session } from '../test/renderApp'
 import { toDay } from './dates'
 
@@ -370,6 +371,50 @@ describe('Calendar', () => {
       await vi.waitFor(() => expect(blocksData.setProgress).toHaveBeenCalledWith('r3', monday, 1))
       // Nothing is saved as the block's own status
       expect(blocksData.patch).not.toHaveBeenCalled()
+    })
+
+    it('leaves one out of Unscheduled once it has a place on the day', async () => {
+      const planned = {
+        ...run,
+        occurrences: [
+          {
+            occurs_on: monday,
+            occurs_at: '10:00:00',
+            added: true,
+            start_time: '10:00:00',
+            status: null,
+          },
+        ],
+      } as unknown as Block
+      blocksData.listForDay.mockResolvedValue([water, planned])
+      await open()
+
+      expect(await screen.findByRole('button', { name: /^Run/ })).toBeInTheDocument()
+      fireEvent.click(await screen.findByRole('button', { name: 'Unscheduled (1)' }))
+      const list = within(screen.getByRole('list', { name: 'Unscheduled' }))
+      expect(list.queryByText('Run')).not.toBeInTheDocument()
+      expect(list.getByText('Tidy up')).toBeInTheDocument()
+    })
+
+    it('lists one again when its place on the day was cancelled', async () => {
+      const planned = {
+        ...run,
+        occurrences: [
+          {
+            occurs_on: monday,
+            occurs_at: '10:00:00',
+            added: true,
+            start_time: '10:00:00',
+            status: 'cancelled',
+          },
+        ],
+      } as unknown as Block
+      blocksData.listForDay.mockResolvedValue([water, planned])
+      await open()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Unscheduled (2)' }))
+      const list = within(screen.getByRole('list', { name: 'Unscheduled' }))
+      expect(list.getByText('Run')).toBeInTheDocument()
     })
   })
 
