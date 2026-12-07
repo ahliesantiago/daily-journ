@@ -635,8 +635,28 @@ describe('Calendar', () => {
         'Cancel block',
         'Postpone',
         'Duplicate',
+        'Archive',
         'Delete',
       ])
+    })
+
+    it('archives a block from its dialog', async () => {
+      const dialog = await openBlock('Dentist')
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Archive' }))
+
+      await vi.waitFor(() => expect(blocksData.archive).toHaveBeenCalledWith('b1', true))
+    })
+
+    it('restores an archived block', async () => {
+      blocksData.listForDay.mockImplementation(async () => [
+        { ...block, archived_at: '2026-12-01T00:00:00Z' },
+      ])
+      const dialog = await openBlock('Dentist')
+
+      fireEvent.click(dialog.getByRole('button', { name: 'Restore' }))
+
+      await vi.waitFor(() => expect(blocksData.archive).toHaveBeenCalledWith('b1', false))
     })
 
     it('offers skip for habits', async () => {
@@ -690,6 +710,7 @@ describe('Calendar', () => {
         'Cancel block',
         'Detach from series',
         'Duplicate',
+        'Archive',
         'Delete',
       ])
 

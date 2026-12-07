@@ -1,4 +1,6 @@
 import {
+  Archive,
+  ArchiveRestore,
   CalendarClock,
   CalendarMinus,
   Check,
@@ -165,6 +167,19 @@ export function StatusActions({
         <Button size="sm" variant="outline" onClick={onDuplicate}>
           <Copy aria-hidden />
           Duplicate
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          title={
+            oneTime && !hasSubBlocks && !isHabit
+              ? undefined
+              : 'Archives the whole block, with its repeats and sub-blocks'
+          }
+          onClick={() => run(() => actions.archive(block, !block.archived_at))}
+        >
+          {block.archived_at ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
+          {block.archived_at ? 'Restore' : 'Archive'}
         </Button>
         <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>
           <Trash2 aria-hidden />

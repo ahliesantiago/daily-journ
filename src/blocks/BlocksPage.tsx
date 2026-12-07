@@ -35,6 +35,7 @@ const filters: { value: Filter; label: string }[] = [
   { value: 'unscheduled', label: 'Unscheduled' },
   { value: 'completed', label: 'Completed' },
   { value: 'cancelled', label: 'Cancelled' },
+  { value: 'archived', label: 'Archived' },
   { value: 'unorganized', label: 'Unorganized' },
 ]
 
@@ -54,6 +55,7 @@ const emptyMessages: Record<Filter, string> = {
   unscheduled: 'No unscheduled blocks.',
   completed: 'No completed blocks.',
   cancelled: 'No cancelled blocks.',
+  archived: 'No archived blocks.',
   unorganized: 'Every block is organized.',
 }
 

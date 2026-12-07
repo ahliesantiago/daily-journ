@@ -67,6 +67,7 @@ export const blocksData = {
   listSubBlocks: vi.fn(),
   directory: vi.fn(),
   removeTree: vi.fn(),
+  archive: vi.fn(),
   splitSeries: vi.fn(),
   shiftSeries: vi.fn(),
   listPlannable: vi.fn(),

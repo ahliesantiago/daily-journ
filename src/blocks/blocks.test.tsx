@@ -152,6 +152,14 @@ describe('Blocks', () => {
     expect(blocksData.list).toHaveBeenCalledWith('latest')
   })
 
+  it('lists archived blocks', async () => {
+    blocksData.list.mockResolvedValue([])
+    await open()
+
+    click('Archived')
+    await vi.waitFor(() => expect(blocksData.list).toHaveBeenCalledWith('archived'))
+  })
+
   it('finds completed and cancelled blocks, and shows the status', async () => {
     blocksData.list.mockResolvedValue([{ ...block, status: 'cancelled' }])
     await open()

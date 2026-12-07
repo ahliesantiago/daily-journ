@@ -219,6 +219,7 @@ export type Database = {
           recurrence_kind: string
           recurrence_rule: string | null
           repeat_until: string | null
+          archived_at: string | null
           replaced_by: string | null
           start_date: string | null
           start_time: string | null
@@ -258,6 +259,7 @@ export type Database = {
           recurrence_kind?: string
           recurrence_rule?: string | null
           repeat_until?: string | null
+          archived_at?: string | null
           replaced_by?: string | null
           start_date?: string | null
           start_time?: string | null
@@ -296,6 +298,7 @@ export type Database = {
           recurrence_kind?: string
           recurrence_rule?: string | null
           repeat_until?: string | null
+          archived_at?: string | null
           replaced_by?: string | null
           start_date?: string | null
           start_time?: string | null
@@ -989,6 +992,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      archive_block_tree: { Args: { archive?: boolean; target: string }; Returns: undefined }
       convert_habits_to_records: { Args: Record<PropertyKey, never>; Returns: undefined }
       delete_block_tree: { Args: { target: string }; Returns: undefined }
       detach_day: {

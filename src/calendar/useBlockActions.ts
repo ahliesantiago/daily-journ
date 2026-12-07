@@ -15,6 +15,9 @@ export function useBlockActions() {
   const update = useChange('blocks', saveForm)
   const postpone = useChange('blocks', savePostpone)
   const remove = useChange('blocks', removeWhole)
+  const archive = useChange('blocks', (block: Block, archived: boolean) =>
+    blocks.archive(block.id, archived),
+  )
   const removeInstance = useChange('blocks', blocks.removeInstance)
   const updateRepeat = useChange('blocks', saveRepeat)
   const removeDays = useChange('blocks', deleteDays)
@@ -67,6 +70,8 @@ export function useBlockActions() {
     /** Deletes a block. Its sub-blocks stay as ordinary blocks */
     remove: (block: Block) => remove(block),
     removeTree: (block: Block) => remove(block, true),
+    /** Archives a block, with its sub-blocks and, for a habit, all its parts. `false` restores */
+    archive,
     /** Takes an instance that was added by hand off its day */
     removeInstance: (block: Block, slot: Slot) => removeInstance(block.id, slot),
     completeAll,

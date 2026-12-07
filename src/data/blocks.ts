@@ -129,12 +129,15 @@ const savedDays = (first: string, last: string) =>
   `and(moved_to.gte.${first},moved_to.lte.${last})`
 
 /** Blocks with the saved days that matter between two days */
-const withDays = (first: string, last: string) =>
-  db()
+const withDays = (first: string, last: string, archived = false) => {
+  const query = db()
     .from('blocks')
     .select(`${withLinks}, occurrences(*)`)
     // Limits the saved days that come along, not the blocks
     .or(savedDays(first, last), { referencedTable: 'occurrences' })
+  // Archived blocks stay out unless asked for
+  return archived ? query : query.is('archived_at', null)
+}
 
 /** The amount recorded for a block on a day */
 export type Progress = Pick<
@@ -142,7 +145,7 @@ export type Progress = Pick<
   'block_id' | 'logged_on' | 'amount'
 >
 
-export type BlockFilter = 'latest' | 'unscheduled' | 'completed' | 'cancelled'
+export type BlockFilter = 'latest' | 'unscheduled' | 'completed' | 'cancelled' | 'archived'
 
 const db = () => getSupabase()
 
@@ -237,12 +240,15 @@ export const blocks = {
    * and blocks that repeat on a schedule or every day from before the end. The calendar works
    * out where each one falls
    */
-  listForRange: async (first: string, last: string): Promise<Block[]> => {
-    const from = () => db().from('blocks').select(withLinks).eq('recurrence_kind', 'none')
+  listForRange: async (first: string, last: string, archived = false): Promise<Block[]> => {
+    const from = () => {
+      const query = db().from('blocks').select(withLinks).eq('recurrence_kind', 'none')
+      return archived ? query : query.is('archived_at', null)
+    }
     const [spanning, single, repeating, elsewhere] = await Promise.all([
       from().lte('start_date', last).gte('end_date', first),
       from().is('end_date', null).gte('start_date', first).lte('start_date', last),
-      withDays(first, last)
+      withDays(first, last, archived)
         .or('recurrence_kind.eq.schedule,and(recurrence_kind.eq.per_period,period.eq.day)')
         .lte('start_date', last)
         .or(`repeat_until.is.null,repeat_until.gte.${first}`),
@@ -263,7 +269,7 @@ export const blocks = {
       (id) => !found.has(id),
     )
     if (missing.length) {
-      for (const row of unwrapList(await withDays(first, last).in('id', missing))) {
+      for (const row of unwrapList(await withDays(first, last, archived).in('id', missing))) {
         found.set(row.id, toBlock(row))
       }
     }
@@ -292,8 +298,9 @@ export const blocks = {
    */
   listForStats: async (first: string, last: string): Promise<Block[]> => {
     const [ranged, repeating] = await Promise.all([
-      blocks.listForRange(first, last),
-      withDays(first, last)
+      // Archived blocks keep their past days in the statistics
+      blocks.listForRange(first, last, true),
+      withDays(first, last, true)
         .neq('recurrence_kind', 'none')
         .or(`start_date.is.null,start_date.lte.${last}`)
         .or(`repeat_until.is.null,repeat_until.gte.${first}`),
@@ -320,6 +327,8 @@ export const blocks = {
       .is('replaced_by', null)
       .order('created_at', { ascending: false })
       .limit(count)
+    query =
+      filter === 'archived' ? query.not('archived_at', 'is', null) : query.is('archived_at', null)
     if (filter === 'unscheduled') query = query.is('start_date', null)
     if (filter === 'completed' || filter === 'cancelled') query = query.eq('status', filter)
 
@@ -332,6 +341,7 @@ export const blocks = {
         .from('blocks')
         .select(withLinks.replace('types(', 'types!inner('))
         .eq('type.auto_completes', true)
+        .is('archived_at', null)
         .eq('recurrence_kind', 'none')
         .is('status', null)
         .lte('start_date', toDay(new Date()))
@@ -372,7 +382,7 @@ export const blocks = {
   },
   /** One block, with what differs from its series around a day */
   get: async (id: string, day: string): Promise<Block> => {
-    const row = unwrap(await withDays(day, day).eq('id', id).single())
+    const row = unwrap(await withDays(day, day, true).eq('id', id).single())
     if (!row) throw new Error('The block no longer exists')
     return toBlock(row)
   },
@@ -430,6 +440,7 @@ export const blocks = {
       await db()
         .from('blocks')
         .select('id, title, type_id, parent_id, recurrence_kind, status, replaced_by')
+        .is('archived_at', null)
         .order('created_at', { ascending: false })
         .limit(familyLimit),
     ),
@@ -439,7 +450,11 @@ export const blocks = {
    */
   listDated: async (today: string, finished: boolean): Promise<Block[]> => {
     const dated = () => {
-      const query = db().from('blocks').select(withLinks).eq('recurrence_kind', 'none')
+      const query = db()
+        .from('blocks')
+        .select(withLinks)
+        .eq('recurrence_kind', 'none')
+        .is('archived_at', null)
       return finished ? query : query.is('status', null)
     }
     const [overdue, coming] = await Promise.all([
@@ -459,6 +474,12 @@ export const blocks = {
       )
     }
   },
+  /**
+   * Archives a block with everything inside it and, for a habit, all its parts. Giving
+   * `false` brings them back
+   */
+  archive: async (id: string, archive = true) =>
+    unwrap(await db().rpc('archive_block_tree', { target: id, archive })),
   /** Deletes a block along with everything inside it. `remove` keeps the sub-blocks */
   removeTree: async (id: string) => unwrap(await db().rpc('delete_block_tree', { target: id })),
   update: async (id: string, values: BlockInput) => {
@@ -536,6 +557,7 @@ export const blocks = {
       await db()
         .from('blocks')
         .select(withLinks)
+        .is('archived_at', null)
         .or(kinds.join(','))
         .order('created_at', { ascending: false })
         .limit(familyLimit),
