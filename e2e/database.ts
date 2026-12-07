@@ -85,6 +85,8 @@ export async function fakeDatabase(page: Page, data: FakeData = {}) {
 }
 
 export async function signIn(page: Page, path = '/', data: FakeData = {}) {
+  // The fixtures are around a Monday that has to be ahead of today, whatever day it really is
+  await page.clock.setFixedTime(new Date(2026, 11, 3, 12))
   await fakeDatabase(page, data)
   await page.goto(path)
   await page.getByLabel('Email or username').fill('user@example.com')

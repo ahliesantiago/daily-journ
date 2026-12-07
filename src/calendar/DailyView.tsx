@@ -11,6 +11,7 @@ import { useSettings } from '@/data/useSettings'
 import { cn } from '@/lib/utils'
 import { BlockDialog, type BlockDialogState } from './BlockDialog'
 import { CompleteDialog } from './CompleteDialog'
+import type { Scope } from './changes'
 import { addDays, longDay, mediumDay, toDay } from './dates'
 import { DayGrid } from './DayGrid'
 import { isHidden } from './look'
@@ -21,7 +22,9 @@ import { useCompletion } from './useCompletion'
 import { useCounting } from './useCounting'
 import { ApplyTemplate } from '@/schedules/ApplyTemplate'
 import { useDayExtras } from './useDayExtras'
+import { SelectionBar } from './SelectionBar'
 import { useDragging } from './useDragging'
+import { useSelecting } from './useSelecting'
 import { useNow } from './useNow'
 import { useUnscheduled } from './useUnscheduled'
 import { ViewHeading } from './ViewHeading'
@@ -70,6 +73,7 @@ export function DailyView({
     placementsOnDay(block, day, settings.defaultDurationMinutes),
   )
   const dragging = useDragging(() => placements, extras.family.subBlocks)
+  const selecting = useSelecting(dragging, day)
   const unscheduled = useUnscheduled({
     day,
     lists,
@@ -114,12 +118,30 @@ export function DailyView({
     onToggle: ({ block, placement, done }: SideItem) => toggle(block, placement, done),
   }
 
+  const bar = {
+    count: selecting.count,
+    canSave: dragging.waiting,
+    repeats: selecting.repeats,
+    canFuture: selecting.canFuture,
+    error: selecting.error,
+    onCancel: selecting.clear,
+    onSave: selecting.save,
+    onArchive: () => void selecting.archive(),
+    onDelete: (scope: Scope) => void selecting.remove(scope),
+  }
+
   const today = toDay(now)
   const nowMinutes = day === today ? now.getHours() * 60 + now.getMinutes() : undefined
 
   return (
     <>
-      <div className="mb-2 flex flex-wrap items-center gap-1.5 md:mb-3 md:gap-2">
+      {selecting.active && <SelectionBar {...bar} />}
+      <div
+        className={cn(
+          'mb-2 flex flex-wrap items-center gap-1.5 md:mb-3 md:gap-2',
+          selecting.active && 'hidden',
+        )}
+      >
         {switcher}
         {!overview && (
           <div className="flex min-w-0 items-center gap-1.5 max-md:flex-1 md:gap-2">
@@ -243,7 +265,12 @@ export function DailyView({
               onToggle={(placement) =>
                 toggle(placement.block, placement, placement.status === 'completed')
               }
-              onChange={dragging.drag}
+              onChange={(placement, change, from, held) =>
+                held
+                  ? dragging.hold(placement, change, from)
+                  : dragging.drag(placement, change, from)
+              }
+              selection={selecting}
               carriedBy={dragging.carriedBy}
               related={extras.related}
               isCollapsed={extras.isCollapsed}

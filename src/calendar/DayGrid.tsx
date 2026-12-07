@@ -8,6 +8,7 @@ import {
   useSensors,
   type DragEndEvent,
   type DragMoveEvent,
+  type DragStartEvent,
   type KeyboardCoordinateGetter,
 } from '@dnd-kit/core'
 import { ChevronDown, ChevronRight } from 'lucide-react'
@@ -59,7 +60,9 @@ function GridBlock({
   positioned,
   item,
   resizable,
-  onOpen,
+  picked,
+  movable,
+  onPress,
   onToggle,
   onCollapse,
   alongWith,
@@ -72,7 +75,12 @@ function GridBlock({
   positioned: Boxed
   item: GridItem
   resizable: boolean
-  onOpen: (placement: Placement) => void
+  /** Whether the block is one of those chosen for quick actions */
+  picked: boolean
+  /** Whether it can be dragged: not while it is one of several chosen */
+  movable: boolean
+  /** A click or tap: opens the block, or chooses it while others are being chosen */
+  onPress: (placement: Placement, event: React.MouseEvent) => void
   onToggle: (placement: Placement) => void
   onCollapse: (blockId: string) => void
 }) {
@@ -89,14 +97,18 @@ function GridBlock({
     listeners: moveListeners,
     transform: moveTransform,
     isDragging: moving,
-  } = useDraggable({ id: `move:${day}:${key}`, data: { sideways } })
+  } = useDraggable({ id: `move:${day}:${key}`, data: { sideways }, disabled: !movable })
   const {
     setNodeRef: setHandleRef,
     attributes: resizeAttributes,
     listeners: resizeListeners,
     transform: resizeTransform,
     isDragging: resizing,
-  } = useDraggable({ id: `resize:${day}:${key}`, data: { sideways }, disabled: !resizable })
+  } = useDraggable({
+    id: `resize:${day}:${key}`,
+    data: { sideways },
+    disabled: !resizable || !movable,
+  })
 
   // While dragging, the block follows in the steps it will be saved in
   const snapped = (pixels: number) => Math.round(pixels / stepHeight) * stepHeight
@@ -119,8 +131,10 @@ function GridBlock({
     <div
       ref={setNodeRef}
       data-testid="grid-block"
+      data-picked={picked || undefined}
       className={cn(
         'absolute overflow-hidden rounded-md border text-xs leading-tight',
+        picked && 'ring-2 ring-primary ring-offset-1 ring-offset-card',
         // Drawn over another block, which shows through a little
         depth > 0 && 'bg-clip-padding shadow-md backdrop-blur-sm',
         depth > 0 && !placement.status && 'opacity-90',
@@ -142,10 +156,11 @@ function GridBlock({
         {...moveAttributes}
         {...moveListeners}
         type="button"
+        aria-pressed={picked || undefined}
         onClick={(event) => {
           // Opens the block, not the form for a new one
           event.stopPropagation()
-          onOpen(placement)
+          onPress(placement, event)
         }}
         // Buttons center their content, so this starts it at the top
         className={cn(
@@ -238,6 +253,7 @@ export function DayGrid({
   onOpen,
   onToggle,
   onChange,
+  selection,
   related,
   isCollapsed,
   onCollapse,
@@ -245,6 +261,18 @@ export function DayGrid({
   placing,
   onDropBlock,
 }: {
+  /** Choosing blocks for quick actions. Without it, blocks only open and move */
+  selection?: {
+    /** Whether blocks are being chosen */
+    active: boolean
+    picked: (placement: Placement, day: string) => boolean
+    /** Adds the block to those chosen, or takes it away */
+    toggle: (placement: Placement, day: string) => void
+    /** Starts choosing with this block, as when it is held down */
+    begin: (placement: Placement, day: string) => void
+    /** Dragging stops while several are chosen */
+    movable: (placement: Placement, day: string) => boolean
+  }
   /** While a block waits to be placed, taps reach the hours even over other blocks */
   placing?: boolean
   /** Called when a block from the planning list is dropped on a time */
@@ -266,8 +294,12 @@ export function DayGrid({
   onAdd: (startAt: string) => void
   onOpen: (placement: Placement, day: string) => void
   onToggle: (placement: Placement, day: string) => void
-  /** Called when a block is moved, resized, or put in another column or day */
-  onChange: (placement: Placement, change: Change, day: string) => void
+  /**
+   * Called when a block is moved, resized, or put in another column or day. `held` is for a
+   * drag that starts with a press and hold, or while blocks are being chosen: it waits to be
+   * saved
+   */
+  onChange: (placement: Placement, change: Change, day: string, held: boolean) => void
 }) {
   const several = columns.length > 1
   const elements = useRef(new Map<string, HTMLDivElement>())
@@ -275,6 +307,10 @@ export function DayGrid({
   const [group, setGroup] = useState<{ keys: Set<string>; x: number; y: number } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const scrolled = useRef(false)
+  /** Whether the drag in progress began with a touch, which is a press and hold */
+  const touched = useRef(false)
+  /** A finger lifted after holding still sends a click, which should not open the block */
+  const quiet = useRef(false)
 
   const days = columns.map((column) => {
     const positioned = arrange(
@@ -343,6 +379,21 @@ export function DayGrid({
     }),
   )
 
+  function start({ active, activatorEvent }: DragStartEvent) {
+    touched.current = 'touches' in activatorEvent
+    const found = find(active.id)
+    if (touched.current && found && selection && !selection.active) {
+      selection.begin(found.placement, found.column.day)
+    }
+  }
+
+  function press(placement: Placement, day: string, event: React.MouseEvent) {
+    if (quiet.current) return
+    if (selection && (selection.active || event.shiftKey || event.metaKey || event.ctrlKey)) {
+      selection.toggle(placement, day)
+    } else onOpen(placement, day)
+  }
+
   function follow({ active, delta }: DragMoveEvent) {
     if (readId(active.id).kind !== 'move') return
     const found = find(active.id)
@@ -352,6 +403,12 @@ export function DayGrid({
 
   function drop({ active, delta }: DragEndEvent) {
     setGroup(null)
+    const held = touched.current || Boolean(selection?.active)
+    if (touched.current) {
+      quiet.current = true
+      window.setTimeout(() => (quiet.current = false), 400)
+    }
+    touched.current = false
     const found = find(active.id)
     if (!found) return
     const { column, spot, placement } = found
@@ -359,7 +416,7 @@ export function DayGrid({
     const minutes = Math.round(delta.y / stepHeight) * step
     if (readId(active.id).kind === 'resize') {
       const change = resizeChange(placement, minutes)
-      if (change) onChange(placement, change, column.day)
+      if (change) onChange(placement, change, column.day, held)
       return
     }
     const width = dayWidth(column.day)
@@ -373,7 +430,7 @@ export function DayGrid({
       const pane = Math.min(spot.columns - 1, Math.max(0, spot.column + moved))
       if (pane !== spot.column) change = { ...change, pane }
     }
-    if (change) onChange(placement, change, column.day)
+    if (change) onChange(placement, change, column.day, held)
   }
 
   /** What screen readers hear while dragging */
@@ -447,6 +504,7 @@ export function DayGrid({
           </div>
           <DndContext
             sensors={sensors}
+            onDragStart={start}
             onDragMove={follow}
             onDragEnd={drop}
             onDragCancel={() => setGroup(null)}
@@ -461,7 +519,10 @@ export function DayGrid({
                 }}
                 data-testid="day-grid"
                 data-day={column.day}
-                onClick={(event) => onAdd(timeAt(column.day, event))}
+                onClick={(event) => {
+                  // While choosing, a tap on the hours is not a new block
+                  if (!selection?.active) onAdd(timeAt(column.day, event))
+                }}
                 onDragOver={(event) => {
                   if (onDropBlock && carriesBlock(event.dataTransfer)) event.preventDefault()
                 }}
@@ -500,7 +561,9 @@ export function DayGrid({
                         from.getTime() + length * 60_000 <=
                         clock(column.day, null).getTime() + dayLength
                       }
-                      onOpen={(placement) => onOpen(placement, column.day)}
+                      picked={selection?.picked(item.placement, column.day) ?? false}
+                      movable={selection?.movable(item.placement, column.day) ?? true}
+                      onPress={(placement, event) => press(placement, column.day, event)}
                       onToggle={(placement) => onToggle(placement, column.day)}
                       onCollapse={onCollapse}
                       alongWith={group?.keys.has(spot.key) ? group : undefined}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Block } from '@/data/blocks'
-import { moveChange, planChange, resizeChange } from './changes'
+import { combineChanges, moveChange, planChange, resizeChange } from './changes'
 import { placementsOnDay } from './occurrences'
 
 const base = {
@@ -33,6 +33,42 @@ describe('moving and resizing', () => {
     expect(resizeChange(at(), 30)).toEqual({ length: 90 })
     expect(resizeChange(at(), -500)).toEqual({ length: 15 })
     expect(resizeChange(at(), 0)).toBeNull()
+  })
+})
+
+describe('combining changes made while a move waits', () => {
+  it('adds a second move to the first', () => {
+    const first = moveChange(at(), 60)!
+    const second = moveChange(at(), 30)!
+    expect(combineChanges(at(), first, second)).toEqual({ start: 630, moved: 90 })
+  })
+
+  it('adds days, and keeps the time', () => {
+    const first = moveChange(at(), 0, 1)!
+    const second = moveChange(at(), 0, 1)!
+    expect(combineChanges(at(), first, second)).toEqual({ start: 540, moved: 0, days: 2 })
+  })
+
+  it('is nothing when the second move undoes the first', () => {
+    const first = moveChange(at(), 60)!
+    const second = moveChange(at(), -60)!
+    expect(combineChanges(at(), first, second)).toBeNull()
+  })
+
+  it('adds a second resize to the first', () => {
+    const first = resizeChange(at(), 30)!
+    const second = resizeChange(at(), 15)!
+    expect(combineChanges(at(), first, second)).toEqual({ length: 105 })
+  })
+
+  it('keeps a move and a resize together', () => {
+    const moved = moveChange(at(), 60)!
+    const resized = resizeChange(at(), 30)!
+    expect(combineChanges(at(), moved, resized)).toEqual({ start: 600, moved: 60, length: 90 })
+  })
+
+  it('takes the later pane', () => {
+    expect(combineChanges(at(), { pane: 1 }, { pane: 0 })).toEqual({ pane: 0 })
   })
 })
 

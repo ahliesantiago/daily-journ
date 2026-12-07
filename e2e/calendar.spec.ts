@@ -100,6 +100,8 @@ test('opens a new block where the hours are clicked', async ({ page }) => {
 
 /** Drags with the mouse from the middle of a spot, by some pixels */
 async function drag(page: Page, from: Locator, x: number, y: number) {
+  // On today, the hours open near the current time, which can leave the block out of view
+  await from.scrollIntoViewIfNeeded()
   const box = (await from.boundingBox())!
   const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   await page.mouse.move(start.x, start.y)
@@ -140,6 +142,45 @@ test.describe('dragging', () => {
     })
     // A drag doesn't also open the block, or start a new one
     await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  test('keeps a move waiting while a block is chosen, until it is saved', async ({ page }) => {
+    const saved = await openDay(page, [blocks[0]!])
+    await button(page, 'Dentist').click({ modifiers: ['Shift'] })
+    await expect(page.getByText('1 chosen')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+    await drag(page, button(page, 'Dentist'), 0, hour + 3)
+    // It shows where it would go, and nothing is saved yet
+    await expect(button(page, 'Dentist')).toContainText('10:00')
+    await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled()
+    expect(saved).toHaveLength(0)
+
+    // Moving it further carries on from there
+    await drag(page, button(page, 'Dentist'), 0, hour + 3)
+    await expect(button(page, 'Dentist')).toContainText('11:00')
+    expect(saved).toHaveLength(0)
+
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect.poll(() => saved.length).toBe(1)
+    expect(saved[0]).toMatchObject({
+      method: 'PATCH',
+      path: '/rest/v1/blocks',
+      body: { start_time: '11:00', end_time: '12:30', end_date: day },
+    })
+    await expect(page.getByRole('toolbar', { name: 'Chosen blocks' })).toHaveCount(0)
+  })
+
+  test('puts a waiting move back on cancel', async ({ page }) => {
+    const saved = await openDay(page, [blocks[0]!])
+    await button(page, 'Dentist').click({ modifiers: ['Shift'] })
+    await drag(page, button(page, 'Dentist'), 0, hour + 3)
+    await expect(button(page, 'Dentist')).toContainText('10:00')
+
+    await page.getByRole('button', { name: 'Cancel' }).click()
+
+    await expect(button(page, 'Dentist')).toContainText('9:00')
+    expect(saved).toHaveLength(0)
   })
 
   test('resizes a block from its bottom edge', async ({ page }) => {
@@ -647,5 +688,56 @@ test.describe('swiping', () => {
     await expect(page).toHaveURL(/date=2026-12-07/)
     await swipe(page, 100, 300)
     await expect(page).toHaveURL(/date=2026-12-06/)
+  })
+})
+
+test.describe('holding a block', () => {
+  test('chooses it, keeps its move waiting, and saves with the check', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'holding is for touch screens')
+    const saved: NonNullable<FakeData['saved']> = []
+    await signIn(page, `/calendar?date=${day}`, { blocks: [blocks[0]!], saved })
+    const dentist = page.getByRole('button', { name: /^Dentist/ })
+    await expect(dentist).toBeVisible()
+    const box = (await dentist.boundingBox())!
+
+    // A finger held still for a moment, then moved down an hour
+    await dentist.evaluate(
+      async (element, { x, y, down }) => {
+        const touch = (dy: number) =>
+          new Touch({ identifier: 1, target: element, clientX: x, clientY: y + dy })
+        const fire = (type: string, dy: number) =>
+          element.dispatchEvent(
+            new TouchEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              touches: type === 'touchend' ? [] : [touch(dy)],
+              changedTouches: [touch(dy)],
+            }),
+          )
+        const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+        fire('touchstart', 0)
+        await wait(400)
+        fire('touchmove', down / 2)
+        await wait(50)
+        fire('touchmove', down)
+        await wait(50)
+        fire('touchend', down)
+      },
+      { x: box.x + box.width / 2, y: box.y + box.height / 2, down: 59 },
+    )
+
+    await expect(page.getByText('1 chosen')).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(dentist).toContainText('10:00')
+    expect(saved).toHaveLength(0)
+
+    // The drag library ignores clicks for a moment after a drop
+    await page.waitForTimeout(150)
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect.poll(() => saved.length).toBe(1)
+    expect(saved[0]!.body).toMatchObject({ start_time: '10:00', end_time: '11:30' })
   })
 })

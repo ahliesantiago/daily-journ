@@ -25,7 +25,9 @@ import { ScopeDialog } from './ScopeDialog'
 import { Unscheduled, type SideItem } from './SideSections'
 import { useCompletion } from './useCompletion'
 import { useDayExtras } from './useDayExtras'
+import { SelectionBar } from './SelectionBar'
 import { useDragging } from './useDragging'
+import { useSelecting } from './useSelecting'
 import { useNow } from './useNow'
 import { useRange } from './useRange'
 import { useUnscheduled } from './useUnscheduled'
@@ -61,6 +63,7 @@ export function WeekView({
   const extras = useDayExtras(first, last, lists, settings)
   const completion = useCompletion(settings.defaultDurationMinutes)
   const dragging = useDragging((date) => range.byDay.get(date) ?? [], extras.family.subBlocks)
+  const selecting = useSelecting(dragging, first)
   const unscheduled = useUnscheduled({
     day,
     lists,
@@ -144,7 +147,25 @@ export function WeekView({
 
   return (
     <>
-      <div className="mb-2 flex flex-wrap items-center gap-1.5 md:mb-3 md:gap-2">
+      {selecting.active && (
+        <SelectionBar
+          count={selecting.count}
+          canSave={dragging.waiting}
+          repeats={selecting.repeats}
+          canFuture={selecting.canFuture}
+          error={selecting.error}
+          onCancel={selecting.clear}
+          onSave={selecting.save}
+          onArchive={() => void selecting.archive()}
+          onDelete={(scope) => void selecting.remove(scope)}
+        />
+      )}
+      <div
+        className={cn(
+          'mb-2 flex flex-wrap items-center gap-1.5 md:mb-3 md:gap-2',
+          selecting.active && 'hidden',
+        )}
+      >
         {switcher}
         <div className="flex min-w-0 items-center gap-1.5 max-md:flex-1 md:gap-2">
           <Button
@@ -222,7 +243,10 @@ export function WeekView({
             }
             onOpen={(placement, date) => open(date, placement)}
             onToggle={(placement, date) => toggle(date, placement)}
-            onChange={dragging.drag}
+            onChange={(placement, change, from, held) =>
+              held ? dragging.hold(placement, change, from) : dragging.drag(placement, change, from)
+            }
+            selection={selecting}
             carriedBy={dragging.carriedBy}
             related={extras.related}
             isCollapsed={extras.isCollapsed}

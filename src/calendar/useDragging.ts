@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Block } from '@/data/blocks'
-import type { Change, Scope } from './changes'
+import { combineChanges, type Change, type Scope } from './changes'
 import { addDays } from './dates'
 import { carried } from './follow'
 import type { Placement } from './occurrences'
@@ -11,9 +11,7 @@ import { useBlockActions } from './useBlockActions'
 function moved(placement: Placement, change: Change): Placement {
   const start = Math.max(0, placement.startMinutes + (change.moved ?? 0))
   const end =
-    change.length !== undefined
-      ? placement.startMinutes + change.length
-      : placement.endMinutes + (change.moved ?? 0)
+    change.length !== undefined ? start + change.length : placement.endMinutes + (change.moved ?? 0)
   return {
     ...placement,
     startMinutes: start,
@@ -81,18 +79,42 @@ export function useDragging(placementsOn: (day: string) => Placement[], subBlock
     return next
   }
 
+  /** Asks which repeats when the block repeats, and otherwise saves */
+  function settle(next: Drag) {
+    // An instance added by hand is only itself, so there is nothing to ask
+    if (next.placement.slot?.added) void save(next, 'one')
+    else if (next.placement.slot) setAsking(true)
+    else void save(next, 'all')
+  }
+
   return {
     error,
     preview,
+    /** Whether a move waits to be saved or given up */
+    waiting: pending !== null,
+    /**
+     * A drag that only shows where the block would go. A later one carries on from there. It
+     * is saved by `commit` or put back by `discard`
+     */
+    hold: (placement: Placement, change: Change, day: string) =>
+      setPending((current) => {
+        if (!current || current.placement.key !== placement.key) {
+          return { placement, change, day }
+        }
+        const total = combineChanges(current.placement, current.change, change)
+        return total && { ...current, change: total }
+      }),
+    commit: () => pending && settle(pending),
+    discard: () => {
+      setAsking(false)
+      setPending(null)
+    },
     carriedBy: (placement: Placement, day: string) =>
       inside(placement, day).map((item) => item.key),
     drag: (placement: Placement, change: Change, day: string) => {
       const next = { placement, change, day }
       setPending(next)
-      // An instance added by hand is only itself, so there is nothing to ask
-      if (placement.slot?.added) void save(next, 'one')
-      else if (placement.slot) setAsking(true)
-      else void save(next, 'all')
+      settle(next)
     },
     /** Props for the dialog that asks which repeats */
     dialog: {

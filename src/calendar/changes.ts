@@ -45,6 +45,41 @@ export function resizeChange(placement: Placement, minutes: number): Change | nu
   return length === placement.length ? null : { length }
 }
 
+/**
+ * A second change made to a block that is already waiting to be saved, as one change from the
+ * block's original place. `placement` is the block as it was before the first change. Null when
+ * the two cancel out
+ */
+export function combineChanges(placement: Placement, first: Change, second: Change): Change | null {
+  const original = minutesOf(timeOf(placement.from))
+  const days = (first.days ?? 0) + (second.days ?? 0)
+  const next: Change = {}
+
+  const movedBy = (first.moved ?? 0) + (second.moved ?? 0)
+  if (first.start !== undefined || second.start !== undefined) {
+    const start = Math.min(dayMinutes - step, Math.max(0, original + movedBy))
+    // Like a move to another day, which keeps its time but still names it
+    if (start !== original || days) {
+      next.start = start
+      next.moved = start - original
+    }
+  }
+  if (days) next.days = days
+
+  // A second resize is measured from the original length, so it is added to the first
+  if (first.length !== undefined || second.length !== undefined) {
+    const length = Math.max(
+      step,
+      (first.length ?? placement.length) + (second.length ?? placement.length) - placement.length,
+    )
+    if (length !== placement.length) next.length = length
+  }
+  const pane = second.pane ?? first.pane
+  if (pane !== undefined) next.pane = pane
+
+  return Object.keys(next).length ? next : null
+}
+
 /** Which instances of a repeating block a change applies to */
 export type Scope = 'one' | 'future' | 'all'
 

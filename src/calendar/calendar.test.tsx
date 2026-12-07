@@ -564,6 +564,81 @@ describe('Calendar', () => {
     })
   })
 
+  describe('choosing blocks', () => {
+    const chooseWithShift = (name: RegExp) =>
+      fireEvent.click(screen.getByRole('button', { name }), { shiftKey: true })
+
+    it('chooses blocks with shift and click, and then with a plain tap', async () => {
+      await open()
+      await screen.findByRole('button', { name: /^Dentist/ })
+
+      chooseWithShift(/^Dentist/)
+      const bar = screen.getByRole('toolbar', { name: 'Chosen blocks' })
+      expect(within(bar).getByText('1 chosen')).toBeInTheDocument()
+
+      // A tap while choosing chooses, and does not open the block
+      fireEvent.click(screen.getByRole('button', { name: /^Call mum/ }))
+      expect(within(bar).getByText('2 chosen')).toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: 'Edit block' })).not.toBeInTheDocument()
+
+      // Tapping a chosen block lets it go
+      fireEvent.click(screen.getByRole('button', { name: /^Call mum/ }))
+      expect(within(bar).getByText('1 chosen')).toBeInTheDocument()
+    })
+
+    it('has nothing to save until a block has moved', async () => {
+      await open()
+      await screen.findByRole('button', { name: /^Dentist/ })
+      chooseWithShift(/^Dentist/)
+
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    })
+
+    it('lets go of everything on cancel', async () => {
+      await open()
+      await screen.findByRole('button', { name: /^Dentist/ })
+      chooseWithShift(/^Dentist/)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      expect(screen.queryByRole('toolbar', { name: 'Chosen blocks' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /^Dentist/ }))
+      expect(await screen.findByRole('dialog', { name: 'Edit block' })).toBeInTheDocument()
+    })
+
+    it('archives every chosen block', async () => {
+      await open()
+      await screen.findByRole('button', { name: /^Dentist/ })
+      chooseWithShift(/^Dentist/)
+      chooseWithShift(/^Call mum/)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
+
+      await vi.waitFor(() => {
+        expect(blocksData.archive).toHaveBeenCalledWith('b1', true)
+        expect(blocksData.archive).toHaveBeenCalledWith('b2', true)
+      })
+      expect(screen.queryByRole('toolbar', { name: 'Chosen blocks' })).not.toBeInTheDocument()
+    })
+
+    it('asks before deleting every chosen block', async () => {
+      await open()
+      await screen.findByRole('button', { name: /^Dentist/ })
+      chooseWithShift(/^Dentist/)
+      chooseWithShift(/^Call mum/)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+      expect(blocksData.remove).not.toHaveBeenCalled()
+      expect(screen.getByText(/Delete these 2 blocks/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }))
+
+      await vi.waitFor(() => {
+        expect(blocksData.remove).toHaveBeenCalledWith('b1')
+        expect(blocksData.remove).toHaveBeenCalledWith('b2')
+      })
+    })
+  })
+
   describe('status actions', () => {
     const gym = {
       ...block,
