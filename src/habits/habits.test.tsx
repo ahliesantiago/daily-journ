@@ -263,6 +263,21 @@ describe('Habits', () => {
     expect(await progress.findByText('4 of 10 minutes today')).toBeInTheDocument()
   })
 
+  it('shows when a habit is planned, and lists the ones with times first', async () => {
+    const morning = habit('mo', 'Meditate', {
+      ...daily,
+      start_time: '07:00:00',
+      end_time: '07:30:00',
+      time_zone: 'UTC',
+    })
+    blocksData.listByType.mockResolvedValue([reading, morning])
+    const list = await open()
+
+    const rows = list.getAllByRole('listitem').map((item) => item.textContent ?? '')
+    expect(rows[0]).toMatch(/Meditate.*7:00.*–.*7:30/)
+    expect(rows[1]).toMatch(/Reading/)
+  })
+
   it('moves between days', async () => {
     await open()
 

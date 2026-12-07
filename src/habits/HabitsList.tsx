@@ -7,7 +7,7 @@ import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { BlockDialog, type BlockDialogState } from '@/calendar/BlockDialog'
 import { CompleteButton } from '@/calendar/CompleteButton'
 import { CompleteDialog } from '@/calendar/CompleteDialog'
-import { addDays, longDay, toDay } from '@/calendar/dates'
+import { addDays, formatMinutes, longDay, toDay } from '@/calendar/dates'
 import { useCompletion } from '@/calendar/useCompletion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -52,8 +52,20 @@ export function HabitsList({
   const due = (habits.data ?? []).filter((block) => dueOn(block, day, progress.data ?? []))
   const stand = (block: Block) =>
     standing(block, day, progress.data ?? [], habitType, settings.weekStartsOn)
+  /** Habits with a time come first, in the order of their times, then the others as before */
+  const startOf = (block: Block) =>
+    Math.min(
+      ...stand(block)
+        .placements.filter((item) => item.kind === 'timed')
+        .map((item) => item.startMinutes),
+      Infinity,
+    )
+  const byTime = (a: Block, b: Block) =>
+    startOf(a) === startOf(b) ? 0 : startOf(a) < startOf(b) ? -1 : 1
   // A habit inside another listed habit is shown under it
-  const roots = due.filter((block) => !due.some((other) => other.id === block.parent_id))
+  const roots = due
+    .filter((block) => !due.some((other) => other.id === block.parent_id))
+    .sort(byTime)
 
   async function toggle(block: Block) {
     const { records, ticked, placements } = stand(block)
@@ -72,7 +84,7 @@ export function HabitsList({
     const { tracking, amount, records, ticked, placements } = stand(block)
     // The day may have details of its own
     const shown = placements[0]?.block ?? block
-    const subHabits = childrenOf(due, block.id)
+    const subHabits = childrenOf(due, block.id).sort(byTime)
     const parent = directory.data?.find((entry) => entry.id === block.parent_id)
     const nested = due.some((other) => other.id === block.parent_id)
     // Habits to kick are counted, not completed. Counts over a week or month complete themselves
@@ -81,7 +93,16 @@ export function HabitsList({
       (!tracking?.negative &&
         !(tracking && tracking.period !== 'day') &&
         !(block.recurrence_kind === 'per_period' && placements.length === 0))
+    // When it is planned on this day, as set on the calendar or in its own details
+    const times = placements
+      .filter((item) => item.kind === 'timed')
+      .map((item) =>
+        item.hasEnd
+          ? `${formatMinutes(item.startMinutes)} – ${formatMinutes(item.endMinutes)}`
+          : formatMinutes(item.startMinutes),
+      )
     const details = [
+      times.length > 0 ? times.join(', ') : null,
       tracking?.negative ? 'To kick' : null,
       describeRecurrence(block, lists.frequencies),
       parent && !nested && `in ${parent.title}`,
