@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   account,
   blocksData,
@@ -77,9 +77,16 @@ function screenIs(wide: boolean) {
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('calendar views', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    // The fixtures are around a Monday that has to be in the future, whatever day it is
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 3, 12))
     blocksData.listFloating.mockResolvedValue([])
     localStorage.clear()
     screenIs(true)

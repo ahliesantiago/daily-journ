@@ -42,7 +42,7 @@ export function DayList({
               <span className="block truncate text-sm font-medium">{item.block.title}</span>
               <span className="block truncate text-xs opacity-80">{details.join(' · ')}</span>
             </button>
-            {!item.block.is_event && (
+            {!item.block.auto_completes && (
               <CompleteButton
                 title={item.block.title}
                 done={item.status === 'completed'}

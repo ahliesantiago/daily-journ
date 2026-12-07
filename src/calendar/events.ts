@@ -2,7 +2,9 @@ import type { Block } from '@/data/blocks'
 import type { Placement } from './occurrences'
 
 /**
- * Events aren't marked as completed by hand: they count as completed once they are over.
+ * Blocks of a type that completes by itself, such as Events and Appointments, aren't marked
+ * as completed by hand: they count as completed once they are over, unless cancelled or
+ * postponed.
  * Over means past the end, or past the start when there is no end. Without a time, past the
  * last day. Nothing is saved for this: it follows from the clock
  */
@@ -36,9 +38,14 @@ export function placementOver(placement: Placement, now = new Date()) {
   return end <= clockNow(now)
 }
 
-/** The status of a one-time block as it counts: a past event is completed */
+/** The status of a one-time block as it counts: one that completes by itself is completed once past */
 export function blockStatus(block: Block, now = new Date()) {
-  if (block.status || !block.is_event || block.recurrence_kind !== 'none' || !block.start_date) {
+  if (
+    block.status ||
+    !block.auto_completes ||
+    block.recurrence_kind !== 'none' ||
+    !block.start_date
+  ) {
     return block.status
   }
   const end = block.start_time

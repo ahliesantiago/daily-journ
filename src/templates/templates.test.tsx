@@ -201,6 +201,51 @@ describe('Templates', () => {
     )
   })
 
+  it('lets a type of your own complete by itself, and shows how each completes', async () => {
+    templatesData.types.list.mockResolvedValue([
+      { ...defaultType, name: 'Appointments', auto_completes: true },
+      customType,
+    ])
+    templatesData.types.update.mockResolvedValue(null)
+    templatesData.types.create.mockResolvedValue(null)
+    await open('/templates/types')
+    await screen.findByText('Reminders')
+
+    const rows = screen.getAllByRole('listitem')
+    expect(within(rows[0]!).getByText('Completes by itself')).toBeInTheDocument()
+    expect(within(rows[1]!).getByText('You mark it completed')).toBeInTheDocument()
+
+    // A default type keeps how it completes
+    click('Edit Appointments')
+    expect(
+      within(screen.getAllByRole('listitem')[0]!).getByLabelText('Completes by itself'),
+    ).toBeDisabled()
+    click('Cancel')
+
+    click('Edit Reminders')
+    const row = within(screen.getAllByRole('listitem')[1]!)
+    fireEvent.click(row.getByLabelText('Completes by itself'))
+    click('Save')
+    await vi.waitFor(() =>
+      expect(templatesData.types.update).toHaveBeenCalledWith(
+        't2',
+        expect.objectContaining({ name: 'Reminders', autoCompletes: true }),
+      ),
+    )
+
+    const add = within(screen.getByRole('region', { name: 'Add a type' }))
+    type('Name', 'Classes', add)
+    fireEvent.click(add.getByLabelText('Completes by itself'))
+    fireEvent.click(add.getByRole('button', { name: 'Add type' }))
+    await vi.waitFor(() =>
+      expect(templatesData.types.create).toHaveBeenCalledWith({
+        name: 'Classes',
+        description: '',
+        autoCompletes: true,
+      }),
+    )
+  })
+
   it('adds and deletes frequencies', async () => {
     const stamps_ = { created_at: '', updated_at: '', user_id: 'u' }
     templatesData.frequencies.list.mockResolvedValue([

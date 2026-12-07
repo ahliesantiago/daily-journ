@@ -72,8 +72,8 @@ export function StatusActions({
     : slot !== null || isHabit
       ? ['completed', 'skipped', 'cancelled']
       : ['completed', 'cancelled']
-  // Events are completed by the clock, not by hand
-  const statuses = block.is_event ? offered.filter((value) => value !== 'completed') : offered
+  // Types that complete by themselves are completed by the clock, not by hand
+  const statuses = block.auto_completes ? offered.filter((value) => value !== 'completed') : offered
   // Only a block with a single date can have it taken away
   const canPostpone = oneTime && block.start_date !== null
 
@@ -246,11 +246,11 @@ export function StatusActions({
           )}
         </div>
       )}
-      {block.is_event && (
+      {block.auto_completes && (
         <p className="mt-3 text-sm text-muted-foreground">
           {status === 'completed'
-            ? 'This event is over, so it counts as completed.'
-            : 'An event counts as completed once it is over.'}
+            ? 'This is over, so it counts as completed.'
+            : 'It counts as completed once it is over, unless you cancel or postpone it.'}
         </p>
       )}
       {!oneTime && (

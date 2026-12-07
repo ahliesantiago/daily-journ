@@ -938,6 +938,7 @@ export type Database = {
       }
       types: {
         Row: {
+          auto_completes: boolean
           created_at: string
           description: string
           id: string
@@ -948,6 +949,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          auto_completes?: boolean
           created_at?: string
           description?: string
           id?: string
@@ -957,6 +959,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          auto_completes?: boolean
           created_at?: string
           description?: string
           id?: string

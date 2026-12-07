@@ -405,8 +405,8 @@ export function BlockForm({
       )}
       <CompletionFields draft={completion} onChange={setCompletion} />
       <RatingSettings
-        // Events complete on their own, so there is no moment to ask
-        canAsk={!lists.types.some((t) => t.id === typeId && t.is_default && t.name === 'Events')}
+        // A type that completes by itself has no moment to ask
+        canAsk={!lists.types.some((t) => t.id === typeId && t.auto_completes)}
         ask={askRating}
         onAsk={setAskRating}
         scaleId={ratingScaleId}

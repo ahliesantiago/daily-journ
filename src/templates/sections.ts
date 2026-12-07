@@ -41,7 +41,7 @@ export const templateSections: TemplateSection[] = [
   {
     slug: 'types',
     title: 'Types',
-    description: 'Types of blocks, e.g. tasks, habits, events',
+    description: 'Types of blocks, such as tasks, habits and events',
     icon: Shapes,
     Component: TypesSection,
   },

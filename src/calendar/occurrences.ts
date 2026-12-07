@@ -141,7 +141,7 @@ export function placementsOnDay(block: Block, day: string, defaultDuration: numb
     ...addedOnDay(block, day, defaultDuration),
   ]
   return found.map((item) =>
-    item.block.is_event && !item.status && placementOver(item)
+    item.block.auto_completes && !item.status && placementOver(item)
       ? { ...item, status: 'completed' }
       : item,
   )

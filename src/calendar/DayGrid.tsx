@@ -150,8 +150,8 @@ function GridBlock({
         // Buttons center their content, so this starts it at the top
         className={cn(
           subBlocks > 0 ? 'pl-7' : 'pl-1.5',
-          // Room for the check mark, which events don't have
-          placement.block.is_event ? 'pr-1' : 'pr-7',
+          // Room for the check mark, which blocks that complete by themselves don't have
+          placement.block.auto_completes ? 'pr-1' : 'pr-7',
           'flex size-full touch-manipulation flex-col text-left select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset',
           tiny ? 'justify-center py-0 text-[10px] leading-none' : 'justify-start py-1',
         )}
@@ -193,7 +193,7 @@ function GridBlock({
           )}
         </button>
       )}
-      {!placement.block.is_event && (
+      {!placement.block.auto_completes && (
         <CompleteButton
           title={title}
           done={placement.status === 'completed'}

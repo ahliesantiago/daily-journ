@@ -29,7 +29,7 @@ export type DayOverrides = Partial<
 > & {
   tag_ids?: string[]
   category_ids?: string[]
-  is_event?: boolean
+  auto_completes?: boolean
   /** The day has no time, though the series has */
   no_time?: boolean
   /** For a day without a time: the days from its first to its last */
@@ -39,8 +39,8 @@ export type DayOverrides = Partial<
 export interface Block extends BlockRow {
   tag_ids: string[]
   category_ids: string[]
-  /** Whether its type is Events, which are completed by the clock instead of by hand */
-  is_event?: boolean
+  /** Whether its type completes by itself once the schedule has passed, instead of by hand */
+  auto_completes?: boolean
   /** For repeating blocks fetched for a day: the days around it that differ from the series */
   occurrences?: Occurrence[]
 }
@@ -210,8 +210,7 @@ async function saveLinks(id: string, { tagIds, categoryIds }: BlockInput) {
   }
 }
 
-const withLinks =
-  '*, block_tags(tag_id), block_categories(category_id), type:types(name, is_default)'
+const withLinks = '*, block_tags(tag_id), block_categories(category_id), type:types(auto_completes)'
 
 function toBlock({
   block_tags,
@@ -221,14 +220,14 @@ function toBlock({
 }: BlockRow & {
   block_tags: { tag_id: string }[]
   block_categories: { category_id: string }[]
-  type: { name: string; is_default: boolean } | null
+  type: { auto_completes: boolean } | null
 }) {
   return {
     ...block,
     tag_ids: block_tags.map((link) => link.tag_id),
     category_ids: block_categories.map((link) => link.category_id),
-    // The names of the default types can't change, so this finds the Events type reliably
-    is_event: Boolean(type?.is_default && type.name === 'Events'),
+    // Whether its type completes by itself once the schedule has passed
+    auto_completes: Boolean(type?.auto_completes),
   }
 }
 
@@ -326,13 +325,13 @@ export const blocks = {
 
     const found = unwrapList(await query).map(toBlock)
     if (filter !== 'completed') return found
-    // Events that are over count as completed too, though nothing is saved for them
+    // Blocks of a type that completes by itself count as completed once over, though nothing
+    // is saved for them
     const events = unwrapList(
       await db()
         .from('blocks')
         .select(withLinks.replace('types(', 'types!inner('))
-        .eq('type.name', 'Events')
-        .eq('type.is_default', true)
+        .eq('type.auto_completes', true)
         .eq('recurrence_kind', 'none')
         .is('status', null)
         .lte('start_date', toDay(new Date()))

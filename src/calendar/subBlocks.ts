@@ -20,8 +20,8 @@ export function unfinishedWithin(
   defaultDuration: number,
 ): Target[] {
   return descendantsOf(subBlocks, id).flatMap((block): Target[] => {
-    // Events are completed by the clock, not by hand
-    if (block.is_event) return []
+    // Types that complete by themselves are completed by the clock, not by hand
+    if (block.auto_completes) return []
     if (block.recurrence_kind === 'none') return block.status ? [] : [{ block, slot: null }]
     return placementsOnDay(block, day, defaultDuration)
       .filter((placement) => placement.slot && !placement.status)

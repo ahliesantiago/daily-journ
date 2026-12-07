@@ -17,8 +17,8 @@ function set(next: Asked | null) {
 
 /** Asks for a rating after a block is completed, when the block is set to */
 export function offerRating(block: Block, slot: Slot | null) {
-  // Events complete on their own
-  if (block.ask_rating && !block.is_event) set({ block, slot })
+  // Blocks of a type that completes by itself never ask
+  if (block.ask_rating && !block.auto_completes) set({ block, slot })
 }
 
 export const closeRating = () => set(null)

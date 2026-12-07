@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(25);
+select plan(29);
 
 insert into auth.users (id, email, raw_user_meta_data)
 values ('00000000-0000-0000-0000-00000000000a', 'a@example.com',
@@ -66,6 +66,26 @@ select throws_ok(
   'The default types cannot be renamed',
   'a default type cannot be renamed'
 );
+select results_eq(
+  $$ select name from public.types where auto_completes order by created_at $$,
+  $$ values ('Events'), ('Appointments') $$,
+  'events and appointments complete by themselves, and tasks and habits do not'
+);
+select throws_ok(
+  $$ update public.types set auto_completes = true where name = 'Tasks' $$,
+  'P0001',
+  'The default types keep how they complete',
+  'a default type keeps how it completes'
+);
+select lives_ok(
+  $$ insert into public.types (name, auto_completes) values ('Classes', true) $$,
+  'a type of the user''s own can complete by itself'
+);
+select results_eq(
+  $$ select auto_completes from public.types where name = 'Classes' $$, $$ values (true) $$,
+  'as chosen'
+);
+delete from public.types where name = 'Classes';
 select lives_ok(
   $$ update public.types set description = 'Things to do' where name = 'Tasks' $$,
   'a default type can have a new description'

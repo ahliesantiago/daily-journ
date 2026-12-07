@@ -290,7 +290,7 @@ export function BlocksPage() {
           <Loaded query={dated}>
             {(all) => (
               <TimelineView
-                items={all.filter((block) => !block.is_event || showFinished)}
+                items={all.filter((block) => !block.auto_completes || showFinished)}
                 by={grouping}
                 lists={lists}
                 today={today}

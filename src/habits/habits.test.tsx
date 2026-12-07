@@ -341,7 +341,7 @@ describe('Habits', () => {
         habit('s', 'Stretch', {
           start_date: ago(9),
           end_date: ago(9),
-          is_event: false,
+          auto_completes: false,
           rating: null,
           rating_of: null,
           rating_note: '',

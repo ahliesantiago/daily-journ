@@ -122,7 +122,7 @@ export function WeekView({
               >
                 {item.block.title}
               </button>
-              {!item.block.is_event && (
+              {!item.block.auto_completes && (
                 <CompleteButton
                   title={item.block.title}
                   done={item.status === 'completed'}

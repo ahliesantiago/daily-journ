@@ -7,11 +7,11 @@ export interface Filters {
   type: string
 }
 
-/** The blocks the filters let through. Events leave out: they are attended, not done */
+/** The blocks the filters let through. Types that complete by themselves leave out: they are attended, not done */
 export function visible(all: BlockStats[], { category, type }: Filters) {
   return all.filter(
     ({ block }) =>
-      !block.is_event &&
+      !block.auto_completes &&
       (!category || block.category_ids.includes(category)) &&
       (!type || block.type_id === type),
   )

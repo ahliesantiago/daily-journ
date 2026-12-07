@@ -63,7 +63,7 @@ const block = (changes: object) => ({
   rating: null,
   rating_of: null,
   rating_note: '',
-  is_event: false,
+  auto_completes: false,
   parent_id: null,
   // Done for the last three days before today, and missed the six before them
   occurrences: [1, 2, 3].map((days) => row(ago(days), 'completed')),

@@ -100,7 +100,7 @@ export function DailyView({
       parentName: extras.parentName(placement.block),
       progress: extras.progress(placement.block, day),
       done: placement.status === 'completed',
-      completable: !placement.block.is_event,
+      completable: !placement.block.auto_completes,
       count: placement.everyDay
         ? () => void counting.record(placement.block, day, { delta: 1 })
         : undefined,

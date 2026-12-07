@@ -99,14 +99,14 @@ export function useUnscheduled({
       parentName: parentName(block),
       progress: progress(block),
       done: records ? recorded : status === 'completed',
-      completable: !block.is_event && (block.recurrence_kind === 'none' || tickable),
+      completable: !block.auto_completes && (block.recurrence_kind === 'none' || tickable),
       toggle: records
         ? () => void tick(block, !recorded)
         : tickable
           ? () => void counting.record(block, day, { amount: status ? 0 : 1 })
           : undefined,
       count:
-        tracking && !records && !block.is_event
+        tracking && !records && !block.auto_completes
           ? () => void counting.record(block, day, { delta: 1 })
           : undefined,
     }))

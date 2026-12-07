@@ -6,7 +6,7 @@ import { placementsOnDay } from './occurrences'
 const event = (changes: object = {}) =>
   ({
     id: 'e',
-    is_event: true,
+    auto_completes: true,
     status: null,
     start_date: '2026-12-07',
     end_date: '2026-12-07',
@@ -53,7 +53,7 @@ describe('past events', () => {
   })
 
   it('are the only blocks completed this way', () => {
-    expect(blockStatus(event({ is_event: false }), at('12:00'))).toBeNull()
+    expect(blockStatus(event({ auto_completes: false }), at('12:00'))).toBeNull()
   })
 
   it('show as completed on the calendar, one instance at a time when they repeat', () => {

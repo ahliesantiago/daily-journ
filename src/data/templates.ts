@@ -38,11 +38,21 @@ export const frequencies = {
   remove: async (id: string) => unwrap(await db().from('frequencies').delete().eq('id', id)),
 }
 
+/** The columns of a type, for the fields that are given */
+function typeColumns({ name, description, autoCompletes }: Partial<TypeInput>) {
+  return {
+    ...(name === undefined ? {} : { name }),
+    ...(description === undefined ? {} : { description }),
+    ...(autoCompletes === undefined ? {} : { auto_completes: autoCompletes }),
+  }
+}
+
 export const types = {
   list: async () => unwrapList(await db().from('types').select('*').order('created_at')),
-  create: async (values: TypeInput) => unwrap(await db().from('types').insert(values)),
+  create: async ({ name, description, autoCompletes }: TypeInput) =>
+    unwrap(await db().from('types').insert({ name, description, auto_completes: autoCompletes })),
   update: async (id: string, values: Partial<TypeInput>) =>
-    unwrap(await db().from('types').update(values).eq('id', id)),
+    unwrap(await db().from('types').update(typeColumns(values)).eq('id', id)),
   remove: async (id: string) => unwrap(await db().from('types').delete().eq('id', id)),
 }
 

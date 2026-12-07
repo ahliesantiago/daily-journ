@@ -52,4 +52,4 @@ export const inMatrix = (block: Block) =>
   block.recurrence_kind === 'none' &&
   block.status !== 'completed' &&
   block.status !== 'cancelled' &&
-  !block.is_event
+  !block.auto_completes

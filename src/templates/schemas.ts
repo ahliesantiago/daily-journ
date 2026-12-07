@@ -9,6 +9,8 @@ export const coloredSchema = z.object({ name, color: z.enum(colorNames) })
 export const typeSchema = z.object({
   name,
   description: z.string().trim().max(300, 'Use 300 characters or fewer'),
+  /** Completes by itself once its schedule has passed, instead of being marked by hand */
+  autoCompletes: z.boolean(),
 })
 
 export const nameSchema = z.object({ name })
