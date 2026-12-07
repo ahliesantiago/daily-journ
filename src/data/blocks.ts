@@ -398,6 +398,29 @@ export const blocks = {
     ])
     return unwrapList(saved).length + unwrapList(amounts).length > 0
   },
+  /** How many saved days and amounts a block has before a day */
+  recordsBefore: async (id: string, day: string) => {
+    const [saved, amounts] = await Promise.all([
+      db()
+        .from('occurrences')
+        .select('id', { count: 'exact', head: true })
+        .eq('block_id', id)
+        .lt('occurs_on', day),
+      db()
+        .from('block_progress')
+        .select('id', { count: 'exact', head: true })
+        .eq('block_id', id)
+        .lt('logged_on', day),
+    ])
+    unwrap(saved)
+    unwrap(amounts)
+    return (saved.count ?? 0) + (amounts.count ?? 0)
+  },
+  /** Deletes the saved days and amounts of a block before a day */
+  clearBefore: async (id: string, day: string) => {
+    unwrap(await db().from('occurrences').delete().eq('block_id', id).lt('occurs_on', day))
+    unwrap(await db().from('block_progress').delete().eq('block_id', id).lt('logged_on', day))
+  },
   /** Deletes every part of a habit */
   removeHabit: async (habitId: string) =>
     unwrap(await db().from('blocks').delete().or(`id.eq.${habitId},habit_id.eq.${habitId}`)),

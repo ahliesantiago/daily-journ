@@ -1,6 +1,6 @@
 import { descendantsOf } from '@/blocks/family'
 import { changesIn, seriesInput, type Edit } from '@/calendar/editDay'
-import { saveForm, splitChildren } from '@/calendar/moveFamily'
+import { saveForm, splitChildren, syncFollowers } from '@/calendar/moveFamily'
 import { nextDayOf } from '@/calendar/follow'
 import { blocks, type Block } from '@/data/blocks'
 import { getSettings } from '@/data/settings'
@@ -128,6 +128,38 @@ export async function saveHabit(
     }
     await saveForm(part, next, defaultDuration, today)
   }
+}
+
+/**
+ * Moves where a repeating block begins. Later, the days before no longer count. Saved days
+ * and amounts before the new start stay as history, or go when `remove` is set
+ */
+export async function moveStart(
+  block: Block,
+  start: string,
+  end: string,
+  remove: boolean,
+  today: string,
+) {
+  if (block.habit_id) {
+    const parts = await blocks.versions(block.habit_id)
+    if (
+      parts.some(
+        (part) => part.id !== block.id && (part.start_date ?? '') < (block.start_date ?? ''),
+      )
+    ) {
+      throw new Error(
+        'This habit was changed from a date onward, so its start can only be changed from its first part.',
+      )
+    }
+  }
+  if (start && block.repeat_until && block.repeat_until < start) {
+    throw new Error('The new start is after the day this block stops repeating')
+  }
+  if (remove && start) await blocks.clearBefore(block.id, start)
+  await blocks.patch(block.id, { start_date: start || null, end_date: start ? end || null : null })
+  if (start) await syncFollowers(block.id, start)
+  else await syncFollowers(block.id, today)
 }
 
 /**

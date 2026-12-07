@@ -707,6 +707,9 @@ describe('Blocks', () => {
       blocksData.update.mockResolvedValue(undefined)
       blocksData.splitSeries.mockResolvedValue('w2')
       blocksData.get.mockResolvedValue({ ...weekly, id: 'w2', start_date: '2026-12-15' })
+      blocksData.patch.mockResolvedValue(undefined)
+      blocksData.recordsBefore.mockResolvedValue(0)
+      blocksData.clearBefore.mockResolvedValue(undefined)
     })
 
     async function change(label: string, value: string) {
@@ -749,6 +752,92 @@ describe('Blocks', () => {
         ),
       )
       expect(blocksData.update).not.toHaveBeenCalledWith('w1', expect.anything())
+    })
+
+    it('just moves the start, with no question, when nothing is left behind', async () => {
+      blocksData.get.mockResolvedValue({ ...weekly, start_date: '2026-12-08' })
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit Standup' }))
+      const row = within(screen.getAllByRole('listitem')[0]!)
+      await vi.waitFor(() => expect(row.getByLabelText('Start date')).toBeInTheDocument())
+      type_('Start date', '2026-12-08', row)
+      fireEvent.click(row.getByRole('button', { name: 'Save' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.patch).toHaveBeenCalledWith('w1', {
+          start_date: '2026-12-08',
+          end_date: '2026-12-08',
+        }),
+      )
+      expect(
+        screen.queryByRole('dialog', { name: 'Change repeating block' }),
+      ).not.toBeInTheDocument()
+      expect(blocksData.splitSeries).not.toHaveBeenCalled()
+      expect(blocksData.update).not.toHaveBeenCalled()
+    })
+
+    it('does not look for saved days when the start moves earlier', async () => {
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit Standup' }))
+      const row = within(screen.getAllByRole('listitem')[0]!)
+      await vi.waitFor(() => expect(row.getByLabelText('Start date')).toBeInTheDocument())
+      type_('Start date', '2026-11-24', row)
+      fireEvent.click(row.getByRole('button', { name: 'Save' }))
+
+      await vi.waitFor(() => expect(blocksData.patch).toHaveBeenCalled())
+      expect(blocksData.recordsBefore).not.toHaveBeenCalled()
+    })
+
+    it('asks what to do with saved days left behind by a later start', async () => {
+      blocksData.recordsBefore.mockResolvedValue(3)
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit Standup' }))
+      const row = within(screen.getAllByRole('listitem')[0]!)
+      await vi.waitFor(() => expect(row.getByLabelText('Start date')).toBeInTheDocument())
+      type_('Start date', '2026-12-08', row)
+      fireEvent.click(row.getByRole('button', { name: 'Save' }))
+
+      const ask = within(await screen.findByRole('dialog', { name: 'Move the start' }))
+      expect(ask.getByText(/3 saved days and amounts/)).toBeInTheDocument()
+      fireEvent.click(ask.getByRole('button', { name: 'Delete them' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.clearBefore).toHaveBeenCalledWith('w1', '2026-12-08'),
+      )
+      await vi.waitFor(() => expect(blocksData.patch).toHaveBeenCalled())
+    })
+
+    it('keeps the saved days when asked to, and asks the usual question for other changes', async () => {
+      blocksData.recordsBefore.mockResolvedValue(1)
+      blocksData.get.mockResolvedValue({ ...weekly, start_date: '2026-12-08' })
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit Standup' }))
+      const row = within(screen.getAllByRole('listitem')[0]!)
+      await vi.waitFor(() => expect(row.getByLabelText('Start date')).toBeInTheDocument())
+      type_('Start date', '2026-12-08', row)
+      type_('Title', 'Team standup', row)
+      fireEvent.click(row.getByRole('button', { name: 'Save' }))
+
+      fireEvent.click(
+        await within(await screen.findByRole('dialog', { name: 'Move the start' })).findByRole(
+          'button',
+          { name: 'Keep them as history' },
+        ),
+      )
+      // The start has moved, and the title still asks how far it reaches
+      const reach = within(await screen.findByRole('dialog', { name: 'Change repeating block' }))
+      expect(blocksData.clearBefore).not.toHaveBeenCalled()
+      expect(blocksData.patch).toHaveBeenCalledWith(
+        'w1',
+        expect.objectContaining({ start_date: '2026-12-08' }),
+      )
+      fireEvent.click(reach.getByRole('button', { name: 'All' }))
+      await vi.waitFor(() =>
+        expect(blocksData.update).toHaveBeenCalledWith(
+          'w1',
+          expect.objectContaining({ title: 'Team standup', startDate: '2026-12-08' }),
+        ),
+      )
     })
 
     it('saves nothing when cancelled, or when nothing changed', async () => {

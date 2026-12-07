@@ -55,6 +55,8 @@ export const blocksData = {
   listDated: vi.fn(),
   versions: vi.fn(),
   hasRecords: vi.fn(),
+  recordsBefore: vi.fn(),
+  clearBefore: vi.fn(),
   removeHabit: vi.fn(),
   clearDays: vi.fn(),
   detachDay: vi.fn(),
