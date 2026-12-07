@@ -171,6 +171,34 @@ test.describe('dragging', () => {
     await expect(page.getByRole('toolbar', { name: 'Chosen blocks' })).toHaveCount(0)
   })
 
+  test('lets another block be moved after one, and saves both together', async ({ page }) => {
+    const later = row({
+      id: 'e',
+      title: 'Call mum',
+      start_time: '14:00:00',
+      end_time: '15:00:00',
+      time_zone: 'UTC',
+    })
+    const saved = await openDay(page, [blocks[0]!, later])
+    await button(page, 'Dentist').click({ modifiers: ['Shift'] })
+    await drag(page, button(page, 'Dentist'), 0, hour + 3)
+    await expect(button(page, 'Dentist')).toContainText('10:00')
+
+    // Another block, one that is not chosen, can be moved while the first one waits
+    await drag(page, button(page, 'Call mum'), 0, hour + 3)
+    await expect(button(page, 'Call mum')).toContainText('3:00 PM')
+    await expect(button(page, 'Dentist')).toContainText('10:00')
+    await expect(page.getByText('1 chosen')).toBeVisible()
+    expect(saved).toHaveLength(0)
+
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect.poll(() => saved.length).toBe(2)
+    expect(saved.map(({ body }) => (body as { start_time: string }).start_time).sort()).toEqual([
+      '10:00',
+      '15:00',
+    ])
+  })
+
   test('puts a waiting move back on cancel', async ({ page }) => {
     const saved = await openDay(page, [blocks[0]!])
     await button(page, 'Dentist').click({ modifiers: ['Shift'] })

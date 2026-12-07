@@ -25,15 +25,19 @@ interface Drag {
   change: Change
   /** The day it was dragged from */
   day: string
+  /** Waiting for a save, rather than saving at once */
+  held: boolean
 }
 
 /**
  * Saving drags on the hours of one or more days. A repeating block asks which repeats to
- * change first. Until it is saved or given up, the block shows where it was dropped
+ * change first. Until they are saved or given up, blocks show where they were dropped
  */
 export function useDragging(placementsOn: (day: string) => Placement[], subBlocks: Block[]) {
   const actions = useBlockActions()
-  const [pending, setPending] = useState<Drag | null>(null)
+  const [pending, setPending] = useState<Drag[]>([])
+  /** The drags being saved, the first being the one that is saving or asking */
+  const [queue, setQueue] = useState<Drag[]>([])
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState('')
 
@@ -41,90 +45,110 @@ export function useDragging(placementsOn: (day: string) => Placement[], subBlock
   const inside = (placement: Placement, day: string) =>
     carried(placement, placementsOn(day), subBlocks)
 
-  async function save({ placement, change, day }: Drag, scope: Scope) {
+  /** Saves the first of the drags, and then goes on with the rest */
+  async function save(drag: Drag, scope: Scope, rest: Drag[]) {
     setAsking(false)
     setError('')
     try {
       await actions.drag({
-        placement,
-        change,
+        placement: drag.placement,
+        change: drag.change,
         scope,
-        followers: inside(placement, day),
+        followers: inside(drag.placement, drag.day),
         subBlocks,
       })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Something went wrong')
+      // What did not get saved stays, to be tried again or put back
+      setQueue([])
+      return
     }
-    setPending(null)
+    setPending((current) => current.filter((other) => other !== drag))
+    proceed(rest)
   }
 
-  /** Where blocks show while a drag waits: the dragged one, and its sub-blocks with it */
-  function preview(byDay: Map<string, Placement[]>) {
-    if (!pending) return byDay
-    const { placement, change, day } = pending
-    const along = change.moved || change.days ? inside(placement, day) : []
-    const follow: Change = { moved: change.moved, days: change.days }
-    const next = new Map([...byDay].map(([key, items]) => [key, [...items]]))
-    const target = addDays(day, change.days ?? 0)
+  /** Asks which repeats when the block repeats, and otherwise saves */
+  function proceed(rest: Drag[]) {
+    setQueue(rest)
+    const [next] = rest
+    if (!next) return
+    // An instance added by hand is only itself, so there is nothing to ask
+    if (next.placement.slot?.added) void save(next, 'one', rest.slice(1))
+    else if (next.placement.slot) setAsking(true)
+    else void save(next, 'all', rest.slice(1))
+  }
 
-    for (const item of byDay.get(day) ?? []) {
-      const own = item.key === placement.key
-      if (!own && !along.some((other) => other.key === item.key)) continue
-      next.set(
-        day,
-        next.get(day)!.filter((other) => other.key !== item.key),
-      )
-      next.get(target)?.push(moved(item, own ? change : follow))
+  /** Where blocks show while drags wait: the dragged ones, and their sub-blocks with them */
+  function preview(byDay: Map<string, Placement[]>) {
+    if (!pending.length) return byDay
+    const next = new Map([...byDay].map(([key, items]) => [key, [...items]]))
+
+    for (const { placement, change, day } of pending) {
+      const along = change.moved || change.days ? inside(placement, day) : []
+      const follow: Change = { moved: change.moved, days: change.days }
+      const target = addDays(day, change.days ?? 0)
+
+      for (const item of byDay.get(day) ?? []) {
+        const own = item.key === placement.key
+        if (!own && !along.some((other) => other.key === item.key)) continue
+        next.set(
+          day,
+          next.get(day)!.filter((other) => other.key !== item.key),
+        )
+        next.get(target)?.push(moved(item, own ? change : follow))
+      }
     }
     return next
   }
 
-  /** Asks which repeats when the block repeats, and otherwise saves */
-  function settle(next: Drag) {
-    // An instance added by hand is only itself, so there is nothing to ask
-    if (next.placement.slot?.added) void save(next, 'one')
-    else if (next.placement.slot) setAsking(true)
-    else void save(next, 'all')
-  }
+  const head = queue[0]
 
   return {
     error,
     preview,
     /** Whether a move waits to be saved or given up */
-    waiting: pending !== null,
+    waiting: pending.some(({ held }) => held),
     /**
-     * A drag that only shows where the block would go. A later one carries on from there. It
-     * is saved by `commit` or put back by `discard`
+     * A drag that only shows where the block would go. A later one on the same block carries
+     * on from there, and one on another block waits beside it. They are saved together by
+     * `commit` or put back by `discard`
      */
     hold: (placement: Placement, change: Change, day: string) =>
       setPending((current) => {
-        if (!current || current.placement.key !== placement.key) {
-          return { placement, change, day }
-        }
-        const total = combineChanges(current.placement, current.change, change)
-        return total && { ...current, change: total }
+        const same = current.find(({ placement: other }) => other.key === placement.key)
+        if (!same) return [...current, { placement, change, day, held: true }]
+        const total = combineChanges(same.placement, same.change, change)
+        // Back where it started: nothing is left to save
+        if (!total) return current.filter((other) => other !== same)
+        return current.map((other) => (other === same ? { ...same, change: total } : other))
       }),
-    commit: () => pending && settle(pending),
+    commit: () => {
+      const held = pending.filter((drag) => drag.held)
+      if (held.length) proceed(held)
+    },
     discard: () => {
       setAsking(false)
-      setPending(null)
+      setQueue([])
+      setPending([])
     },
     carriedBy: (placement: Placement, day: string) =>
       inside(placement, day).map((item) => item.key),
     drag: (placement: Placement, change: Change, day: string) => {
-      const next = { placement, change, day }
-      setPending(next)
-      settle(next)
+      const next = { placement, change, day, held: false }
+      setPending((current) => [...current, next])
+      proceed([next])
     },
     /** Props for the dialog that asks which repeats */
     dialog: {
       open: asking,
-      title: pending?.placement.block.title ?? '',
-      choices: pending ? scopesFor(pending.placement, pending.change) : { scopes: [] },
-      onChoose: (scope: Scope) => pending && void save(pending, scope),
+      title: head?.placement.block.title ?? '',
+      choices: head ? scopesFor(head.placement, head.change) : { scopes: [] },
+      onChoose: (scope: Scope) => head && void save(head, scope, queue.slice(1)),
       onCancel: () => {
         setAsking(false)
-        setPending(null)
+        setQueue([])
+        // A drag that was not waiting is put back, and the others stay waiting
+        setPending((current) => current.filter(({ held }) => held))
       },
     },
   }

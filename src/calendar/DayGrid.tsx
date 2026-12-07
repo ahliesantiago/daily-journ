@@ -382,7 +382,9 @@ export function DayGrid({
   function start({ active, activatorEvent }: DragStartEvent) {
     touched.current = 'touches' in activatorEvent
     const found = find(active.id)
-    if (touched.current && found && selection && !selection.active) {
+    // Dragging a block after another one moves on to it, and the first one's move still waits
+    const choose = touched.current || selection?.active
+    if (choose && found && selection && !selection.picked(found.placement, found.column.day)) {
       selection.begin(found.placement, found.column.day)
     }
   }

@@ -14,7 +14,8 @@ const idOf = (placement: Placement, day: string) => `${day}|${placement.key}`
 
 /**
  * Blocks chosen on the hours, for quick actions. Holding a block starts it, and then a tap
- * chooses more. One chosen block can still be dragged, with its move waiting to be saved
+ * chooses more. One chosen block can still be dragged, with its move waiting to be saved, and
+ * dragging another block after it waits beside that move. Several chosen blocks cannot be dragged
  */
 export function useSelecting(
   /** Where a move waits, on views with hours to drag on */
@@ -43,9 +44,11 @@ export function useSelecting(
     if (next.has(id)) next.delete(id)
     else next.set(id, { placement, day })
     setChosen(next)
-    // A move only waits for one block, so choosing others puts it back
-    if (next.size !== 1 || !next.has(id)) dragging?.discard()
-    if (next.size === 0) setError('')
+    // Letting go of the last chosen block gives up the moves that wait
+    if (next.size === 0) {
+      dragging?.discard()
+      setError('')
+    }
   }
 
   async function run(change: () => Promise<unknown>) {
@@ -76,9 +79,8 @@ export function useSelecting(
     toggle,
     begin: (placement: Placement, day: string) =>
       setChosen(new Map([[idOf(placement, day), { placement, day }]])),
-    /** Only a lone chosen block can be dragged, and any block when none are chosen */
-    movable: (placement: Placement, day: string) =>
-      chosen.size === 0 || (chosen.size === 1 && chosen.has(idOf(placement, day))),
+    /** Blocks can be dragged unless several are chosen */
+    movable: () => chosen.size <= 1,
     clear,
     /** Saves the move that waits, and lets go of the chosen */
     save: () => {
