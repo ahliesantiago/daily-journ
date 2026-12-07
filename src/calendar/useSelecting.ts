@@ -17,7 +17,8 @@ const idOf = (placement: Placement, day: string) => `${day}|${placement.key}`
  * chooses more. One chosen block can still be dragged, with its move waiting to be saved
  */
 export function useSelecting(
-  dragging: ReturnType<typeof useDragging>,
+  /** Where a move waits, on views with hours to drag on */
+  dragging: Pick<ReturnType<typeof useDragging>, 'commit' | 'discard'> | undefined,
   /** What is on show, such as the day: moving on to another one lets go of the chosen */
   shown: string,
 ) {
@@ -33,7 +34,7 @@ export function useSelecting(
 
   function clear() {
     setChosen(new Map())
-    dragging.discard()
+    dragging?.discard()
   }
 
   function toggle(placement: Placement, day: string) {
@@ -43,7 +44,7 @@ export function useSelecting(
     else next.set(id, { placement, day })
     setChosen(next)
     // A move only waits for one block, so choosing others puts it back
-    if (next.size !== 1 || !next.has(id)) dragging.discard()
+    if (next.size !== 1 || !next.has(id)) dragging?.discard()
     if (next.size === 0) setError('')
   }
 
@@ -81,7 +82,7 @@ export function useSelecting(
     clear,
     /** Saves the move that waits, and lets go of the chosen */
     save: () => {
-      dragging.commit()
+      dragging?.commit()
       setChosen(new Map())
     },
     repeats: items.some(({ placement }) => placement.slot !== null),

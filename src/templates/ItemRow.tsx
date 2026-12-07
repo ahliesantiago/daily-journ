@@ -1,6 +1,8 @@
 import { Pencil, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { useLongPress } from '@/lib/useLongPress'
+import { cn } from '@/lib/utils'
 
 /**
  * One item in a list, with buttons to edit and delete it.
@@ -13,7 +15,13 @@ export function ItemRow({
   edit,
   onRemove,
   onRemoveAll,
+  picking,
 }: {
+  /**
+   * Choosing items for quick actions. A hold or a shift-click starts it, then a tap chooses,
+   * and the buttons of the row wait until it is over
+   */
+  picking?: { active: boolean; picked: boolean; toggle: () => void; begin: () => void }
   /** Names the item for screen readers */
   label: string
   children: ReactNode
@@ -25,6 +33,7 @@ export function ItemRow({
 }) {
   const [mode, setMode] = useState<'view' | 'edit' | 'confirm'>('view')
   const [error, setError] = useState('')
+  const hold = useLongPress(() => picking && !picking.active && picking.begin())
 
   async function remove(action = onRemove) {
     setError('')
@@ -39,10 +48,40 @@ export function ItemRow({
     return <li className="rounded-xl border bg-card p-4">{edit(() => setMode('view'))}</li>
   }
 
+  if (picking?.active) {
+    return (
+      <li
+        className={cn(
+          'rounded-xl border bg-card',
+          picking.picked && 'ring-2 ring-primary ring-offset-1 ring-offset-background',
+        )}
+      >
+        <button
+          type="button"
+          aria-pressed={picking.picked}
+          aria-label={label}
+          {...hold.props}
+          onClick={() => !hold.ignoreClick() && picking.toggle()}
+          className="block w-full rounded-xl p-3 text-left select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          {children}
+        </button>
+      </li>
+    )
+  }
+
   return (
     <li className="rounded-xl border bg-card p-3">
       <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">{children}</div>
+        <div
+          className={cn('min-w-0 flex-1', picking && 'select-none')}
+          {...(picking ? hold.props : {})}
+          onClick={(event) => {
+            if (picking && (event.shiftKey || event.metaKey || event.ctrlKey)) picking.begin()
+          }}
+        >
+          {children}
+        </div>
         {mode === 'view' ? (
           <div className="flex shrink-0 items-center gap-1">
             {extraActions}

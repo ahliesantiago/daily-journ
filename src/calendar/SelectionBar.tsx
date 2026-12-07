@@ -1,4 +1,4 @@
-import { Archive, Check, Trash2, X } from 'lucide-react'
+import { Archive, ArchiveRestore, Check, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { Scope } from './changes'
@@ -13,6 +13,9 @@ export function SelectionBar({
   canSave,
   repeats,
   canFuture,
+  hasSubBlocks = false,
+  restores = false,
+  note,
   error,
   onCancel,
   onSave,
@@ -20,17 +23,23 @@ export function SelectionBar({
   onDelete,
 }: {
   count: number
-  /** Whether a move waits to be saved */
-  canSave: boolean
+  /** Whether a move waits to be saved. Without `onSave`, there is no way to save one */
+  canSave?: boolean
+  /** Whether any chosen block has sub-blocks, so deleting asks whether they go too */
+  hasSubBlocks?: boolean
+  /** For archived blocks: the quick action brings them back instead of archiving */
+  restores?: boolean
+  /** Said when asking to delete */
+  note?: string
   /** Whether any chosen block repeats */
   repeats: boolean
   /** Whether "this and future" makes sense for every chosen repeat */
   canFuture: boolean
   error?: string
   onCancel: () => void
-  onSave: () => void
+  onSave?: () => void
   onArchive: () => void
-  onDelete: (scope: Scope) => void
+  onDelete: (scope: Scope, withSubBlocks?: boolean) => void
 }) {
   const [confirming, setConfirming] = useState(false)
   const what = count === 1 ? 'this block' : `these ${count} blocks`
@@ -44,19 +53,26 @@ export function SelectionBar({
         <span className="mr-auto text-sm font-medium" aria-live="polite">
           {count} chosen
         </span>
+        {onSave && (
+          <Button
+            size="sm"
+            aria-label="Save"
+            disabled={!canSave}
+            onClick={onSave}
+            title="Save the move"
+          >
+            <Check aria-hidden />
+            <span className="max-md:sr-only">Save</span>
+          </Button>
+        )}
         <Button
+          variant="outline"
           size="sm"
-          aria-label="Save"
-          disabled={!canSave}
-          onClick={onSave}
-          title="Save the move"
+          aria-label={restores ? 'Restore' : 'Archive'}
+          onClick={onArchive}
         >
-          <Check aria-hidden />
-          <span className="max-md:sr-only">Save</span>
-        </Button>
-        <Button variant="outline" size="sm" aria-label="Archive" onClick={onArchive}>
-          <Archive aria-hidden />
-          <span className="max-md:sr-only">Archive</span>
+          {restores ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
+          <span className="max-md:sr-only">{restores ? 'Restore' : 'Archive'}</span>
         </Button>
         <Button
           variant="outline"
@@ -92,8 +108,17 @@ export function SelectionBar({
                 All repeats
               </Button>
             </>
+          ) : hasSubBlocks ? (
+            <>
+              <Button variant="destructive" size="sm" onClick={() => onDelete('all', false)}>
+                Delete only {count === 1 ? 'this' : 'these'}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => onDelete('all', true)}>
+                Delete with sub-blocks
+              </Button>
+            </>
           ) : (
-            <Button variant="destructive" size="sm" onClick={() => onDelete('all')}>
+            <Button variant="destructive" size="sm" onClick={() => onDelete('all', false)}>
               Confirm delete
             </Button>
           )}
@@ -101,7 +126,10 @@ export function SelectionBar({
             Keep
           </Button>
           <p className="w-full text-xs text-muted-foreground">
-            Sub-blocks of deleted blocks are kept as ordinary blocks.
+            {note && `${note} `}
+            {hasSubBlocks
+              ? 'Deleting only these keeps their sub-blocks as ordinary blocks.'
+              : 'Sub-blocks of deleted blocks are kept as ordinary blocks.'}
           </p>
         </div>
       )}

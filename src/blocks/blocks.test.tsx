@@ -1059,6 +1059,122 @@ describe('Blocks', () => {
       expect(screen.getByText('Old job')).toBeInTheDocument()
     })
 
+    describe('choosing blocks', () => {
+      const shiftClick = (name: RegExp) =>
+        fireEvent.click(screen.getByRole('button', { name }), { shiftKey: true })
+
+      it('chooses cards with shift and click, and then with a plain tap', async () => {
+        await open()
+        await screen.findByText('Pay rent')
+        pick('Cards')
+        await screen.findByRole('button', { name: /Pay rent/ })
+
+        shiftClick(/Pay rent/)
+        const bar = screen.getByRole('toolbar', { name: 'Chosen blocks' })
+        expect(within(bar).getByText('1 chosen')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: /Sort photos/ }))
+
+        expect(within(bar).getByText('2 chosen')).toBeInTheDocument()
+        expect(screen.queryByRole('dialog', { name: 'Edit block' })).not.toBeInTheDocument()
+      })
+
+      it('has no save, except on the board', async () => {
+        await open()
+        await screen.findByText('Pay rent')
+        pick('Cards')
+        await screen.findByRole('button', { name: /Pay rent/ })
+        shiftClick(/Pay rent/)
+
+        expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+        pick('Board')
+        await screen.findByRole('button', { name: /Pay rent/ })
+        shiftClick(/Pay rent/)
+
+        expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+      })
+
+      it('archives the chosen blocks', async () => {
+        await open()
+        await screen.findByText('Pay rent')
+        pick('Cards')
+        await screen.findByRole('button', { name: /Pay rent/ })
+        shiftClick(/Pay rent/)
+        fireEvent.click(screen.getByRole('button', { name: /Sort photos/ }))
+
+        fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
+
+        await vi.waitFor(() => {
+          expect(blocksData.archive).toHaveBeenCalledWith('u', true)
+          expect(blocksData.archive).toHaveBeenCalledWith('p', true)
+        })
+        expect(screen.queryByRole('toolbar', { name: 'Chosen blocks' })).not.toBeInTheDocument()
+      })
+
+      it('restores archived blocks instead', async () => {
+        await open()
+        await screen.findByText('Pay rent')
+        pick('Archived')
+        pick('Cards')
+        await screen.findByRole('button', { name: /Pay rent/ })
+        shiftClick(/Pay rent/)
+
+        fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+
+        await vi.waitFor(() => expect(blocksData.archive).toHaveBeenCalledWith('u', false))
+      })
+
+      it('asks before deleting, and offers sub-blocks only when a chosen block has some', async () => {
+        blocksData.directory.mockResolvedValue([{ id: 'kid', title: 'Call', parent_id: 'p' }])
+        await open()
+        await screen.findByText('Pay rent')
+        pick('Cards')
+        await screen.findByRole('button', { name: /Pay rent/ })
+        shiftClick(/Pay rent/)
+
+        fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+        expect(screen.getByText(/Delete this block/)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Delete with sub-blocks' })).toBeNull()
+        expect(blocksData.remove).not.toHaveBeenCalled()
+        fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+
+        shiftClick(/Sort photos/)
+        await vi.waitFor(() => expect(screen.getByText('2 chosen')).toBeInTheDocument())
+        fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+        expect(
+          await screen.findByRole('button', { name: 'Delete with sub-blocks' }),
+        ).toBeInTheDocument()
+      })
+
+      it('deletes the chosen blocks, with or without their sub-blocks', async () => {
+        blocksData.directory.mockResolvedValue([{ id: 'kid', title: 'Call', parent_id: 'p' }])
+        await open()
+        await screen.findByText('Pay rent')
+        pick('Cards')
+        await screen.findByRole('button', { name: /Pay rent/ })
+        shiftClick(/Sort photos/)
+        fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Delete with sub-blocks' }))
+
+        await vi.waitFor(() => expect(blocksData.removeTree).toHaveBeenCalledWith('p'))
+        expect(blocksData.remove).not.toHaveBeenCalled()
+      })
+
+      it('hides the buttons of the rows while choosing in the list', async () => {
+        await open()
+        await screen.findByText('Pay rent')
+        expect(screen.getByRole('button', { name: 'Delete Pay rent' })).toBeInTheDocument()
+
+        fireEvent.click(screen.getByText('Pay rent'), { shiftKey: true })
+
+        expect(screen.getByRole('toolbar', { name: 'Chosen blocks' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Delete Pay rent' })).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Sort photos' }))
+        expect(screen.getByText('2 chosen')).toBeInTheDocument()
+      })
+    })
+
     it('opens a card in the block’s dialog', async () => {
       blocksData.get.mockResolvedValue(urgent)
       await open()

@@ -71,6 +71,47 @@ test('moves a card to another column of the board', async ({ page, isMobile }) =
   expect(saved.find((item) => item.method === 'PATCH')!.body).toEqual({ priority_id: 'high' })
 })
 
+test('holds a block on the Blocks page to choose it, and deletes it from the bar', async ({
+  page,
+  isMobile,
+}) => {
+  const saved: { method: string; path: string; body: unknown }[] = []
+  await signIn(page, '/blocks', { blocks: [block('a', 'Pay rent', 'none')], saved })
+  const title = page.getByText('Pay rent', { exact: true })
+  await expect(title).toBeVisible()
+
+  if (isMobile) {
+    // A finger resting on it for a moment
+    await title.evaluate(async (element) => {
+      const touch = new Touch({ identifier: 1, target: element, clientX: 40, clientY: 40 })
+      const fire = (type: string) =>
+        element.dispatchEvent(
+          new TouchEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            touches: type === 'touchend' ? [] : [touch],
+            changedTouches: [touch],
+          }),
+        )
+      fire('touchstart')
+      await new Promise((resolve) => setTimeout(resolve, 700))
+      fire('touchend')
+    })
+  } else {
+    await title.click({ modifiers: ['Shift'] })
+  }
+
+  await expect(page.getByText('1 chosen')).toBeVisible()
+  // The buttons of the row wait until choosing is over
+  await expect(page.getByRole('button', { name: 'Delete Pay rent' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirm delete' }).click()
+
+  await expect.poll(() => saved.filter((item) => item.method === 'DELETE')).toHaveLength(1)
+  await expect(page.getByRole('toolbar', { name: 'Chosen blocks' })).toHaveCount(0)
+})
+
 test('fits the Blocks page views on the screen', async ({ page }) => {
   await signIn(page, '/blocks')
 

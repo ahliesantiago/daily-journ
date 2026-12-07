@@ -278,6 +278,24 @@ describe('calendar views', () => {
       )
     })
 
+    it('chooses blocks with shift and click, and archives them', async () => {
+      await open()
+      const first = within(screen.getByRole('region', { name: /December 7, 2026/ }))
+
+      fireEvent.click(first.getByRole('button', { name: /^Dentist/ }), { shiftKey: true })
+      const bar = screen.getByRole('toolbar', { name: 'Chosen blocks' })
+      expect(within(bar).getByText('1 chosen')).toBeInTheDocument()
+      // A tap while choosing chooses, and does not open the block
+      fireEvent.click(first.getByRole('button', { name: /^Water plants/ }))
+      expect(within(bar).getByText('2 chosen')).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+      fireEvent.click(within(bar).getByRole('button', { name: 'Archive' }))
+
+      await vi.waitFor(() => expect(blocksData.archive).toHaveBeenCalledTimes(2))
+      expect(screen.queryByRole('toolbar', { name: 'Chosen blocks' })).not.toBeInTheDocument()
+    })
+
     it('shows more days on request', async () => {
       await open()
 

@@ -8,30 +8,37 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragStartEvent,
 } from '@dnd-kit/core'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Block } from '@/data/blocks'
 import { cn } from '@/lib/utils'
 import { BlockCard } from './BlockCard'
 import type { Group, GroupBy } from './grouping'
 import { moveBlock } from './moveBlock'
+import type { Chosen } from './useChosen'
 import type { TemplateLists } from './useTemplateLists'
 
 function Card({
   block,
   group,
   lists,
-  onOpen,
+  chosen,
+  onPress,
 }: {
   block: Block
   group: string
   lists: TemplateLists
-  onOpen: (block: Block) => void
+  chosen?: Chosen
+  onPress: (block: Block, event: React.MouseEvent) => void
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: `${group}:${block.id}`,
     data: { block, group },
+    // Not while several are chosen
+    disabled: chosen ? !chosen.movable(block) : false,
   })
+  const picked = chosen?.picked(block) ?? false
 
   return (
     <li
@@ -43,8 +50,12 @@ function Card({
         type="button"
         {...attributes}
         {...listeners}
-        onClick={() => onOpen(block)}
-        className="w-full cursor-grab rounded-lg border bg-card p-2.5 text-left shadow-xs focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        aria-pressed={chosen?.active ? picked : undefined}
+        onClick={(event) => onPress(block, event)}
+        className={cn(
+          'w-full cursor-grab rounded-lg border bg-card p-2.5 text-left shadow-xs select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+          picked && 'ring-2 ring-primary ring-offset-1 ring-offset-background',
+        )}
       >
         <BlockCard block={block} lists={lists} />
       </button>
@@ -55,11 +66,13 @@ function Card({
 function Column({
   group,
   lists,
-  onOpen,
+  chosen,
+  onPress,
 }: {
   group: Group
   lists: TemplateLists
-  onOpen: (block: Block) => void
+  chosen?: Chosen
+  onPress: (block: Block, event: React.MouseEvent) => void
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: group.key })
 
@@ -78,7 +91,14 @@ function Column({
       </h2>
       <ul className="flex min-h-12 flex-col gap-2">
         {group.items.map((block) => (
-          <Card key={block.id} block={block} group={group.key} lists={lists} onOpen={onOpen} />
+          <Card
+            key={block.id}
+            block={block}
+            group={group.key}
+            lists={lists}
+            chosen={chosen}
+            onPress={onPress}
+          />
         ))}
       </ul>
     </section>
@@ -90,9 +110,18 @@ export function BoardView({
   groups,
   by,
   lists,
+  chosen,
   onOpen,
+  onHold,
   onMoved,
 }: {
+  /** Choosing cards for quick actions */
+  chosen?: Chosen
+  /**
+   * Called instead of saving when a card is moved by a press and hold, or while cards are
+   * chosen: the move waits to be saved. It says which card, and from and to which column
+   */
+  onHold?: (block: Block, from: string, to: string) => void
   groups: Group[]
   by: GroupBy
   lists: TemplateLists
@@ -101,6 +130,10 @@ export function BoardView({
   onMoved: () => Promise<unknown>
 }) {
   const [error, setError] = useState('')
+  /** Whether the drag in progress began with a touch, which is a press and hold */
+  const touched = useRef(false)
+  /** A finger lifted after a hold sends a click, which should not open the card */
+  const quiet = useRef(false)
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     // Press and hold, so scrolling the board sideways still works
@@ -108,9 +141,29 @@ export function BoardView({
     useSensor(KeyboardSensor),
   )
 
+  function start({ active, activatorEvent }: DragStartEvent) {
+    touched.current = 'touches' in activatorEvent
+    const { block } = active.data.current as { block: Block }
+    if (touched.current && chosen && !chosen.active) chosen.begin(block)
+  }
+
+  function press(block: Block, event: React.MouseEvent) {
+    if (quiet.current) return
+    if (chosen && (chosen.active || event.shiftKey || event.metaKey || event.ctrlKey)) {
+      chosen.toggle(block)
+    } else onOpen(block)
+  }
+
   async function end({ active, over }: DragEndEvent) {
     const { block, group } = active.data.current as { block: Block; group: string }
+    const held = touched.current || Boolean(chosen?.active)
+    if (touched.current) {
+      quiet.current = true
+      window.setTimeout(() => (quiet.current = false), 400)
+    }
+    touched.current = false
     if (!over || over.id === group) return
+    if (held && onHold) return onHold(block, group, String(over.id))
     setError('')
     try {
       await moveBlock(block, by, group, String(over.id), lists)
@@ -127,10 +180,10 @@ export function BoardView({
           {error}
         </p>
       )}
-      <DndContext sensors={sensors} onDragEnd={(event) => void end(event)}>
+      <DndContext sensors={sensors} onDragStart={start} onDragEnd={(event) => void end(event)}>
         <div className="-mx-3 flex items-start gap-3 overflow-x-auto px-3 pb-3 md:mx-0 md:px-0">
           {groups.map((group) => (
-            <Column key={group.key} group={group} lists={lists} onOpen={onOpen} />
+            <Column key={group.key} group={group} lists={lists} chosen={chosen} onPress={press} />
           ))}
         </div>
       </DndContext>

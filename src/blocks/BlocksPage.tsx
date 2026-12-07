@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { BlockDialog, type BlockDialogState } from '@/calendar/BlockDialog'
 import { addDays, toDay } from '@/calendar/dates'
 import { openBlock } from '@/calendar/openBlock'
+import { SelectionBar } from '@/calendar/SelectionBar'
+import { useBlockActions } from '@/calendar/useBlockActions'
 import { Button } from '@/components/ui/button'
 import { blocks, type Block, type BlockFilter } from '@/data/blocks'
 import {
@@ -15,17 +17,22 @@ import {
 import { useSettings } from '@/data/useSettings'
 import { Page } from '@/pages/Page'
 import { blocks as blocksPage } from '@/pages/pages'
+import { cn } from '@/lib/utils'
 import { Loaded } from '@/templates/Loaded'
 import { BlockItems } from './BlockItems'
 import { BoardView } from './BoardView'
+import { carryOn, withMove, type PendingMove } from './boardMove'
 import { CardsView } from './CardsView'
+import { childrenOf } from './family'
 import { GanttView } from './GanttView'
 import { ganttDays, ganttStart } from './ganttWindow'
 import { GroupOrder } from './GroupOrder'
 import { groupBlocks, groupings, missingOf, type GroupBy, type Missing } from './grouping'
 import { MatrixView } from './MatrixView'
+import { moveBlock } from './moveBlock'
 import { NewBlock } from './NewBlock'
 import { TimelineView } from './TimelineView'
+import { useChosen } from './useChosen'
 import { useTemplateLists } from './useTemplateLists'
 
 type Filter = BlockFilter | 'unorganized'
@@ -101,6 +108,14 @@ export function BlocksPage() {
     enabled: view !== 'gantt' && view !== 'timeline',
   })
   const today = toDay(new Date())
+  const scope = `${filter}|${view}|${grouping}`
+  const chosen = useChosen(scope)
+  const actions = useBlockActions()
+  const directory = useQuery({ queryKey: ['blocks', 'directory'], queryFn: blocks.directory })
+  // A card moved to another column that waits for the check mark
+  const [held, setHeld] = useState<{ scope: string; move: PendingMove } | null>(null)
+  const waiting =
+    held?.scope === scope && chosen.count === 1 && chosen.picked(held.move.block) ? held.move : null
   const first = chartStart ?? ganttStart(today, settings.weekStartsOn)
   const dated = useQuery({
     queryKey: ['blocks', 'dated', today, showFinished],
@@ -123,6 +138,23 @@ export function BlocksPage() {
       setError(caught instanceof Error ? caught.message : 'Something went wrong')
     }
   }
+
+  async function finish(change: () => Promise<unknown>) {
+    setError('')
+    try {
+      await change()
+      chosen.clear()
+      setHeld(null)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Something went wrong')
+    }
+  }
+
+  const hasSubBlocks = chosen.blocks.some(
+    (block) =>
+      childrenOf(directory.data ?? [], block.id).length > 0 ||
+      (query.data ?? []).some((other) => other.parent_id === block.id),
+  )
 
   async function reorder(ids: string[]) {
     if (grouping !== 'type' && grouping !== 'category') return
@@ -155,7 +187,55 @@ export function BlocksPage() {
   return (
     <Page page={blocksPage}>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        {chosen.active && (
+          <SelectionBar
+            count={chosen.count}
+            canSave={waiting !== null}
+            onSave={
+              view === 'board' && lists
+                ? () =>
+                    void finish(async () => {
+                      if (!waiting) return
+                      await moveBlock(waiting.block, grouping, waiting.from, waiting.to, lists)
+                      await queryClient.invalidateQueries({ queryKey: ['blocks'] })
+                    })
+                : undefined
+            }
+            repeats={false}
+            canFuture={false}
+            hasSubBlocks={hasSubBlocks}
+            restores={filter === 'archived'}
+            note={
+              chosen.blocks.some((block) => block.recurrence_kind !== 'none')
+                ? 'Repeating blocks go with all their repeats.'
+                : undefined
+            }
+            error={error}
+            onCancel={() => {
+              chosen.clear()
+              setHeld(null)
+            }}
+            onArchive={() =>
+              void finish(async () => {
+                for (const block of chosen.blocks)
+                  await actions.archive(block, filter !== 'archived')
+              })
+            }
+            onDelete={(_, withSubBlocks) =>
+              void finish(async () => {
+                for (const block of chosen.blocks) {
+                  await (withSubBlocks ? actions.removeTree(block) : actions.remove(block))
+                }
+              })
+            }
+          />
+        )}
+        <div
+          className={cn(
+            'flex flex-wrap items-center justify-between gap-2',
+            chosen.active && 'hidden',
+          )}
+        >
           <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
             {(byDate ? [] : filters).map(({ value, label }) => (
               <Button
@@ -175,7 +255,7 @@ export function BlocksPage() {
             </Button>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={cn('flex flex-wrap items-center gap-2', chosen.active && 'hidden')}>
           <div role="group" aria-label="View" className="flex flex-wrap gap-1.5">
             {views.map(({ value, label }) => (
               <Button
@@ -313,9 +393,20 @@ export function BlocksPage() {
               if (view === 'board') {
                 return (
                   <BoardView
-                    groups={groups}
+                    groups={withMove(groups, waiting)}
                     by={grouping}
                     lists={lists}
+                    chosen={chosen}
+                    onHold={(block, from, to) =>
+                      setHeld((current) => {
+                        const next = carryOn(current?.scope === scope ? current.move : null, {
+                          block,
+                          from,
+                          to,
+                        })
+                        return next && { scope, move: next }
+                      })
+                    }
                     onOpen={(block) => void open(block)}
                     onMoved={() => queryClient.invalidateQueries({ queryKey: ['blocks'] })}
                   />
@@ -337,7 +428,12 @@ export function BlocksPage() {
               }
               if (view === 'cards') {
                 return (
-                  <CardsView groups={groups} lists={lists} onOpen={(block) => void open(block)} />
+                  <CardsView
+                    groups={groups}
+                    lists={lists}
+                    chosen={chosen}
+                    onOpen={(block) => void open(block)}
+                  />
                 )
               }
               return (
@@ -349,7 +445,7 @@ export function BlocksPage() {
                           {group.label} <span className="font-normal">({group.items.length})</span>
                         </h2>
                       )}
-                      <BlockItems items={group.items} lists={lists} />
+                      <BlockItems items={group.items} lists={lists} chosen={chosen} />
                     </section>
                   ))}
                 </div>

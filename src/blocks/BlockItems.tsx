@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
 import { useChange } from '@/templates/helpers'
 import { ItemRow } from '@/templates/ItemRow'
+import type { Chosen } from './useChosen'
 import { BlockForm } from './BlockForm'
 import { copyState } from './copy'
 import { DuplicateDialog } from './DuplicateDialog'
@@ -89,7 +90,10 @@ export function BlockItems({
   lists,
   label,
   habits,
+  chosen,
 }: {
+  /** Choosing blocks for quick actions */
+  chosen?: Chosen
   items: Block[]
   lists: TemplateLists | undefined
   /** Names the list for screen readers */
@@ -127,6 +131,14 @@ export function BlockItems({
           <ItemRow
             key={block.id}
             label={block.title}
+            picking={
+              chosen && {
+                active: chosen.active,
+                picked: chosen.picked(block),
+                toggle: () => chosen.toggle(block),
+                begin: () => chosen.begin(block),
+              }
+            }
             onRemove={() => remove(block)}
             onRemoveAll={
               childrenOf(directory.data ?? [], block.id).length > 0

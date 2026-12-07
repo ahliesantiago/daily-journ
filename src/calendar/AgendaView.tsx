@@ -9,8 +9,11 @@ import { CompleteDialog } from './CompleteDialog'
 import { daysFrom, longDay, toDay } from './dates'
 import { DayList } from './DayList'
 import type { Placement } from './occurrences'
+import type { Scope } from './changes'
+import { SelectionBar } from './SelectionBar'
 import { useCompletion } from './useCompletion'
 import { useRange } from './useRange'
+import { useSelecting } from './useSelecting'
 
 /** How many days are listed at first, and added each time */
 const span = 30
@@ -53,6 +56,7 @@ export function AgendaView({
   const [dialog, setDialog] = useState<{ state: BlockDialogState; day: string } | null>(null)
   const range = useRange(daysFrom(day, length), lists, showHidden)
   const completion = useCompletion(range.settings.defaultDurationMinutes)
+  const selecting = useSelecting(undefined, day)
   const today = toDay(new Date())
 
   function toggleType(id: string) {
@@ -73,7 +77,23 @@ export function AgendaView({
 
   return (
     <>
-      <div className="mb-2 flex flex-wrap items-center gap-1.5 md:mb-3 md:gap-2">
+      {selecting.active && (
+        <SelectionBar
+          count={selecting.count}
+          repeats={selecting.repeats}
+          canFuture={selecting.canFuture}
+          error={selecting.error}
+          onCancel={selecting.clear}
+          onArchive={() => void selecting.archive()}
+          onDelete={(scope: Scope) => void selecting.remove(scope)}
+        />
+      )}
+      <div
+        className={cn(
+          'mb-2 flex flex-wrap items-center gap-1.5 md:mb-3 md:gap-2',
+          selecting.active && 'hidden',
+        )}
+      >
         {switcher}
         <label className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium md:flex-none">
           <span className="max-md:sr-only">From</span>
@@ -155,6 +175,12 @@ export function AgendaView({
               lists={lists}
               look={range.look}
               parentName={range.parentName}
+              selection={{
+                active: selecting.active,
+                picked: (item) => selecting.picked(item, date),
+                toggle: (item) => selecting.toggle(item, date),
+                begin: (item) => selecting.begin(item, date),
+              }}
               onOpen={open(date)}
               onToggle={(item) =>
                 void completion.toggle(item.block, item, date, item.status === 'completed')
