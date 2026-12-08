@@ -697,6 +697,25 @@ test('keeps the Daily view with its To Plan list open within a large window', as
   expect(hours.height).toBeGreaterThan(page.viewportSize()!.height * 0.4)
 })
 
+test('keeps the Weekly view within the screen, like the Daily view', async ({ page }, testInfo) => {
+  await signIn(page, `/calendar?view=weekly&date=${day}`, { blocks })
+  await expect(page.getByRole('region', { name: 'Hours' })).toBeVisible()
+  await expect(page.getByTestId('day-grid').first()).toBeVisible()
+
+  // The page itself doesn't scroll: the hours do, inside it
+  const size = await page.evaluate(() => [
+    document.documentElement.scrollHeight,
+    document.documentElement.scrollWidth,
+  ])
+  expect(size[0]).toBeLessThanOrEqual(page.viewportSize()!.height)
+  expect(size[1]).toBeLessThanOrEqual(page.viewportSize()!.width)
+  // Unscheduled is under the hours
+  const hours = (await page.getByRole('region', { name: 'Hours' }).boundingBox())!
+  const waiting = (await page.getByRole('button', { name: /^Unscheduled/ }).boundingBox())!
+  expect(waiting.y).toBeGreaterThanOrEqual(hours.y + hours.height)
+  await page.screenshot({ path: testInfo.outputPath('weekly.png') })
+})
+
 test.describe('swiping', () => {
   /** A finger drawn across the page from one point to another */
   async function swipe(page: Page, from: number, to: number) {

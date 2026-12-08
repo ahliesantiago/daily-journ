@@ -217,9 +217,16 @@ export function Unscheduled({ items, ...actions }: { items: SideItem[] } & Actio
       title="Unscheduled"
       count={items.length}
       defaultOpen={false}
-      style={{ gridArea: 'unscheduled' }}
+      compact
+      // Under the hours, where the Daily view has its section
+      style={{ gridArea: 'unfixed' }}
     >
-      <List items={items} label="Unscheduled" className="max-h-72" {...actions} />
+      <List
+        items={items}
+        label="Unscheduled"
+        className="max-h-[calc(3*2.25rem+0.5rem)] md:max-h-48"
+        {...actions}
+      />
     </Collapsible>
   )
 }

@@ -242,44 +242,50 @@ export function WeekView({
           {dragging.error || completion.error || unscheduled.error}
         </p>
       )}
-      {range.query.isPending && <p className="text-muted-foreground">Loading…</p>}
-      {range.query.isError && <p role="alert">{range.query.error.message}</p>}
-      {range.query.isSuccess && (
-        <div className="md:min-h-0 md:flex-1">
-          <DayGrid
-            key={first}
-            columns={columns}
-            header={header}
-            allDay={
-              bars.length > 0 ? (
-                <AllDayBand
-                  count={days.length}
-                  bars={bars}
-                  look={(placement) => extras.look(placement.block, placement.status)}
-                  onOpen={(bar) => open(days[bar.first]!, bar.placement)}
-                  onToggle={(bar) => toggle(days[bar.first]!, bar.placement)}
-                />
-              ) : undefined
-            }
-            focusColumn={Math.max(0, Math.min(days.indexOf(day), 4))}
-            onAdd={(startAt) =>
-              lists && setDialog({ day: startAt.slice(0, 10), state: { mode: 'new', startAt } })
-            }
-            onOpen={(placement, date) => open(date, placement)}
-            onToggle={(placement, date) => toggle(date, placement)}
-            onChange={(placement, change, from, held) =>
-              held ? dragging.hold(placement, change, from) : dragging.drag(placement, change, from)
-            }
-            selection={selecting}
-            carriedBy={dragging.carriedBy}
-            related={extras.related}
-            isCollapsed={extras.isCollapsed}
-            onCollapse={extras.onCollapse}
-          />
+      {/* As on the Daily view, the hours take the height that is left and scroll inside it */}
+      <div className="md:flex md:min-h-0 md:flex-1 md:flex-col">
+        <div className="calendar-layout md:min-h-0 md:flex-1">
+          <div style={{ gridArea: 'hours' }} className="min-h-0 min-w-0">
+            {range.query.isPending && <p className="text-muted-foreground">Loading…</p>}
+            {range.query.isError && <p role="alert">{range.query.error.message}</p>}
+            {range.query.isSuccess && (
+              <DayGrid
+                key={first}
+                fill
+                columns={columns}
+                header={header}
+                allDay={
+                  bars.length > 0 ? (
+                    <AllDayBand
+                      count={days.length}
+                      bars={bars}
+                      look={(placement) => extras.look(placement.block, placement.status)}
+                      onOpen={(bar) => open(days[bar.first]!, bar.placement)}
+                      onToggle={(bar) => toggle(days[bar.first]!, bar.placement)}
+                    />
+                  ) : undefined
+                }
+                focusColumn={Math.max(0, Math.min(days.indexOf(day), 4))}
+                onAdd={(startAt) =>
+                  lists && setDialog({ day: startAt.slice(0, 10), state: { mode: 'new', startAt } })
+                }
+                onOpen={(placement, date) => open(date, placement)}
+                onToggle={(placement, date) => toggle(date, placement)}
+                onChange={(placement, change, from, held) =>
+                  held
+                    ? dragging.hold(placement, change, from)
+                    : dragging.drag(placement, change, from)
+                }
+                selection={selecting}
+                carriedBy={dragging.carriedBy}
+                related={extras.related}
+                isCollapsed={extras.isCollapsed}
+                onCollapse={extras.onCollapse}
+              />
+            )}
+          </div>
+          <Unscheduled items={unscheduled.items} {...sideActions} />
         </div>
-      )}
-      <div className="mt-3 max-w-md">
-        <Unscheduled items={unscheduled.items} {...sideActions} />
       </div>
       <BlockDialog
         state={dialog?.state ?? null}
