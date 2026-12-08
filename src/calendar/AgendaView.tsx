@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { BlockDialog, type BlockDialogState } from './BlockDialog'
+import { AmountDialog } from '@/habits/AmountDialog'
 import { CompleteDialog } from './CompleteDialog'
 import { daysFrom, longDay, toDay } from './dates'
 import { DayList } from './DayList'
@@ -202,6 +203,7 @@ export function AgendaView({
         onChange={(state) => setDialog(state && { state, day: dialog?.day ?? day })}
       />
       <CompleteDialog {...completion.dialog} />
+      <AmountDialog {...completion.amount} />
     </>
   )
 }

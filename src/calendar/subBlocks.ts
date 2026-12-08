@@ -36,7 +36,11 @@ export function progressOf(subBlocks: Block[], id: string, day: string, defaultD
   const done = children.filter((block) => {
     if (block.recurrence_kind === 'none') return blockStatus(block) === 'completed'
     const today = placementsOnDay(block, day, defaultDuration)
-    return today.length > 0 && today.every((placement) => placement.status === 'completed')
+    const completed = (placement: (typeof today)[number]) => placement.status === 'completed'
+    // A habit is done for the day with any instance done. Other blocks need every repeat
+    return (
+      today.length > 0 && (block.habit_direction ? today.some(completed) : today.every(completed))
+    )
   })
   return `${done.length}/${children.length}`
 }

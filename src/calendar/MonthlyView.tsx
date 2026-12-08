@@ -6,6 +6,7 @@ import { defaultSettings } from '@/data/settings'
 import { useSettings } from '@/data/useSettings'
 import { cn } from '@/lib/utils'
 import { BlockDialog, type BlockDialogState } from './BlockDialog'
+import { AmountDialog } from '@/habits/AmountDialog'
 import { CompleteDialog } from './CompleteDialog'
 import {
   addMonths,
@@ -236,6 +237,7 @@ export function MonthlyView({
         onChange={(state) => setDialog(state && { state, day: dialog?.day ?? day })}
       />
       <CompleteDialog {...completion.dialog} />
+      <AmountDialog {...completion.amount} />
     </>
   )
 }

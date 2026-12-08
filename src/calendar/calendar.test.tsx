@@ -451,6 +451,105 @@ describe('Calendar', () => {
       expect(blocksData.patch).not.toHaveBeenCalled()
     })
 
+    /** A habit with an instance at 10 on the day, as ticked or not */
+    const withInstance = (habit: object, status: string | null) =>
+      ({
+        ...habit,
+        habit_direction: 'positive',
+        type_id: 'habits',
+        occurrences: [
+          {
+            occurs_on: monday,
+            occurs_at: '10:00:00',
+            added: true,
+            start_time: '10:00:00',
+            status,
+          },
+        ],
+      }) as unknown as Block
+    const instance = { on: monday, at: '10:00:00' }
+
+    it('adds one to a daily count when an instance of it is ticked', async () => {
+      const planned = withInstance(water, null)
+      blocksData.listForDay.mockResolvedValue([planned])
+      blocksData.get.mockResolvedValue(planned)
+      const grid = within(await open())
+
+      fireEvent.click(await grid.findByRole('button', { name: 'Complete “Drink water”' }))
+      await vi.waitFor(() => expect(blocksData.addProgress).toHaveBeenCalledWith('r1', monday, 1))
+      await vi.waitFor(() =>
+        expect(blocksData.saveOccurrence).toHaveBeenCalledWith('r1', instance, {
+          status: 'completed',
+        }),
+      )
+      // Four of eight doesn't complete the day
+      expect(blocksData.saveOccurrence).toHaveBeenCalledTimes(1)
+    })
+
+    it('takes the one back when the instance is unticked', async () => {
+      const ticked = withInstance(water, 'completed')
+      blocksData.listForDay.mockResolvedValue([ticked])
+      blocksData.get.mockResolvedValue(ticked)
+      const grid = within(await open())
+
+      fireEvent.click(
+        await grid.findByRole('button', { name: 'Complete “Drink water”', pressed: true }),
+      )
+      await vi.waitFor(() => expect(blocksData.addProgress).toHaveBeenCalledWith('r1', monday, -1))
+      await vi.waitFor(() =>
+        expect(blocksData.saveOccurrence).toHaveBeenCalledWith('r1', instance, { status: null }),
+      )
+    })
+
+    it('asks how much an instance added to a goal with a unit', async () => {
+      const litres = withInstance(
+        { ...water, completion_kind: 'goal', goal_amount: 2, goal_unit: 'L' },
+        null,
+      )
+      blocksData.listForDay.mockResolvedValue([litres])
+      blocksData.listProgress.mockResolvedValue([
+        { block_id: 'r1', logged_on: monday, amount: 0.5 },
+      ])
+      blocksData.get.mockResolvedValue(litres)
+      blocksData.addProgress.mockResolvedValue(1.25)
+      const grid = within(await open())
+
+      fireEvent.click(await grid.findByRole('button', { name: 'Complete “Drink water”' }))
+      const amount = await screen.findByLabelText('Amount in L')
+      // What is left of the goal, to start with
+      expect(amount).toHaveValue(1.5)
+      fireEvent.change(amount, { target: { value: '0.75' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.addProgress).toHaveBeenCalledWith('r1', monday, 0.75),
+      )
+      await vi.waitFor(() =>
+        expect(blocksData.saveOccurrence).toHaveBeenCalledWith('r1', instance, {
+          status: 'completed',
+        }),
+      )
+    })
+
+    it('shows how many times a habit was done, once it is more than once', async () => {
+      const often = {
+        ...tidy,
+        habit_direction: 'positive',
+        type_id: 'habits',
+        occurrences: ['09:00:00', '13:00:00', '17:00:00'].map((at) => ({
+          occurs_on: monday,
+          occurs_at: at,
+          added: true,
+          start_time: at,
+          status: 'completed',
+        })),
+      }
+      blocksData.listForDay.mockResolvedValue([often])
+      const grid = within(await open())
+
+      expect((await grid.findAllByText('3/1')).length).toBe(3)
+    })
+
     it('keeps counting one that already has a place on the day', async () => {
       const planned = {
         ...run,

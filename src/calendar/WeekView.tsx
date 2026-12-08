@@ -8,6 +8,7 @@ import { useSettings } from '@/data/useSettings'
 import { cn } from '@/lib/utils'
 import { BlockDialog, type BlockDialogState } from './BlockDialog'
 import { CompleteButton } from './CompleteButton'
+import { AmountDialog } from '@/habits/AmountDialog'
 import { CompleteDialog } from './CompleteDialog'
 import {
   addDays,
@@ -295,6 +296,7 @@ export function WeekView({
         onChange={(state) => setDialog(state && { state, day: dialog?.day ?? day })}
       />
       <CompleteDialog {...completion.dialog} />
+      <AmountDialog {...completion.amount} />
       <ScopeDialog {...dragging.dialog} />
     </>
   )

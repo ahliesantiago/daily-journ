@@ -2,7 +2,7 @@ import { addDays, addMonths } from '@/calendar/dates'
 import { placementsOnDay } from '@/calendar/occurrences'
 import type { Block, Progress } from '@/data/blocks'
 import type { WeekStart } from '@/data/settings'
-import { amountOf, periodRange, reached, trackingOf } from '@/habits/habit'
+import { amountOf, dailyGoal, markedDone, periodRange, reached, trackingOf } from '@/habits/habit'
 
 /**
  * What happened each time a block was due. Skipped and missed times count against a rate,
@@ -101,15 +101,37 @@ export function occasionsOf(block: Block, first: string, end: string, context: C
   }
 
   const tracking = trackingOf(block, habitType)
+  const goal = dailyGoal(tracking)
   const from = block.start_date && block.start_date > first ? block.start_date : first
   for (let day = from; day <= end; day = addDays(day, 1)) {
-    for (const placement of placementsOnDay(block, day, defaultDuration)) {
-      // A goal reached counts, even before the block is marked
-      const met =
-        block.recurrence_kind === 'per_period' &&
-        tracking &&
-        !tracking.negative &&
-        reached(amountOf(block, progress, 'day', day, weekStartsOn), tracking)
+    const placements = placementsOnDay(block, day, defaultDuration)
+    if (placements.length === 0) continue
+    // A goal reached counts, even before the block is marked
+    const met = goal && reached(amountOf(block, progress, 'day', day, weekStartsOn), tracking)
+    const minutesOf = (items: typeof placements) =>
+      items.filter((item) => item.kind === 'timed').reduce((sum, item) => sum + item.length, 0)
+    // A habit's day is one occasion, however many instances it has
+    if (block.habit_direction) {
+      const done = met || markedDone(placements, goal)
+      const all = (status: string) => placements.every((item) => item.status === status)
+      found.push({
+        day,
+        outcome: done
+          ? 'done'
+          : all('skipped')
+            ? 'skipped'
+            : all('cancelled')
+              ? 'cancelled'
+              : outcomeOf(null, day, today),
+        // The time of the instances done, or of all of them when the goal did it
+        minutes: done
+          ? minutesOf(placements.filter((item) => item.status === 'completed')) ||
+            (met ? minutesOf(placements) : 0)
+          : 0,
+      })
+      continue
+    }
+    for (const placement of placements) {
       const outcome = met ? 'done' : outcomeOf(placement.status, day, today)
       found.push({
         day,

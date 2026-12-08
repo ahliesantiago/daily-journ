@@ -10,6 +10,7 @@ import {
   reached,
   shortAmount,
   standing,
+  timesOnDay,
   trackingOf,
 } from './habit'
 
@@ -173,6 +174,73 @@ describe('habits of a day', () => {
   it('keep an amount for goals with a unit, and for habits to kick', () => {
     expect(stands({ ...weekly, ...goal }).records).toBe(false)
     expect(stands({ recurrence_kind: 'general', ...kick }).records).toBe(false)
+  })
+
+  /** A habit every day at 8, with instances at the given times added on the day */
+  const daily = (planned: string | null, ...added: [string, string | null][]) => ({
+    start_date: '2026-12-01',
+    start_time: '08:00:00',
+    end_time: '08:30:00',
+    recurrence_kind: 'schedule',
+    recurrence_rule: 'FREQ=DAILY',
+    occurrences: [
+      { occurs_on: day, occurs_at: '00:00:00', status: planned },
+      ...added.map(([at, status]) => ({ occurs_on: day, occurs_at: at, added: true, status })),
+    ],
+  })
+
+  it('are done for the day by any of their instances', () => {
+    expect(stands(daily(null, ['18:00:00', null]))).toMatchObject({ done: false, times: 0 })
+    expect(stands(daily(null, ['18:00:00', 'completed']))).toMatchObject({
+      done: true,
+      ticked: true,
+      times: 1,
+    })
+    expect(stands(daily('completed', ['18:00:00', 'completed'])).times).toBe(2)
+  })
+
+  it('show how many times they were done, once it is more than once', () => {
+    const count = (changes: object) => timesOnDay(habit(changes), day, null)
+
+    expect(count(daily('completed'))).toBe('')
+    expect(count(daily('completed', ['12:00:00', 'completed'], ['18:00:00', 'completed']))).toBe(
+      '3/1',
+    )
+    expect(count({ recurrence_kind: 'general', ...done(day, day) })).toBe('2/1')
+    // Daily goals show their own count
+    const minutes = trackingOf(habit(goal), 'habits')
+    expect(
+      timesOnDay(
+        habit({ ...goal, ...daily('completed', ['18:00:00', 'completed']) }),
+        day,
+        minutes,
+      ),
+    ).toBe('')
+  })
+
+  it('with a daily goal are done by the goal, not by one instance', () => {
+    const one = { ...goal, ...daily('completed', ['18:00:00', null]) }
+
+    expect(stands(one).done).toBe(false)
+    expect(stands(one, [log(day, 10)]).done).toBe(true)
+    // Every instance done marks the day, as one did when there was only one
+    expect(stands({ ...goal, ...daily('completed', ['18:00:00', 'completed']) }).done).toBe(true)
+    expect(stands({ ...goal, ...daily('completed') }).done).toBe(true)
+  })
+
+  it('done so many times a day are marked on their standing place', () => {
+    const water = { recurrence_kind: 'per_period', times_per_period: 3, period: 'day' }
+    const instance = { occurs_on: day, occurs_at: '12:00:00', added: true, status: 'completed' }
+    const place = (status: string | null) => ({
+      occurs_on: day,
+      occurs_at: '00:00:00',
+      status,
+    })
+    const on = (...occurrences: object[]) => ({ ...water, start_date: '2026-12-01', occurrences })
+
+    expect(stands(on(instance)).done).toBe(false)
+    expect(stands(on(instance), [log(day, 3)]).done).toBe(true)
+    expect(stands(on(instance, place('completed'))).done).toBe(true)
   })
 
   it('complete their parent by its rule, leaving set-aside ones out', () => {

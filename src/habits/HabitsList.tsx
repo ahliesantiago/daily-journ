@@ -8,6 +8,7 @@ import { BlockDialog, type BlockDialogState } from '@/calendar/BlockDialog'
 import { CompleteButton } from '@/calendar/CompleteButton'
 import { CompleteDialog } from '@/calendar/CompleteDialog'
 import { addDays, formatMinutes, longDay, toDay } from '@/calendar/dates'
+import type { Placement } from '@/calendar/occurrences'
 import { useCompletion } from '@/calendar/useCompletion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -15,8 +16,9 @@ import { blocks, type Block } from '@/data/blocks'
 import { defaultSettings } from '@/data/settings'
 import { useSettings } from '@/data/useSettings'
 import { cn } from '@/lib/utils'
+import { AmountDialog } from './AmountDialog'
 import { Counter } from './Counter'
-import { describeAmount, dueOn, habitTypeOf, standing } from './habit'
+import { dailyGoal, describeAmount, dueOn, habitTypeOf, standing } from './habit'
 import { useProgress } from './useProgress'
 import { useRecording } from './useRecording'
 
@@ -72,16 +74,33 @@ export function HabitsList({
     setError('')
     try {
       if (records) return await record(block, day, !ticked)
-      const open =
-        placements.find((item) => (item.status === 'completed') === ticked) ?? placements[0]
-      await completion.toggle(block, open, day, ticked)
+      // Without a placement, the block itself holds the status
+      if (placements.length === 0) return await completion.toggle(block, undefined, day, ticked)
+      // The row has its own count, so its check mark only marks the day
+      const mark = (placement: Placement) =>
+        completion.toggle(block, placement, day, ticked, { counts: false })
+      if (ticked) {
+        // Done on the day is any instance done, so taking it back takes back them all
+        for (const item of placements.filter((other) => other.status === 'completed')) {
+          await mark(item)
+        }
+        return
+      }
+      // A daily goal is marked on its standing place, or on every instance without one
+      const standingPlace = placements.filter((item) => item.everyDay)
+      const marks = dailyGoal(stand(block).tracking)
+        ? standingPlace.length > 0
+          ? standingPlace
+          : placements
+        : [placements.find((item) => !item.status) ?? placements[0]!]
+      for (const item of marks.filter((other) => other.status !== 'completed')) await mark(item)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Something went wrong')
     }
   }
 
   function row(block: Block) {
-    const { tracking, amount, records, ticked, placements } = stand(block)
+    const { tracking, amount, records, ticked, placements, times: doneTimes } = stand(block)
     // The day may have details of its own
     const shown = placements[0]?.block ?? block
     const subHabits = childrenOf(due, block.id).sort(byTime)
@@ -134,6 +153,13 @@ export function HabitsList({
             >
               {shown.title}
             </button>
+            {/* Done more than once on the day, though once is enough */}
+            {doneTimes > 1 && !dailyGoal(tracking) && (
+              <p className="text-sm">
+                <span className="sr-only">Times done on the day: </span>
+                {doneTimes}/1
+              </p>
+            )}
             {details.length > 0 && (
               <p className="text-sm text-muted-foreground">{details.join(' · ')}</p>
             )}
@@ -216,6 +242,7 @@ export function HabitsList({
         onChange={setDialog}
       />
       <CompleteDialog {...completion.dialog} />
+      <AmountDialog {...completion.amount} />
     </div>
   )
 }

@@ -22,13 +22,27 @@ export async function logAmount(
     // Read again, as an open dialog may hold the block as it was before earlier taps
     const fresh = await blocks.get(block.id, day)
     const done = reached(total, tracking)
-    const first = placementsOnDay(fresh, day, 30)[0]
-    const before = fresh.recurrence_kind === 'none' ? fresh.status : first?.status
-    await setDone(fresh, day, done)
-    // Asked once, on reaching the goal
-    if (done && !before) {
-      if (fresh.recurrence_kind === 'none') offerRating(block, null)
-      else if (first?.slot) offerRating(block, first.slot)
+    if (fresh.recurrence_kind === 'none') {
+      const before = fresh.status
+      await setDone(fresh, day, done)
+      // Asked once, on reaching the goal
+      if (done && !before) offerRating(block, null)
+    } else {
+      // The goal marks the habit's standing place, or its only placement. Several instances
+      // each keep the tick they were given
+      const placements = placementsOnDay(fresh, day, 30)
+      const standingPlace = placements.filter((item) => item.everyDay)
+      const marks =
+        standingPlace.length > 0 ? standingPlace : placements.length === 1 ? placements : []
+      const [first] = marks
+      for (const { slot, status } of marks) {
+        if (!slot) continue
+        if (done ? status === null : status === 'completed') {
+          const to = done ? ('completed' as const) : null
+          await blocks.saveOccurrence(block.id, { on: slot.on, at: slot.at }, { status: to })
+        }
+      }
+      if (done && first?.slot && first.status === null) offerRating(block, first.slot)
     }
   }
   await syncParents(block.parent_id, day)

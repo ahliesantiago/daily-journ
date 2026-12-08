@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { BlockDialog, type BlockDialogState } from './BlockDialog'
 import { AllDayBand } from './AllDayBand'
 import { inAllDayBand, packBars } from './allDay'
+import { AmountDialog } from '@/habits/AmountDialog'
 import { CompleteDialog } from './CompleteDialog'
 import type { Scope } from './changes'
 import { addDays, longDay, mediumDay, toDay } from './dates'
@@ -373,6 +374,7 @@ export function DailyView({
         onChange={setDialog}
       />
       <CompleteDialog {...completion.dialog} />
+      <AmountDialog {...completion.amount} />
       <ScopeDialog {...dragging.dialog} />
     </>
   )

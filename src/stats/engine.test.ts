@@ -163,6 +163,27 @@ describe('summaries', () => {
     { day: '2026-12-06', outcome: 'pending', minutes: 0 },
   ]
 
+  it('count each day of a habit once, done by any of its instances', () => {
+    const added = (occurs_on: string, status: string | null) =>
+      row(occurs_on, status, { occurs_at: '18:00:00', added: true })
+    const habit = block({
+      repeat_until: '2026-12-03',
+      occurrences: [
+        row('2026-12-01', null),
+        added('2026-12-01', 'completed'),
+        row('2026-12-02', 'completed'),
+        added('2026-12-02', 'completed'),
+        added('2026-12-03', null),
+      ],
+    })
+
+    expect(outcomes(occasionsOf(habit, '2026-12-01', '2026-12-10', context()))).toEqual([
+      '01:done',
+      '02:done',
+      '03:missed',
+    ])
+  })
+
   it('rate done out of what was due, leaving out cancelled and open times', () => {
     expect(summarize(found, '2026-12-01', '2026-12-06')).toMatchObject({
       done: 2,

@@ -1,5 +1,5 @@
 import { addDays, addMonths, startOfWeek } from '@/calendar/dates'
-import { placementsOnDay } from '@/calendar/occurrences'
+import { placementsOnDay, type Placement } from '@/calendar/occurrences'
 import type { Block, Progress } from '@/data/blocks'
 import type { BlockType } from '@/data/templates'
 import type { WeekStart } from '@/data/settings'
@@ -129,6 +129,39 @@ export function dueOn(block: Block, day: string, progress: Progress[]) {
   return !block.start_date && (block.recurrence_kind !== 'none' || !block.status)
 }
 
+/** A goal counted each day, which ticking an instance adds to */
+export const dailyGoal = (tracking: Tracking | null): tracking is Tracking =>
+  Boolean(tracking && !tracking.negative && tracking.period === 'day' && tracking.target !== null)
+
+/**
+ * Whether a habit's day is marked done by hand. Any instance done does it. With a daily goal,
+ * instances add to the goal instead, so only its standing place marks the day, or every
+ * instance when it has none
+ */
+export function markedDone(placements: Placement[], goal: boolean) {
+  if (placements.length === 0) return false
+  const completed = (item: Placement) => item.status === 'completed'
+  if (!goal) return placements.some(completed)
+  const standingPlace = placements.filter((item) => item.everyDay)
+  return (standingPlace.length > 0 ? standingPlace : placements).every(completed)
+}
+
+/** How many instances of a habit were done on a day. The standing place is not one */
+export const instancesDone = (placements: Placement[]) =>
+  placements.filter((item) => !item.everyDay && item.status === 'completed').length
+
+/**
+ * How many times a habit was done on a day, as "4/1" once it is more than the once it needs.
+ * Empty for other blocks, and for daily goals, which show their own count
+ */
+export function timesOnDay(block: Block, day: string, tracking: Tracking | null) {
+  if (!block.habit_direction || dailyGoal(tracking)) return ''
+  const times = countsRecords(block)
+    ? doneBetween(block, day, day)
+    : instancesDone(placementsOnDay(block, day, 30))
+  return times > 1 ? `${times}/1` : ''
+}
+
 /** How a habit stands on a day */
 export function standing(
   block: Block,
@@ -146,6 +179,10 @@ export function standing(
     ? placements.map((item) => item.status)
     : [block.recurrence_kind === 'none' ? block.status : null]
   const goalMet = Boolean(tracking && reached(amount, tracking))
+  const marked =
+    placements.length > 0
+      ? markedDone(placements, dailyGoal(tracking))
+      : statuses[0] === 'completed'
   /** For habits counted in records: whether one was made on this very day */
   const today = records && doneBetween(block, day, day) > 0
 
@@ -155,10 +192,10 @@ export function standing(
     amount,
     records,
     /** What the check mark shows */
-    ticked: records ? today : statuses.every((status) => status === 'completed') || goalMet,
-    done: records
-      ? today || goalMet
-      : statuses.every((status) => status === 'completed') || goalMet,
+    ticked: records ? today : marked || goalMet,
+    done: records ? today || goalMet : marked || goalMet,
+    /** How many times it was done on the day, however many it needs */
+    times: records ? doneBetween(block, day, day) : instancesDone(placements),
     /** Skipped or cancelled habits don't hold their parent back */
     setAside: statuses.every((status) => status === 'skipped' || status === 'cancelled'),
   }

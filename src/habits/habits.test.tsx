@@ -191,6 +191,50 @@ describe('Habits', () => {
     )
   })
 
+  /** Stretching, done at each of the times given */
+  const stretching = (...times: string[]) =>
+    habit('st', 'Stretch', {
+      ...daily,
+      occurrences: times.map((at) => ({
+        occurs_on: today,
+        occurs_at: at,
+        added: true,
+        start_time: at,
+        status: 'completed',
+      })),
+    })
+
+  it('shows how many times a habit was done, once it is more than once', async () => {
+    blocksData.listByType.mockResolvedValue([stretching('09:00:00', '13:00:00', '17:00:00')])
+    const list = await open()
+
+    expect(await list.findByText('3/1')).toBeInTheDocument()
+    expect(list.getByRole('button', { name: 'Complete “Stretch”' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('takes back every instance when unticked, without changing a count', async () => {
+    const twice = stretching('09:00:00', '17:00:00')
+    blocksData.listByType.mockResolvedValue([twice])
+    blocksData.get.mockResolvedValue(twice)
+    const list = await open()
+
+    fireEvent.click(await list.findByRole('button', { name: 'Complete “Stretch”' }))
+
+    for (const at of ['09:00:00', '17:00:00']) {
+      await vi.waitFor(() =>
+        expect(blocksData.saveOccurrence).toHaveBeenCalledWith(
+          'st',
+          { on: today, at },
+          { status: null },
+        ),
+      )
+    }
+    expect(blocksData.addProgress).not.toHaveBeenCalled()
+  })
+
   it('rejects an amount that is not a number', async () => {
     await open()
 
