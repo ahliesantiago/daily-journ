@@ -79,6 +79,9 @@ const type = (label: string, value: string, scope: Pick<typeof screen, 'getByLab
 describe('Schedules', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    // The Backlog under the Daily view
+    blocksData.listOverdue.mockResolvedValue([])
+    blocksData.listForRange.mockResolvedValue([])
     blocksData.listFloating.mockResolvedValue([])
     localStorage.clear()
     vi.stubGlobal('matchMedia', lightDevice)

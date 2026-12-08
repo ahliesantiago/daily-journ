@@ -464,6 +464,24 @@ export const blocks = {
     ])
     return [...unwrapList(overdue).reverse(), ...unwrapList(coming)].map(toBlock)
   },
+  /**
+   * One-time blocks that are over and were never marked: from before a day, with nothing
+   * set as their status. Habits stay out, as they are kept on the Habits page
+   */
+  listOverdue: async (today: string): Promise<Block[]> =>
+    unwrapList(
+      await db()
+        .from('blocks')
+        .select(withLinks)
+        .eq('recurrence_kind', 'none')
+        .is('archived_at', null)
+        .is('status', null)
+        .is('habit_direction', null)
+        .lt('start_date', today)
+        .or(`end_date.is.null,end_date.lt.${today}`)
+        .order('start_date', { ascending: false })
+        .limit(limit * 2),
+    ).map(toBlock),
   /** Gives a block these categories and no others */
   setCategories: async (id: string, categoryIds: string[]) => {
     unwrap(await db().from('block_categories').delete().eq('block_id', id))

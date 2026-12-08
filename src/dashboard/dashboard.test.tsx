@@ -55,6 +55,9 @@ describe('greeting', () => {
 describe('Dashboard', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    // The Backlog under the Daily view
+    blocksData.listOverdue.mockResolvedValue([])
+    blocksData.listForRange.mockResolvedValue([])
     localStorage.clear()
     vi.stubGlobal('matchMedia', lightDevice)
     vi.spyOn(Math, 'random').mockReturnValue(0.5)

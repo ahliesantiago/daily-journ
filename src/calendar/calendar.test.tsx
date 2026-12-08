@@ -114,6 +114,9 @@ afterEach(() => {
 describe('Calendar', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    // The Backlog under the Daily view
+    blocksData.listOverdue.mockResolvedValue([])
+    blocksData.listForRange.mockResolvedValue([])
     // The fixtures are around a Monday that has to be in the future, whatever day it is
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 11, 3, 12))
@@ -386,6 +389,123 @@ describe('Calendar', () => {
           'line-through',
         ),
       )
+    })
+  })
+
+  describe('backlog', () => {
+    // Today is the 3rd in these tests
+    const report = {
+      ...block,
+      id: 'p1',
+      title: 'Send report',
+      type_id: 'tasks',
+      start_date: '2026-12-01',
+      end_date: '2026-12-01',
+      start_time: '10:00:00',
+      end_time: '11:00:00',
+    }
+    const chore = {
+      ...noTimes,
+      id: 'p2',
+      title: 'Tidy desk',
+      type_id: 'tasks',
+      status: null,
+      start_date: '2026-12-02',
+      end_date: null,
+      recurrence_kind: 'schedule',
+      recurrence_rule: 'FREQ=DAILY',
+      repeat_until: '2026-12-02',
+      occurrences: [],
+    }
+
+    beforeEach(() => {
+      blocksData.listForDay.mockResolvedValue([])
+      blocksData.list.mockResolvedValue([])
+      blocksData.listOverdue.mockResolvedValue([report])
+      blocksData.listForRange.mockResolvedValue([chore])
+      blocksData.directory.mockResolvedValue([])
+      blocksData.patch.mockResolvedValue(undefined)
+      blocksData.saveOccurrence.mockResolvedValue(undefined)
+    })
+
+    async function openBacklog() {
+      await open()
+      await openUnscheduled()
+      fireEvent.click(await screen.findByRole('tab', { name: 'Backlog (2)' }))
+      return within(await screen.findByRole('list', { name: 'Backlog' }))
+    }
+
+    it('lists what was left open before today, the latest first', async () => {
+      const list = await openBacklog()
+
+      expect(list.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+        expect.stringContaining('Tidy desk'),
+        expect.stringContaining('Send report'),
+      ])
+      expect(blocksData.listOverdue).toHaveBeenCalledWith('2026-12-03')
+      expect(blocksData.listForRange).toHaveBeenCalledWith('2026-11-03', '2026-12-02')
+    })
+
+    it('completes one on the day it was on', async () => {
+      const list = await openBacklog()
+
+      fireEvent.click(list.getByRole('button', { name: 'Complete “Tidy desk”' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.saveOccurrence).toHaveBeenCalledWith(
+          'p2',
+          { on: '2026-12-02', at: '00:00' },
+          { status: 'completed' },
+        ),
+      )
+    })
+
+    it('moves a one-time block to today at its time, and only that day of a repeat', async () => {
+      const list = await openBacklog()
+
+      fireEvent.click(list.getByRole('button', { name: 'Move “Send report” to today' }))
+      await vi.waitFor(() =>
+        expect(blocksData.patch).toHaveBeenCalledWith(
+          'p1',
+          expect.objectContaining({ start_date: '2026-12-03', end_date: '2026-12-03' }),
+        ),
+      )
+
+      fireEvent.click(list.getByRole('button', { name: 'Move “Tidy desk” to today' }))
+      await vi.waitFor(() =>
+        expect(blocksData.saveOccurrence).toHaveBeenCalledWith(
+          'p2',
+          { on: '2026-12-02', at: '00:00' },
+          { moved_to: '2026-12-03' },
+        ),
+      )
+    })
+
+    it('skips or cancels one', async () => {
+      const list = await openBacklog()
+
+      fireEvent.click(list.getByRole('button', { name: 'Skip “Tidy desk”' }))
+      await vi.waitFor(() =>
+        expect(blocksData.saveOccurrence).toHaveBeenCalledWith(
+          'p2',
+          { on: '2026-12-02', at: '00:00' },
+          { status: 'skipped' },
+        ),
+      )
+
+      fireEvent.click(list.getByRole('button', { name: 'Cancel “Send report”' }))
+      await vi.waitFor(() =>
+        expect(blocksData.patch).toHaveBeenCalledWith('p1', { status: 'cancelled' }),
+      )
+    })
+
+    it('opens one in its form', async () => {
+      const list = await openBacklog()
+
+      fireEvent.click(list.getByRole('button', { name: /^Send report/ }))
+
+      expect(await screen.findByRole('dialog')).toBeInTheDocument()
+      expect(screen.getByLabelText('Title')).toHaveValue('Send report')
     })
   })
 

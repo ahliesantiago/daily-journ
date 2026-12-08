@@ -26,6 +26,8 @@ import { placementsOnDay, type Placement } from './occurrences'
 import { ScopeDialog } from './ScopeDialog'
 import { NoFixedSchedule, type SideItem } from './SideSections'
 import { UnscheduledSection } from './UnscheduledSection'
+import { BacklogList } from './BacklogList'
+import { useBacklog } from './useBacklog'
 import { useCompletion } from './useCompletion'
 import { useCounting } from './useCounting'
 import { ApplyTemplate } from '@/schedules/ApplyTemplate'
@@ -65,10 +67,13 @@ export function DailyView({
   const settings = useSettings().data ?? defaultSettings
   const now = useNow()
   const [dialog, setDialog] = useState<BlockDialogState | null>(null)
+  // A block opened from the Backlog is on a day of its own
+  const [dialogDay, setDialogDay] = useState<string | null>(null)
   const [showHidden, setShowHidden] = useState(false)
   const extras = useDayExtras(day, day, lists, settings)
   const completion = useCompletion(settings.defaultDurationMinutes)
   const counting = useCounting(lists)
+  const backlog = useBacklog(toDay(now), settings.defaultDurationMinutes)
 
   const dayQuery = useQuery({
     queryKey: ['blocks', 'day', day],
@@ -249,13 +254,15 @@ export function DailyView({
         completion.error ||
         counting.error ||
         unscheduled.error ||
-        planner.placing.error) && (
+        planner.placing.error ||
+        backlog.error) && (
         <p role="alert" className="mb-3 text-sm text-destructive">
           {dragging.error ||
             completion.error ||
             counting.error ||
             unscheduled.error ||
-            planner.placing.error}
+            planner.placing.error ||
+            backlog.error}
         </p>
       )}
       {planner.picked && (
@@ -337,6 +344,22 @@ export function DailyView({
             <UnscheduledSection
               unfixed={unfixed}
               waitingCount={planner.available.length}
+              backlogCount={backlog.items.length}
+              backlog={
+                <BacklogList
+                  items={backlog.items}
+                  look={(item) => extras.look(item.block, null)}
+                  onOpen={(item) => {
+                    setDialogDay(item.day)
+                    setDialog({ mode: 'edit', block: item.block, placement: item.placement })
+                  }}
+                  onComplete={(item) =>
+                    void completion.toggle(item.block, item.placement, item.day, false)
+                  }
+                  onMoveToToday={(item) => void backlog.moveToToday(item)}
+                  onMark={(item, status) => void backlog.mark(item, status)}
+                />
+              }
               target={
                 target && {
                   placing: target.placing,
@@ -370,8 +393,11 @@ export function DailyView({
         state={dialog}
         lists={lists}
         defaultDuration={settings.defaultDurationMinutes}
-        day={day}
-        onChange={setDialog}
+        day={dialogDay ?? day}
+        onChange={(state) => {
+          setDialog(state)
+          if (!state) setDialogDay(null)
+        }}
       />
       <CompleteDialog {...completion.dialog} />
       <AmountDialog {...completion.amount} />

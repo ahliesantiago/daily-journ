@@ -106,6 +106,9 @@ async function openForm() {
 describe('Blocks', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    // The Backlog under the Daily view
+    blocksData.listOverdue.mockResolvedValue([])
+    blocksData.listForRange.mockResolvedValue([])
     blocksData.listFloating.mockResolvedValue([])
     vi.stubGlobal('matchMedia', lightDevice)
     account.watchSession.mockImplementation((onChange) => {

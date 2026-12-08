@@ -48,6 +48,9 @@ describe('Journal', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
+    // The Backlog under the Daily view
+    blocksData.listOverdue.mockResolvedValue([])
+    blocksData.listForRange.mockResolvedValue([])
     vi.stubGlobal('matchMedia', lightDevice)
     account.watchSession.mockImplementation((onChange) => {
       onChange(session)

@@ -84,6 +84,9 @@ afterEach(() => {
 describe('calendar views', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    // The Backlog under the Daily view
+    blocksData.listOverdue.mockResolvedValue([])
+    blocksData.listForRange.mockResolvedValue([])
     // The fixtures are around a Monday that has to be in the future, whatever day it is
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 11, 3, 12))

@@ -4,16 +4,19 @@ import { carriesBlock, droppedBlock } from '@/planning/dragData'
 import { Button } from '@/components/ui/button'
 import { Collapsible, List, type Actions, type DropTarget, type SideItem } from './SideSections'
 
-type Tab = 'unfixed' | 'waiting'
+type Tab = 'unfixed' | 'waiting' | 'backlog'
 
 /**
- * Unscheduled, under the hours of a day: the blocks on it without a time, and in a second tab the
- * blocks to plan into it, such as habits without set days. It starts closed, on the first tab
+ * Unscheduled, under the hours of a day: the blocks on it without a time, in a second tab the
+ * blocks to plan into it, such as habits without set days, and in a third what was left undone
+ * before today. It starts closed, on the first tab
  */
 export function UnscheduledSection({
   unfixed,
   waitingCount,
   waiting,
+  backlogCount,
+  backlog,
   target,
   onOpenChange,
   ...actions
@@ -23,6 +26,9 @@ export function UnscheduledSection({
   waitingCount: number
   /** The list of blocks waiting to be put on the day */
   waiting: ReactNode
+  backlogCount: number
+  /** What is over and was never marked */
+  backlog: ReactNode
   /** Putting a block on the day without a time */
   target?: DropTarget
   onOpenChange?: (open: boolean) => void
@@ -32,12 +38,13 @@ export function UnscheduledSection({
   const tabs: [Tab, string, number][] = [
     ['unfixed', 'No Fixed Time', unfixed.length],
     ['waiting', 'To Plan', waitingCount],
+    ['backlog', 'Backlog', backlogCount],
   ]
 
   return (
     <Collapsible
       title="Unscheduled"
-      count={unfixed.length + waitingCount}
+      count={unfixed.length + waitingCount + backlogCount}
       // Closed, so the hours have the most room until it is opened
       defaultOpen={false}
       compact
@@ -103,8 +110,10 @@ export function UnscheduledSection({
               Nothing on this day without a time.
             </p>
           )
-        ) : (
+        ) : tab === 'waiting' ? (
           waiting
+        ) : (
+          backlog
         )}
       </div>
     </Collapsible>

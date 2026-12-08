@@ -113,6 +113,9 @@ function carrying(id: string) {
 describe('Planning on the Daily view', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    // The Backlog under the Daily view
+    blocksData.listOverdue.mockResolvedValue([])
+    blocksData.listForRange.mockResolvedValue([])
     blocksData.listFloating.mockResolvedValue([])
     localStorage.clear()
     screenIs(true)
