@@ -1,4 +1,5 @@
 import { RRule } from 'rrule'
+import { isAllDay } from '@/blocks/allDay'
 import type { Block, Slot } from '@/data/blocks'
 import { onItsDay, overridesOf } from './dayDetails'
 import { placementOver } from './events'
@@ -213,7 +214,8 @@ function ownPlacements(block: Block, day: string, defaultDuration: number): Plac
   if (block.recurrence_kind === 'general') return []
 
   const start = clock(block.start_date, block.start_time)
-  const timed = Boolean(block.start_time)
+  // An all-day block takes its dates, whole, however its times are saved
+  const timed = Boolean(block.start_time) && !isAllDay(block)
   let length: number
   if (timed) {
     const end = block.end_time

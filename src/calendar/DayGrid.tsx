@@ -247,6 +247,7 @@ function readId(id: string | number) {
 export function DayGrid({
   columns,
   header,
+  allDay,
   focusColumn = 0,
   fill,
   onAdd,
@@ -282,6 +283,8 @@ export function DayGrid({
   fill?: boolean
   /** What goes above each day's hours. Shown with more than one day */
   header?: (day: string) => ReactNode
+  /** The all-day blocks, across the width of the days, under their names */
+  allDay?: ReactNode
   /** On phones, the day to scroll to when the week doesn't fit */
   focusColumn?: number
   /** Whether two blocks are linked */
@@ -478,14 +481,24 @@ export function DayGrid({
     >
       {/* Phones show three days of a week at a time, and scroll sideways for the rest */}
       <div className={cn(several && 'w-[calc((100%_-_2.75rem)*7/3_+_2.75rem)] md:w-full')}>
-        {header && (
-          <div className="sticky top-0 z-40 flex border-b bg-card">
-            <div className="sticky left-0 z-10 w-11 shrink-0 border-r bg-card md:w-14" />
-            {columns.map((column) => (
-              <div key={column.day} className="min-w-0 flex-1 border-r last:border-r-0">
-                {header(column.day)}
+        {(header || allDay) && (
+          <div className="sticky top-0 z-40 border-b bg-card">
+            {header && (
+              <div className="flex">
+                <div className="sticky left-0 z-10 w-11 shrink-0 border-r bg-card md:w-14" />
+                {columns.map((column) => (
+                  <div key={column.day} className="min-w-0 flex-1 border-r last:border-r-0">
+                    {header(column.day)}
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
+            {allDay && (
+              <div className={cn('flex', header && 'border-t')}>
+                <div className="sticky left-0 z-10 w-11 shrink-0 border-r bg-card md:w-14" />
+                <div className="min-w-0 flex-1">{allDay}</div>
+              </div>
+            )}
           </div>
         )}
         <div className="relative flex" style={{ height: 24 * hourHeight }}>

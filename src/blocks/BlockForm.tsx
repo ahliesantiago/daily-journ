@@ -9,6 +9,7 @@ import { EditorForm, Field } from '@/templates/fields'
 import { parse } from '@/templates/helpers'
 import { CompletionFields, type CompletionDraft } from './CompletionFields'
 import { addDays, daysBetween } from '@/calendar/dates'
+import { allDayEnd, allDayStart } from './allDay'
 import { addMinutes, minutesBetween, split } from './datetime'
 import { draftFrom, resolveMonthDay, resolveWeekdays } from './recurrence'
 import { RecurrenceFields } from './RecurrenceFields'
@@ -205,6 +206,17 @@ export function BlockForm({
     followStart(joined, previous)
   }
 
+  // All day is saved as the whole of the day, so it needs no time of its own
+  const allDay = startTime === allDayStart && endTime === allDayEnd
+
+  function changeAllDay(next: boolean) {
+    lastStart.current = ''
+    if (!next) return clearTimes()
+    setStartTime(allDayStart)
+    setEndTime(allDayEnd)
+    if (startDate && !endDate) setEndDate(startDate)
+  }
+
   function clearTimes() {
     setStartTime('')
     setEndTime('')
@@ -336,6 +348,14 @@ export function BlockForm({
           ))}
         </fieldset>
       )}
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={allDay}
+          onChange={(event) => changeAllDay(event.target.checked)}
+        />
+        All day
+      </label>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Start date" htmlFor={`${id}-start-date`}>
           <Input
@@ -345,14 +365,16 @@ export function BlockForm({
             onChange={(event) => changeStartDate(event.target.value)}
           />
         </Field>
-        <Field label="Start time" htmlFor={`${id}-start-time`}>
-          <Input
-            id={`${id}-start-time`}
-            type="time"
-            value={startTime}
-            onChange={(event) => changeStartTime(event.target.value)}
-          />
-        </Field>
+        {!allDay && (
+          <Field label="Start time" htmlFor={`${id}-start-time`}>
+            <Input
+              id={`${id}-start-time`}
+              type="time"
+              value={startTime}
+              onChange={(event) => changeStartTime(event.target.value)}
+            />
+          </Field>
+        )}
         <Field label="End date" htmlFor={`${id}-end-date`}>
           <Input
             id={`${id}-end-date`}
@@ -362,34 +384,38 @@ export function BlockForm({
             onChange={(event) => setEndDate(event.target.value)}
           />
         </Field>
-        <Field label="End time" htmlFor={`${id}-end-time`}>
-          <Input
-            id={`${id}-end-time`}
-            type="time"
-            value={endTime}
-            disabled={!startTime}
-            onChange={(event) => setEndTime(event.target.value)}
-          />
-        </Field>
-      </div>
-      <div className="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span>
-          {!startDate && (startTime || endTime)
-            ? 'No date yet, so it waits unscheduled with its times kept.'
-            : 'Leave the times empty for no specific time.'}
-        </span>
-        {(startTime || endTime) && (
-          <Button
-            type="button"
-            variant="link"
-            size="xs"
-            className="h-auto p-0"
-            onClick={clearTimes}
-          >
-            Clear times
-          </Button>
+        {!allDay && (
+          <Field label="End time" htmlFor={`${id}-end-time`}>
+            <Input
+              id={`${id}-end-time`}
+              type="time"
+              value={endTime}
+              disabled={!startTime}
+              onChange={(event) => setEndTime(event.target.value)}
+            />
+          </Field>
         )}
       </div>
+      {!allDay && (
+        <div className="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>
+            {!startDate && (startTime || endTime)
+              ? 'No date yet, so it waits unscheduled with its times kept.'
+              : 'Leave the times empty for no specific time.'}
+          </span>
+          {(startTime || endTime) && (
+            <Button
+              type="button"
+              variant="link"
+              size="xs"
+              className="h-auto p-0"
+              onClick={clearTimes}
+            >
+              Clear times
+            </Button>
+          )}
+        </div>
+      )}
       {repeatsWith ? (
         <p className="rounded-lg border bg-muted p-3 text-sm">
           It repeats along with “{repeatsWith}”, on each of its days.

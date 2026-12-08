@@ -10,6 +10,8 @@ import { defaultSettings } from '@/data/settings'
 import { useSettings } from '@/data/useSettings'
 import { cn } from '@/lib/utils'
 import { BlockDialog, type BlockDialogState } from './BlockDialog'
+import { AllDayBand } from './AllDayBand'
+import { inAllDayBand, packBars } from './allDay'
 import { CompleteDialog } from './CompleteDialog'
 import type { Scope } from './changes'
 import { addDays, longDay, mediumDay, toDay } from './dates'
@@ -95,8 +97,13 @@ export function DailyView({
     .get(day)!
     .filter(({ status }) => shown(status))
     .map((placement) => extras.gridItem(placement, day))
+  // Blocks meant to take the whole day go in the band over the hours
+  const bars = packBars([day], () =>
+    placements.filter((placement) => inAllDayBand(placement) && shown(placement.status)),
+  )
   const unfixed: SideItem[] = placements
-    .filter(({ kind, status }) => kind === 'unfixed' && shown(status))
+    .filter((placement) => placement.kind === 'unfixed' && !inAllDayBand(placement))
+    .filter(({ status }) => shown(status))
     .map((placement) => ({
       key: placement.key,
       block: placement.block,
@@ -256,6 +263,21 @@ export function DailyView({
               key={day}
               columns={[{ day, items: gridItems, nowMinutes }]}
               fill={!planning && !overview}
+              allDay={
+                bars.length > 0 ? (
+                  <AllDayBand
+                    count={1}
+                    bars={bars}
+                    look={(placement) => extras.look(placement.block, placement.status)}
+                    onOpen={({ placement }) =>
+                      setDialog({ mode: 'edit', block: placement.block, placement })
+                    }
+                    onToggle={({ placement }) =>
+                      toggle(placement.block, placement, placement.status === 'completed')
+                    }
+                  />
+                ) : undefined
+              }
               onAdd={(startAt) => {
                 if (planning?.placing) planning.onPlace(startAt)
                 else if (lists) setDialog({ mode: 'new', startAt })

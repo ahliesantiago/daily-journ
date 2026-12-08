@@ -1,4 +1,5 @@
 import type { Block } from '@/data/blocks'
+import { isAllDay } from './allDay'
 
 /** Dates are saved as YYYY-MM-DD. Reads one as a date on that day, wherever the user is */
 function day(value: string) {
@@ -22,11 +23,13 @@ export function formatTime(value: string) {
 export function describeSchedule(
   block: Pick<Block, 'start_date' | 'end_date' | 'start_time' | 'end_time'>,
 ) {
-  const times = block.start_time
-    ? block.end_time
-      ? `${formatTime(block.start_time)} – ${formatTime(block.end_time)}`
-      : formatTime(block.start_time)
-    : null
+  const times = isAllDay(block)
+    ? 'All day'
+    : block.start_time
+      ? block.end_time
+        ? `${formatTime(block.start_time)} – ${formatTime(block.end_time)}`
+        : formatTime(block.start_time)
+      : null
 
   if (!block.start_date) return times ? `Unscheduled · ${times}` : 'Unscheduled'
 

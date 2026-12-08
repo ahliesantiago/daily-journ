@@ -31,6 +31,9 @@ import { useSelecting } from './useSelecting'
 import { useNow } from './useNow'
 import { useRange } from './useRange'
 import { placedBlocks, useUnscheduled } from './useUnscheduled'
+import { AllDayBand } from './AllDayBand'
+import { inAllDayBand, packBars } from './allDay'
+import { isHidden } from './look'
 import { ViewHeading } from './ViewHeading'
 
 const shortDate = (day: string) =>
@@ -92,7 +95,9 @@ export function WeekView({
 
   /** A day's name, and its blocks without times */
   function header(date: string) {
-    const unfixed = (range.byDay.get(date) ?? []).filter((item) => item.kind === 'unfixed')
+    const unfixed = (range.byDay.get(date) ?? []).filter(
+      (item) => item.kind === 'unfixed' && !inAllDayBand(item),
+    )
     return (
       <div className="p-1">
         <button
@@ -140,6 +145,13 @@ export function WeekView({
       </div>
     )
   }
+
+  // Blocks meant to take the whole day, as bars across the days they last
+  const bars = packBars(days, (date) =>
+    (range.byDay.get(date) ?? []).filter(
+      (item) => inAllDayBand(item) && (showHidden || !isHidden(settings, item.status)),
+    ),
+  )
 
   const sideActions = {
     onOpen: ({ block }: SideItem) => setDialog({ day, state: { mode: 'edit', block } }),
@@ -238,6 +250,17 @@ export function WeekView({
             key={first}
             columns={columns}
             header={header}
+            allDay={
+              bars.length > 0 ? (
+                <AllDayBand
+                  count={days.length}
+                  bars={bars}
+                  look={(placement) => extras.look(placement.block, placement.status)}
+                  onOpen={(bar) => open(days[bar.first]!, bar.placement)}
+                  onToggle={(bar) => toggle(days[bar.first]!, bar.placement)}
+                />
+              ) : undefined
+            }
             focusColumn={Math.max(0, Math.min(days.indexOf(day), 4))}
             onAdd={(startAt) =>
               lists && setDialog({ day: startAt.slice(0, 10), state: { mode: 'new', startAt } })

@@ -366,6 +366,29 @@ describe('calendar views', () => {
       within(document.querySelector<HTMLElement>(`[data-day="${date}"]`)!)
     const unfixed = (name: RegExp) => within(screen.getByRole('list', { name }))
 
+    it('draws an all-day block lasting several days as one bar across them', async () => {
+      blocksData.listForRange.mockResolvedValue([
+        {
+          ...dentist,
+          id: 'trip',
+          title: 'Trip',
+          start_date: '2026-12-10',
+          end_date: '2026-12-11',
+          start_time: '00:00:00',
+          end_time: '23:59:00',
+        },
+      ])
+      await open()
+
+      const bar = within(await screen.findByRole('list', { name: 'All day' })).getAllByText('Trip')
+      expect(bar).toHaveLength(1)
+      expect(bar[0]!.closest('li')).toHaveStyle({ gridColumn: '4 / 6' })
+      // Not also under the day headings
+      for (const list of screen.getAllByRole('list', { name: /No Fixed Schedule on/ })) {
+        expect(within(list).queryByText('Trip')).toBeNull()
+      }
+    })
+
     it('shows the seven days of the week, from Monday', async () => {
       await open()
 

@@ -1,5 +1,6 @@
 import { addDays, longDay } from '@/calendar/dates'
 import type { Block } from '@/data/blocks'
+import { isAllDay } from './allDay'
 import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
 import { formatTime } from './format'
@@ -74,7 +75,7 @@ export function TimelineView({
                   >
                     {block.start_time && (
                       <span className="text-xs text-muted-foreground">
-                        {formatTime(block.start_time)}
+                        {isAllDay(block) ? 'All day' : formatTime(block.start_time)}
                       </span>
                     )}
                     <span

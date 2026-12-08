@@ -244,6 +244,43 @@ describe('Blocks', () => {
     )
   })
 
+  it('adds an all-day block, which needs no times', async () => {
+    blocksData.create.mockResolvedValue(undefined)
+    await open()
+    const form = await openForm()
+
+    type_('Title', 'Trip', form)
+    type_('Start date', '2026-12-06', form)
+    fireEvent.click(form.getByRole('checkbox', { name: 'All day' }))
+    // The times are not asked for, and the block lasts the whole of its days
+    expect(form.queryByLabelText('Start time')).toBeNull()
+    expect(form.queryByLabelText('End time')).toBeNull()
+    type_('End date', '2026-12-08', form)
+    fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+    await vi.waitFor(() =>
+      expect(blocksData.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          startDate: '2026-12-06',
+          startTime: '00:00',
+          endDate: '2026-12-08',
+          endTime: '23:59',
+        }),
+      ),
+    )
+  })
+
+  it('brings the times back when all day is switched off', async () => {
+    await open()
+    const form = await openForm()
+
+    fireEvent.click(form.getByRole('checkbox', { name: 'All day' }))
+    fireEvent.click(form.getByRole('checkbox', { name: 'All day' }))
+
+    expect(form.getByLabelText('Start time')).toHaveValue('')
+    expect(form.getByLabelText('End time')).toHaveValue('')
+  })
+
   it('asks for the direction only for habits', async () => {
     blocksData.create.mockResolvedValue(undefined)
     await open()

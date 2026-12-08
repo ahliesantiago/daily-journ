@@ -192,6 +192,47 @@ describe('Calendar', () => {
       ).not.toBeInTheDocument()
     })
 
+    it('puts an all-day block in the band at the top of the hours', async () => {
+      const trip = {
+        ...noTimes,
+        id: 'trip',
+        title: 'Trip',
+        start_time: '00:00:00',
+        end_time: '23:59:00',
+      }
+      blocksData.listForDay.mockResolvedValue([trip, noTimes])
+      await open()
+
+      const band = await screen.findByRole('list', { name: 'All day' })
+      expect(within(band).getByText('Trip')).toBeVisible()
+      // A block with a date and no times is not all day, and stays in its own section
+      expect(within(band).queryByText('Water plants')).toBeNull()
+      const section = screen.getByRole('list', { name: 'No Fixed Schedule' })
+      expect(within(section).getByText('Water plants')).toBeVisible()
+      expect(within(section).queryByText('Trip')).toBeNull()
+    })
+
+    it('keeps four or more all-day lines behind a button', async () => {
+      const lasting = ['One', 'Two', 'Three', 'Four'].map((title) => ({
+        ...noTimes,
+        id: title,
+        title,
+        start_time: '00:00:00',
+        end_time: '23:59:00',
+      }))
+      blocksData.listForDay.mockResolvedValue(lasting)
+      await open()
+      const list = await screen.findByRole('list', { name: 'All day' })
+      // Sorted by title, so the last of them waits
+      expect(within(list).queryByText('Two')).not.toBeInTheDocument()
+
+      click('Show 1 more line')
+
+      expect(within(screen.getByRole('list', { name: 'All day' })).getByText('Two')).toBeVisible()
+      click('Show less')
+      expect(within(screen.getByRole('list', { name: 'All day' })).queryByText('Two')).toBeNull()
+    })
+
     it('hides No Fixed Schedule when it has nothing', async () => {
       blocksData.listForDay.mockResolvedValue([block])
       await open()

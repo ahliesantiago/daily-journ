@@ -59,6 +59,27 @@ describe('placementsOnDay', () => {
       expect(on({}, '2026-12-08')).toEqual([])
     })
 
+    it('takes its whole days, with no time, when it is all day', () => {
+      const trip = { start_time: '00:00:00', end_time: '23:59:00', end_date: '2026-12-09' }
+
+      expect(on(trip, '2026-12-06')).toEqual([])
+      expect(on(trip, '2026-12-07')).toEqual(['unfixed 0-1440'])
+      expect(on(trip, '2026-12-09')).toEqual(['unfixed 0-1440'])
+      expect(on(trip, '2026-12-10')).toEqual([])
+    })
+
+    it('has an all-day repeat on each of its days', () => {
+      const weekly = {
+        start_time: '00:00:00',
+        end_time: '23:59:00',
+        recurrence_kind: 'schedule',
+        recurrence_rule: 'FREQ=WEEKLY',
+      }
+
+      expect(on(weekly, '2026-12-14')).toEqual(['unfixed 0-1440'])
+      expect(on(weekly, '2026-12-15')).toEqual([])
+    })
+
     it('is not on any day without a date', () => {
       expect(on({ start_date: null, start_time: '09:00:00' }, '2026-12-07')).toEqual([])
     })
