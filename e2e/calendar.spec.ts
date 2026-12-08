@@ -68,14 +68,18 @@ test('lays out the day in a real browser', async ({ page }, testInfo) => {
   expect(a!.width).toBeCloseTo(b!.width, 0)
   expect(b!.y).toBeGreaterThan(a!.y)
 
-  // No Fixed Schedule sits under the hours, on phones and larger screens
-  const unfixed = await page.getByRole('button', { name: /No Fixed Schedule/ }).boundingBox()
+  // The Unscheduled section sits closed under the hours, on phones and larger screens, and opens on
+  // the day's blocks without a time
+  const unscheduledSection = page.getByRole('button', { name: /^Unscheduled \(/ })
+  await expect(unscheduledSection).toHaveAttribute('aria-expanded', 'false')
+  const unfixed = await unscheduledSection.boundingBox()
   const hours = await page.getByRole('region', { name: 'Hours' }).boundingBox()
   expect(unfixed!.y).toBeGreaterThanOrEqual(hours!.y + hours!.height)
-
-  // Blocks waiting for a day are behind a button, not in a section of their own
-  await expect(page.getByRole('button', { name: /^Blocks \(/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Unscheduled/ })).toHaveCount(0)
+  await unscheduledSection.click()
+  await expect(page.getByRole('tab', { name: /^No Fixed Time/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
 
   await page.screenshot({ path: testInfo.outputPath('calendar.png'), fullPage: true })
 })
@@ -504,7 +508,7 @@ test.describe('weekly view', () => {
   })
 })
 
-test.describe('planning', () => {
+test.describe('planning on the Daily view', () => {
   const rows = [
     row({ id: 'm', title: 'Buy milk', start_date: null, end_date: null }),
     row({
@@ -519,7 +523,10 @@ test.describe('planning', () => {
   test('drags a block from the list onto the day', async ({ page, isMobile }, testInfo) => {
     test.skip(isMobile, 'phones tap to place')
     const saved: NonNullable<FakeData['saved']> = []
-    await signIn(page, `/planning?date=${day}`, { blocks: rows, saved })
+    await signIn(page, `/calendar?date=${day}`, { blocks: rows, saved })
+    // The To Plan tab of the Unscheduled section under the hours has the list
+    await page.getByRole('button', { name: /^Unscheduled \(/ }).click()
+    await page.getByRole('tab', { name: 'To Plan (1)' }).click()
     const item = page.getByRole('list', { name: 'Available blocks' }).getByRole('listitem')
     await expect(item).toContainText('Buy milk')
     await expect(page.getByRole('button', { name: /^Dentist/ })).toBeVisible()
@@ -539,15 +546,13 @@ test.describe('planning', () => {
     })
   })
 
-  test('places a block by tapping it, then a time', async ({ page, isMobile }, testInfo) => {
+  test('places a block by tapping it, then a time', async ({ page }, testInfo) => {
     const saved: NonNullable<FakeData['saved']> = []
-    await signIn(page, `/planning?date=${day}`, { blocks: rows, saved })
-    if (isMobile) {
-      await page.getByRole('button', { name: 'Blocks (1)' }).click()
-      await expect(page.getByRole('dialog', { name: 'Blocks to plan' })).toBeVisible()
-      await page.waitForTimeout(300)
-      await page.screenshot({ path: testInfo.outputPath('sheet.png') })
-    }
+    await signIn(page, `/calendar?date=${day}`, { blocks: rows, saved })
+    await page.getByRole('button', { name: /^Unscheduled \(/ }).click()
+    await page.getByRole('tab', { name: 'To Plan (1)' }).click()
+    await expect(page.getByRole('list', { name: 'Available blocks' })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('blocks-section.png'), fullPage: true })
     await page.getByRole('button', { name: /^Buy milk/ }).click()
     await expect(page.getByRole('status', { name: 'Placing' })).toContainText('Buy milk')
 
@@ -585,13 +590,16 @@ test('keeps the calendar controls on single rows, and gives the hours most of th
   }
   await sameRow(['Daily', 'Weekly', 'Monthly', 'Agenda'])
   await sameRow(['Previous day', 'Next day', 'Today', 'Apply template', 'New block'])
+  // Measured once they are on the screen, which can take a moment while the day loads
+  await expect(page.getByLabel('Go to date')).toBeVisible()
   const date = (await page.getByLabel('Go to date').boundingBox())!
   const previous = await topOf('Previous day')
   expect(Math.abs(date.y - previous.y)).toBeLessThan(4)
 
+  await expect(page.getByRole('region', { name: 'Hours' })).toBeVisible()
   const hours = (await page.getByRole('region', { name: 'Hours' }).boundingBox())!
   expect(hours.height).toBeGreaterThan(page.viewportSize()!.height * 0.5)
-  // The hours end on the screen, even with No Fixed Schedule under them
+  // The hours end on the screen, even with the Unscheduled section under them
   expect(hours.y + hours.height).toBeLessThanOrEqual(page.viewportSize()!.height)
   // The page itself doesn't scroll sideways
   const wide = await page.evaluate(() => document.documentElement.scrollWidth)
@@ -639,8 +647,8 @@ test('puts all calendar navigation in one row on large windows', async ({
     await page.getByRole('button', { name: 'Daily', exact: true }).click()
     await oneRow(['Daily', 'Agenda', 'Previous day', 'Today', 'Apply template', 'New block'])
     const hours = (await page.getByRole('region', { name: 'Hours' }).boundingBox())!
-    // The hours take the window, but for No Fixed Schedule under them
-    const unfixed = (await page.getByRole('button', { name: /No Fixed Schedule/ }).boundingBox())!
+    // The hours take the window, but for the Unscheduled section under them
+    const unfixed = (await page.getByRole('button', { name: /^Unscheduled \(/ }).boundingBox())!
     expect(unfixed.y).toBeGreaterThan(hours.y + hours.height)
     expect(hours.height).toBeGreaterThan(height() * 0.6)
     await fits()
@@ -670,15 +678,23 @@ test('puts all calendar navigation in one row on large windows', async ({
   await page.screenshot({ path: testInfo.outputPath('daily-900.png') })
 })
 
-test('keeps the Planning page within a large window', async ({ page, isMobile }, testInfo) => {
+test('keeps the Daily view with its To Plan list open within a large window', async ({
+  page,
+  isMobile,
+}, testInfo) => {
   test.skip(isMobile, 'phones scroll the page')
-  await signIn(page, `/planning?date=${day}`, { blocks })
+  await signIn(page, `/calendar?date=${day}`, { blocks })
   await expect(page.getByRole('button', { name: /^Dentist/ })).toBeVisible()
+  await page.getByRole('button', { name: /^Unscheduled \(/ }).click()
+  await page.getByRole('tab', { name: /^To Plan \(/ }).click()
+  await expect(page.getByRole('list', { name: 'Available blocks' })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('blocks-open.png') })
+  // The page itself doesn't scroll: the hours do
   const height = await page.evaluate(() => document.documentElement.scrollHeight)
   expect(height).toBeLessThanOrEqual(page.viewportSize()!.height)
+  // With both sections open under them, the hours keep a good part of a short window
   const hours = (await page.getByRole('region', { name: 'Hours' }).boundingBox())!
-  expect(hours.height).toBeGreaterThan(page.viewportSize()!.height * 0.6)
-  await page.screenshot({ path: testInfo.outputPath('planning-wide.png') })
+  expect(hours.height).toBeGreaterThan(page.viewportSize()!.height * 0.4)
 })
 
 test.describe('swiping', () => {

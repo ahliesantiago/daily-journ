@@ -316,7 +316,7 @@ describe('Schedules', () => {
 
     it('points to the Templates page when there are no schedules', async () => {
       schedulesData.schedules.list.mockResolvedValue([])
-      renderApp('/planning?date=2026-12-08')
+      renderApp('/calendar?view=daily&date=2026-12-08')
       await screen.findByTestId('day-grid')
       await vi.waitFor(() =>
         expect(screen.getByRole('button', { name: 'Apply template' })).toBeEnabled(),

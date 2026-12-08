@@ -23,9 +23,6 @@ const StatisticsPage = lazy(async () => ({
 const JournalPage = lazy(async () => ({
   default: (await import('@/journal/JournalPage')).JournalPage,
 }))
-const PlanningPage = lazy(async () => ({
-  default: (await import('@/planning/PlanningPage')).PlanningPage,
-}))
 const SettingsPage = lazy(async () => ({
   default: (await import('@/pages/SettingsPage')).SettingsPage,
 }))
@@ -48,7 +45,6 @@ export function App() {
               <Route path="statistics" element={<StatisticsPage />} />
               <Route path="blocks" element={<BlocksPage />} />
               <Route path="calendar" element={<CalendarPage />} />
-              <Route path="planning" element={<PlanningPage />} />
               <Route path="habits" element={<HabitsPage />} />
               <Route path="templates">
                 <Route index element={<TemplatesPage />} />

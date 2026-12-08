@@ -80,9 +80,17 @@ function screenIs(wide: boolean) {
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 
-async function open() {
-  renderApp(`/planning?date=${day}`)
+/** The Unscheduled section under the hours, and its tabs */
+const unscheduledSection = () => screen.findByRole('button', { name: /^Unscheduled \(/ })
+const waitingTab = () => screen.findByRole('tab', { name: /^To Plan \(/ })
+const unfixedTab = () => screen.findByRole('tab', { name: /^No Fixed Time \(/ })
+
+/** The Daily view, showing the blocks to plan into the day */
+async function open(path = `/calendar?view=daily&date=${day}`) {
+  renderApp(path)
   await screen.findByTestId('day-grid')
+  fireEvent.click(await unscheduledSection())
+  fireEvent.click(await waitingTab())
 }
 
 const list = async () => within(await screen.findByRole('list', { name: 'Available blocks' }))
@@ -102,7 +110,7 @@ function carrying(id: string) {
   }
 }
 
-describe('Planning', () => {
+describe('Planning on the Daily view', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     blocksData.listFloating.mockResolvedValue([])
@@ -241,7 +249,7 @@ describe('Planning', () => {
     )
   })
 
-  it('takes a block dropped on No Fixed Schedule', async () => {
+  it('takes a block dropped on the No Fixed Time tab', async () => {
     await open()
     await list()
 
@@ -322,8 +330,9 @@ describe('Planning', () => {
       },
     ])
     await open()
+    fireEvent.click(await unfixedTab())
 
-    const unfixed = within(await screen.findByRole('list', { name: 'No Fixed Schedule' }))
+    const unfixed = within(await screen.findByRole('list', { name: 'No Fixed Time' }))
     fireEvent.click(unfixed.getByRole('button', { name: /^Drink water/ }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit block' }))
     fireEvent.click(dialog.getByRole('button', { name: 'Remove from this day' }))
@@ -338,26 +347,33 @@ describe('Planning', () => {
     )
   })
 
-  it('keeps the list in a panel on phones, which closes to place a block', async () => {
+  it('keeps the list in a section under the hours on phones, to tap and place', async () => {
     screenIs(false)
     await open()
-    expect(screen.queryByRole('list', { name: 'Available blocks' })).not.toBeInTheDocument()
+    await pick('Buy milk')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Blocks (3)' }))
-    const panel = await screen.findByRole('dialog', { name: 'Blocks to plan' })
-    fireEvent.click(within(panel).getByRole('button', { name: /^Buy milk/ }))
-
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByRole('status', { name: 'Placing' })).toHaveTextContent(
-      'Tap a time to place “Buy milk”',
+      'Pick a time to place “Buy milk”',
     )
+    // Blocks can't be dragged on a touch screen
+    expect((await list()).getAllByRole('listitem')[0]).not.toHaveAttribute('draggable', 'true')
   })
 
-  it('has no Unscheduled section, since the list takes its place', async () => {
-    blocksData.list.mockResolvedValue([milk])
-    await open()
-    await list()
+  it('starts closed under the hours, opens on No Fixed Time, and collapses', async () => {
+    renderApp(`/calendar?view=daily&date=${day}`)
+    await screen.findByTestId('day-grid')
+    const header = await unscheduledSection()
+    expect(header).toHaveAttribute('aria-expanded', 'false')
+    const hours = screen.getByRole('region', { name: 'Hours' })
+    expect(hours.compareDocumentPosition(header) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
-    expect(screen.queryByRole('button', { name: /^Unscheduled/ })).not.toBeInTheDocument()
+    fireEvent.click(header)
+    expect(await unfixedTab()).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(await waitingTab())
+    expect(await list()).toBeTruthy()
+    expect(await unfixedTab()).toHaveAttribute('aria-selected', 'false')
+
+    fireEvent.click(header)
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
   })
 })

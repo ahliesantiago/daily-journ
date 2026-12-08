@@ -7,11 +7,13 @@ import { Button } from '@/components/ui/button'
 import { CompleteButton } from './CompleteButton'
 import type { Placement } from './occurrences'
 
-function Collapsible({
+export function Collapsible({
   title,
   count,
   defaultOpen,
   style,
+  onOpenChange,
+  compact,
   children,
 }: {
   title: string
@@ -19,9 +21,17 @@ function Collapsible({
   defaultOpen: boolean
   /** Where it sits in the page's grid */
   style: CSSProperties
+  /** Told when it is opened or closed */
+  onOpenChange?: (open: boolean) => void
+  /** Less room around the title and the contents */
+  compact?: boolean
   children: ReactNode
 }) {
-  const [open, setOpen] = useState(defaultOpen)
+  const [open, setOpenState] = useState(defaultOpen)
+  const setOpen = (next: boolean) => {
+    setOpenState(next)
+    onOpenChange?.(next)
+  }
   const id = useId()
 
   return (
@@ -32,7 +42,10 @@ function Collapsible({
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen(!open)}
-          className="flex w-full items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-left text-sm font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          className={cn(
+            'flex w-full items-center justify-between gap-2 rounded-xl text-left text-sm font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+            compact ? 'px-3 py-1.5' : 'px-4 py-2.5',
+          )}
         >
           <span>
             {title} <span className="font-normal text-muted-foreground">({count})</span>
@@ -47,7 +60,7 @@ function Collapsible({
         </button>
       </h2>
       {open && (
-        <div id={id} className="border-t p-2">
+        <div id={id} className={cn('border-t', compact ? 'p-1.5' : 'p-2')}>
           {children}
         </div>
       )}
@@ -74,12 +87,12 @@ export interface SideItem {
   count?: () => void
 }
 
-interface Actions {
+export interface Actions {
   onOpen: (item: SideItem) => void
   onToggle: (item: SideItem) => void
 }
 
-function List({
+export function List({
   items,
   label,
   className,

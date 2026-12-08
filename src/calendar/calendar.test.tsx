@@ -103,6 +103,10 @@ async function open(path = `/calendar?date=${monday}`) {
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 
+/** Opens the Unscheduled section under the day's hours, which starts closed */
+const openUnscheduled = async () =>
+  fireEvent.click(await screen.findByRole('button', { name: /^Unscheduled \(/ }))
+
 afterEach(() => {
   vi.useRealTimers()
 })
@@ -182,10 +186,11 @@ describe('Calendar', () => {
       expect(boxOf(screen.getByRole('button', { name: /^Call mum/ }))).toHaveClass('bg-primary/15')
     })
 
-    it('lists blocks with no times under No Fixed Schedule, not on the hours', async () => {
+    it('lists blocks with no times under No Fixed Time, not on the hours', async () => {
       await open()
 
-      const section = await screen.findByRole('list', { name: 'No Fixed Schedule' })
+      await openUnscheduled()
+      const section = await screen.findByRole('list', { name: 'No Fixed Time' })
       expect(within(section).getByText('Water plants')).toBeInTheDocument()
       expect(
         within(screen.getByTestId('day-grid')).queryByText('Water plants'),
@@ -207,7 +212,8 @@ describe('Calendar', () => {
       expect(within(band).getByText('Trip')).toBeVisible()
       // A block with a date and no times is not all day, and stays in its own section
       expect(within(band).queryByText('Water plants')).toBeNull()
-      const section = screen.getByRole('list', { name: 'No Fixed Schedule' })
+      await openUnscheduled()
+      const section = screen.getByRole('list', { name: 'No Fixed Time' })
       expect(within(section).getByText('Water plants')).toBeVisible()
       expect(within(section).queryByText('Trip')).toBeNull()
     })
@@ -233,30 +239,36 @@ describe('Calendar', () => {
       expect(within(screen.getByRole('list', { name: 'All day' })).queryByText('Two')).toBeNull()
     })
 
-    it('hides No Fixed Schedule when it has nothing', async () => {
+    it('says when nothing on the day is without a time', async () => {
       blocksData.listForDay.mockResolvedValue([block])
       await open()
       await screen.findByRole('button', { name: /^Dentist/ })
+      await openUnscheduled()
 
-      expect(screen.queryByText(/No Fixed Schedule/)).not.toBeInTheDocument()
+      expect(screen.getByText('Nothing on this day without a time.')).toBeInTheDocument()
     })
 
-    it('collapses No Fixed Schedule', async () => {
+    it('keeps the Unscheduled section closed until it is opened, and closes it again', async () => {
       await open()
-      await screen.findByRole('list', { name: 'No Fixed Schedule' })
+      const header = await screen.findByRole('button', { name: /^Unscheduled \(/ })
+      expect(header).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('list', { name: 'No Fixed Time' })).not.toBeInTheDocument()
 
-      click('No Fixed Schedule (1)')
+      fireEvent.click(header)
+      expect(await screen.findByRole('list', { name: 'No Fixed Time' })).toBeInTheDocument()
+      fireEvent.click(header)
 
-      expect(screen.queryByRole('list', { name: 'No Fixed Schedule' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('list', { name: 'No Fixed Time' })).not.toBeInTheDocument()
     })
 
-    it('lists blocks waiting for a day under the Blocks button', async () => {
+    it('lists blocks waiting for a day in the To Plan tab', async () => {
       blocksData.listPlannable.mockResolvedValue([undated])
       blocksData.listAdded.mockResolvedValue([])
       await open()
       expect(screen.queryByText('Buy milk')).not.toBeInTheDocument()
 
-      fireEvent.click(await screen.findByRole('button', { name: /^Blocks \(1\)/ }))
+      await openUnscheduled()
+      fireEvent.click(await screen.findByRole('tab', { name: /^To Plan \(1\)/ }))
 
       const list = within(await screen.findByRole('list', { name: 'Available blocks' }))
       expect(list.getByText('Buy milk')).toBeInTheDocument()
@@ -268,11 +280,12 @@ describe('Calendar', () => {
       blocksData.listSubBlocks.mockResolvedValue([])
       blocksData.patch.mockResolvedValue(undefined)
       await open()
-      fireEvent.click(await screen.findByRole('button', { name: /^Blocks \(1\)/ }))
+      await openUnscheduled()
+      fireEvent.click(await screen.findByRole('tab', { name: /^To Plan \(1\)/ }))
       fireEvent.click(await screen.findByRole('button', { name: /^Buy milk/ }))
 
       expect(await screen.findByRole('status', { name: 'Placing' })).toHaveTextContent('Buy milk')
-      // While it waits, No Fixed Schedule takes it too
+      // While it waits, it can go on the day without a time too
       click('Place here, without a time')
 
       await vi.waitFor(() =>
@@ -400,9 +413,10 @@ describe('Calendar', () => {
       blocksData.saveOccurrence.mockResolvedValue(undefined)
     })
 
-    it('counts and ticks a daily one under No Fixed Schedule', async () => {
+    it('counts and ticks a daily one under No Fixed Time', async () => {
       await open()
-      const list = within(await screen.findByRole('list', { name: 'No Fixed Schedule' }))
+      await openUnscheduled()
+      const list = within(await screen.findByRole('list', { name: 'No Fixed Time' }))
       expect(await list.findByText('3/8')).toBeInTheDocument()
 
       fireEvent.click(list.getByRole('button', { name: 'Add 1 to “Drink water”' }))
@@ -418,11 +432,12 @@ describe('Calendar', () => {
       )
     })
 
-    it('counts or ticks the others in the Blocks list', async () => {
+    it('counts or ticks the others in the To Plan tab', async () => {
       blocksData.listPlannable.mockResolvedValue([run, tidy])
       blocksData.listAdded.mockResolvedValue([])
       await open()
-      fireEvent.click(await screen.findByRole('button', { name: /^Blocks \(2\)/ }))
+      await openUnscheduled()
+      fireEvent.click(await screen.findByRole('tab', { name: /^To Plan \(2\)/ }))
       const list = within(await screen.findByRole('list', { name: 'Available blocks' }))
 
       // A weekly count completes itself, so it has no check mark
@@ -455,7 +470,8 @@ describe('Calendar', () => {
       await open()
 
       expect(await screen.findByRole('button', { name: /^Run/ })).toBeInTheDocument()
-      fireEvent.click(await screen.findByRole('button', { name: /^Blocks \(2\)/ }))
+      await openUnscheduled()
+      fireEvent.click(await screen.findByRole('tab', { name: /^To Plan \(2\)/ }))
       const list = within(await screen.findByRole('list', { name: 'Available blocks' }))
       expect(list.getByText(/Already on this day/)).toBeInTheDocument()
       expect(await list.findByRole('button', { name: 'Add 1 to “Run”' })).toBeInTheDocument()
@@ -595,7 +611,8 @@ describe('Calendar', () => {
 
     it('opens blocks from the side lists', async () => {
       await open()
-      const list = await screen.findByRole('list', { name: 'No Fixed Schedule' })
+      await openUnscheduled()
+      const list = await screen.findByRole('list', { name: 'No Fixed Time' })
 
       fireEvent.click(within(list).getByRole('button', { name: 'Water plants' }))
 
@@ -783,6 +800,7 @@ describe('Calendar', () => {
 
     it('completes blocks in the side lists', async () => {
       await open()
+      await openUnscheduled()
 
       fireEvent.click(await screen.findByRole('button', { name: 'Complete “Water plants”' }))
 
@@ -1373,7 +1391,8 @@ describe('Calendar', () => {
       blocksData.listForDay.mockResolvedValue([{ ...party, start_time: null, end_time: null }])
       await open()
 
-      await screen.findByRole('list', { name: 'No Fixed Schedule' })
+      await openUnscheduled()
+      await screen.findByRole('list', { name: 'No Fixed Time' })
       expect(screen.queryByRole('button', { name: 'Complete “Party”' })).not.toBeInTheDocument()
     })
 

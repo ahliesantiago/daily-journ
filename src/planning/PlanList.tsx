@@ -47,6 +47,7 @@ export function PlanList({
   onPick,
   onAddTicked,
   actions,
+  listClassName,
 }: {
   offers: Offer[]
   lists: TemplateLists | undefined
@@ -61,6 +62,8 @@ export function PlanList({
   onAddTicked: () => void
   /** Counting or ticking a block on the day, for habits that have no set days */
   actions?: (block: Block) => RowActions | undefined
+  /** Limits how tall the list of rows gets */
+  listClassName?: string
 }) {
   const id = useId()
   const [search, setSearch] = useState('')
@@ -74,7 +77,8 @@ export function PlanList({
   const chosen = offers.filter(({ block }) => ticked.includes(block.id)).length
 
   return (
-    <div className="flex min-h-0 flex-col gap-3">
+    <div className="flex min-h-0 flex-col gap-2">
+      {/* One row of controls, so the list takes little height under the hours */}
       <div className="flex gap-2">
         <Input
           aria-label="Search blocks"
@@ -99,16 +103,19 @@ export function PlanList({
             </option>
           ))}
         </select>
+        <Button className="shrink-0" disabled={chosen === 0} onClick={onAddTicked}>
+          Add to day{chosen > 0 && ` (${chosen})`}
+        </Button>
       </div>
-      <Button disabled={chosen === 0} onClick={onAddTicked}>
-        Add to day{chosen > 0 && ` (${chosen})`}
-      </Button>
       {shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {offers.length === 0 ? 'Nothing waiting to be planned.' : 'No blocks match.'}
         </p>
       ) : (
-        <ul aria-label="Available blocks" className="flex min-h-0 flex-col gap-1.5 overflow-y-auto">
+        <ul
+          aria-label="Available blocks"
+          className={cn('flex min-h-0 flex-col gap-1.5 overflow-y-auto', listClassName)}
+        >
           {shown.map((offer) => {
             const { block } = offer
             const category = lists?.categories.find((item) => block.category_ids.includes(item.id))
@@ -138,6 +145,11 @@ export function PlanList({
                 <button
                   type="button"
                   aria-pressed={placingId === block.id}
+                  title={
+                    draggable
+                      ? 'Drag onto the day, or click and then click a time'
+                      : 'Tap, then tap a time on the day'
+                  }
                   onClick={() => onPick(offer)}
                   className="min-w-0 flex-1 rounded-md py-2 pr-3 pl-1 text-left focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
                 >
@@ -170,11 +182,6 @@ export function PlanList({
           })}
         </ul>
       )}
-      <p className="text-xs text-muted-foreground">
-        {draggable
-          ? 'Drag a block onto the day, or click it and then click a time.'
-          : 'Tap a block, then tap a time on the day.'}
-      </p>
     </div>
   )
 }

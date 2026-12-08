@@ -36,7 +36,6 @@ describe('App', () => {
     expect(linkNames('Sidebar')).toEqual([
       'Dashboard',
       'Calendar',
-      'Planning',
       'Blocks',
       'Habits',
       'Templates',
@@ -54,7 +53,6 @@ describe('App', () => {
     expect(linkNames('Menu')).toEqual([
       'Dashboard',
       'Calendar',
-      'Planning',
       'Blocks',
       'Habits',
       'Templates',

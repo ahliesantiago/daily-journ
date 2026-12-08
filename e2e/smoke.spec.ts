@@ -35,16 +35,16 @@ test('changes page from the menu on phones', async ({ page, isMobile }) => {
   await expect(page.getByRole('navigation', { name: 'Menu' })).toHaveCount(0)
 })
 
-test('reaches Planning from the Dashboard grid on phones', async ({ page, isMobile }) => {
+test('reaches the Calendar from the Dashboard grid on phones', async ({ page, isMobile }) => {
   await signIn(page)
 
   const grid = page.getByRole('navigation', { name: 'All pages' })
   // Larger screens have the sidebar instead
   await expect(grid).toBeVisible({ visible: isMobile })
   if (!isMobile) return
-  await grid.getByRole('link', { name: 'Planning' }).click()
+  await grid.getByRole('link', { name: 'Calendar' }).click()
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Planning' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Calendar' })).toBeVisible()
 })
 
 test('stays signed in and keeps dark mode after a reload', async ({ page }) => {
