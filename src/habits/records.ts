@@ -15,19 +15,27 @@ export const countsRecords = (block: Block) =>
   (block.recurrence_kind === 'general' ||
     (block.recurrence_kind === 'per_period' && block.period !== 'day'))
 
-/** How many times a habit was done between two days */
-export function doneBetween(block: Block, first: string, last: string) {
-  return (block.occurrences ?? []).filter((row) => {
-    const day = row.moved_to ?? row.occurs_on
-    return !row.removed && row.status === 'completed' && day >= first && day <= last
-  }).length
+/** The days of the times a habit was done between two days, one for each time */
+function daysDone(block: Block, first: string, last: string) {
+  return (block.occurrences ?? [])
+    .filter((row) => !row.removed && row.status === 'completed')
+    .map((row) => row.moved_to ?? row.occurs_on)
+    .filter((day) => day >= first && day <= last)
 }
 
-/** How many times in the period a day is in, or on the day for a habit without one */
+/** How many times a habit was done between two days */
+export const doneBetween = (block: Block, first: string, last: string) =>
+  daysDone(block, first, last).length
+
+/**
+ * How many times in the period a day is in, or on the day for a habit without one. Unless
+ * the habit counts every time, a day it was done more than once counts once
+ */
 export function timesDone(block: Block, day: string, weekStartsOn: WeekStart) {
   const period = block.recurrence_kind === 'per_period' ? (block.period as 'week' | 'month') : 'day'
   const { first, last } = periodRange(period, day, weekStartsOn)
-  return doneBetween(block, first, last)
+  const days = daysDone(block, first, last)
+  return block.counts_by === 'instance' ? days.length : new Set(days).size
 }
 
 /**

@@ -44,6 +44,7 @@ export function recurrenceOf(block: Block): BlockInput['recurrence'] {
         kind: 'per_period',
         times: block.times_per_period!,
         period: block.period as 'day' | 'week' | 'month',
+        countsBy: block.counts_by as 'day' | 'instance',
       }
     case 'general':
       return { kind: 'general', frequencyId: block.frequency_id }

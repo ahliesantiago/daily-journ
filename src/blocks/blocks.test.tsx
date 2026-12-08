@@ -690,7 +690,34 @@ describe('Blocks', () => {
       type_('Times', '8', form)
       add(form)
 
-      await saved({ recurrence: { kind: 'per_period', times: 8, period: 'day' } })
+      await saved({ recurrence: { kind: 'per_period', times: 8, period: 'day', countsBy: 'day' } })
+    })
+
+    it('asks how a habit done twice in a day counts toward its week', async () => {
+      const form = await openRepeat('Run')
+
+      type_('Type', 'habits', form)
+      type_('Repeats', 'per_period', form)
+      type_('Times', '3', form)
+      // A count for each day needs no asking
+      expect(form.queryByLabelText('Done more than once in a day')).not.toBeInTheDocument()
+      type_('Per', 'week', form)
+      expect(form.getByLabelText('Done more than once in a day')).toHaveValue('day')
+      type_('Done more than once in a day', 'instance', form)
+      add(form)
+
+      await saved({
+        recurrence: { kind: 'per_period', times: 3, period: 'week', countsBy: 'instance' },
+      })
+    })
+
+    it('doesn’t ask for blocks other than habits', async () => {
+      const form = await openRepeat('Water plants')
+
+      type_('Repeats', 'per_period', form)
+      type_('Per', 'week', form)
+
+      expect(form.queryByLabelText('Done more than once in a day')).not.toBeInTheDocument()
     })
 
     it('repeats with a general frequency', async () => {

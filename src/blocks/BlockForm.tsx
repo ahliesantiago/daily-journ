@@ -234,7 +234,12 @@ export function BlockForm({
           monthDay: resolveMonthDay(recurrence, startDate),
         }
       case 'per_period':
-        return { kind: 'per_period', times: toNumber(recurrence.times), period: recurrence.period }
+        return {
+          kind: 'per_period',
+          times: toNumber(recurrence.times),
+          period: recurrence.period,
+          countsBy: recurrence.countsBy,
+        }
       case 'general':
         return { kind: 'general', frequencyId: recurrence.frequencyId || (isHabit ? null : '') }
       default:
@@ -425,6 +430,7 @@ export function BlockForm({
       ) : (
         <RecurrenceFields
           habit={reused}
+          asksCounting={isHabit && habitDirection === 'positive' && completion.kind === 'simple'}
           draft={shownRecurrence}
           onChange={setRecurrence}
           startDate={startDate}

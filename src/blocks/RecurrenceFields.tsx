@@ -12,6 +12,7 @@ import {
   units,
   weekdayNames,
   weekdays,
+  type Counting,
   type Period,
   type RecurrenceDraft,
   type RecurrenceKind,
@@ -40,9 +41,12 @@ export function RecurrenceFields({
   startDate,
   frequencies,
   habit,
+  asksCounting,
 }: {
   /** A habit is used again and again, so it is never one-time, and needs no frequency */
   habit?: boolean
+  /** Whether it is counted in times, so that doing it twice in a day may count twice */
+  asksCounting?: boolean
   draft: RecurrenceDraft
   onChange: (draft: RecurrenceDraft) => void
   /** The block's start date, as YYYY-MM-DD, or empty */
@@ -179,6 +183,21 @@ export function RecurrenceFields({
               ))}
             </select>
           </Field>
+          {asksCounting && draft.period !== 'day' && (
+            <div className="col-span-2">
+              <Field label="Done more than once in a day" htmlFor={`${id}-counts-by`}>
+                <select
+                  id={`${id}-counts-by`}
+                  value={draft.countsBy}
+                  onChange={(event) => set({ countsBy: event.target.value as Counting })}
+                  className={selectClass}
+                >
+                  <option value="day">Count it once</option>
+                  <option value="instance">Count every time</option>
+                </select>
+              </Field>
+            </div>
+          )}
         </div>
       )}
 

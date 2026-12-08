@@ -163,6 +163,16 @@ describe('habits of a day', () => {
     expect(stands({ ...weekly, ...done('2026-12-01') }, [log(day, 5)]).amount).toBe(0)
   })
 
+  it('count a day done twice once toward the week, unless every time counts', () => {
+    const twiceMonday = done('2026-12-07', '2026-12-07', '2026-12-08')
+
+    expect(stands({ ...weekly, ...twiceMonday }).amount).toBe(2)
+    expect(stands({ ...weekly, ...twiceMonday, counts_by: 'instance' })).toMatchObject({
+      amount: 3,
+      done: true,
+    })
+  })
+
   it('without a set schedule are done on the days they have a record', () => {
     const general = { recurrence_kind: 'general' }
 

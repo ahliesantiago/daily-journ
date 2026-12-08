@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lastDayOfMonth, periods, units, weekdays } from './recurrence'
+import { countings, lastDayOfMonth, periods, units, weekdays } from './recurrence'
 
 const empty = z.literal('').transform(() => null)
 /** Leaving a field empty is fine. It becomes null */
@@ -35,6 +35,8 @@ const recurrenceSchema = z.discriminatedUnion('kind', [
       .min(1, 'Use at least 1 time')
       .max(100, 'Use 100 times or fewer'),
     period: z.enum(periods),
+    /** Over a week or month: once for each day it was done, or every time it was done */
+    countsBy: z.enum(countings),
   }),
   z.object({
     kind: z.literal('general'),

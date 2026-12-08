@@ -195,6 +195,7 @@ export type Database = {
         Row: {
           ask_rating: boolean
           completion_kind: string
+          counts_by: string
           created_at: string
           description: string
           end_date: string | null
@@ -235,6 +236,7 @@ export type Database = {
         Insert: {
           ask_rating?: boolean
           completion_kind?: string
+          counts_by?: string
           created_at?: string
           description?: string
           end_date?: string | null
@@ -274,6 +276,7 @@ export type Database = {
         Update: {
           ask_rating?: boolean
           completion_kind?: string
+          counts_by?: string
           created_at?: string
           description?: string
           end_date?: string | null

@@ -166,6 +166,7 @@ function recurrenceColumns({ recurrence, repeatUntil }: BlockInput) {
         : null,
     times_per_period: recurrence.kind === 'per_period' ? recurrence.times : null,
     period: recurrence.kind === 'per_period' ? recurrence.period : null,
+    counts_by: recurrence.kind === 'per_period' ? recurrence.countsBy : 'day',
     frequency_id: recurrence.kind === 'general' ? recurrence.frequencyId : null,
     repeat_until: recurrence.kind === 'none' ? null : repeatUntil,
   }

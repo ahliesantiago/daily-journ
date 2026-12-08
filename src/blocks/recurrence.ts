@@ -6,6 +6,10 @@ export type Unit = (typeof units)[number]
 export const periods = ['day', 'week', 'month'] as const
 export type Period = (typeof periods)[number]
 
+/** How a habit done several times in one day counts toward a week or month */
+export const countings = ['day', 'instance'] as const
+export type Counting = (typeof countings)[number]
+
 /** Monday first, using the codes of the iCalendar standard */
 export const weekdays = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const
 export type Weekday = (typeof weekdays)[number]
@@ -79,6 +83,7 @@ export interface RecurrenceDraft {
   monthDay: number | null
   times: string
   period: Period
+  countsBy: Counting
   frequencyId: string
   /** The last day it repeats, or empty */
   until: string
@@ -92,7 +97,8 @@ type RecurrenceColumns = Pick<
   | 'period'
   | 'frequency_id'
   | 'repeat_until'
->
+> &
+  Partial<Pick<Block, 'counts_by'>>
 
 export function draftFrom(block?: RecurrenceColumns): RecurrenceDraft {
   const schedule = parseRule(block?.recurrence_rule ?? null)
@@ -104,6 +110,7 @@ export function draftFrom(block?: RecurrenceColumns): RecurrenceDraft {
     monthDay: schedule?.monthDay ?? null,
     times: String(block?.times_per_period ?? 1),
     period: (block?.period as Period | undefined) ?? 'day',
+    countsBy: (block?.counts_by as Counting | undefined) ?? 'day',
     frequencyId: block?.frequency_id ?? '',
     until: block?.repeat_until ?? '',
   }
