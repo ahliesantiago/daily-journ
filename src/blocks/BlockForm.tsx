@@ -243,6 +243,8 @@ export function BlockForm({
   }
 
   // The names of the default types can't change, so this finds the Habits type reliably
+  // A type that completes by itself, such as events, has no goal and no moment to ask
+  const autoCompletes = lists.types.some((type) => type.id === typeId && type.auto_completes)
   const isHabit = lists.types.some(
     (type) => type.id === typeId && type.is_default && type.name === 'Habits',
   )
@@ -271,7 +273,7 @@ export function BlockForm({
       recurrence: recurrenceValues(),
       repeatUntil: shownRecurrence.kind === 'none' ? '' : recurrence.until,
       completion:
-        completion.kind === 'goal'
+        completion.kind === 'goal' && !autoCompletes
           ? { kind: 'goal', amount: toNumber(completion.amount), unit: completion.unit }
           : { kind: 'simple' },
     }
@@ -429,10 +431,9 @@ export function BlockForm({
           frequencies={lists.frequencies}
         />
       )}
-      <CompletionFields draft={completion} onChange={setCompletion} />
+      {!autoCompletes && <CompletionFields draft={completion} onChange={setCompletion} />}
       <RatingSettings
-        // A type that completes by itself has no moment to ask
-        canAsk={!lists.types.some((t) => t.id === typeId && t.auto_completes)}
+        canAsk={!autoCompletes}
         ask={askRating}
         onAsk={setAskRating}
         scaleId={ratingScaleId}

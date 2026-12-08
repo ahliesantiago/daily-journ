@@ -116,7 +116,7 @@ describe('Blocks', () => {
     templatesData.types.list.mockResolvedValue([
       type('tasks', 'Tasks'),
       type('habits', 'Habits'),
-      type('appointments', 'Appointments'),
+      { ...type('appointments', 'Appointments'), auto_completes: true },
     ])
     templatesData.priorities.list.mockResolvedValue([
       priority('high', 'High', 1),
@@ -279,6 +279,26 @@ describe('Blocks', () => {
 
     expect(form.getByLabelText('Start time')).toHaveValue('')
     expect(form.getByLabelText('End time')).toHaveValue('')
+  })
+
+  it('has no Completion for a type that completes by itself', async () => {
+    blocksData.create.mockResolvedValue(undefined)
+    await open()
+    const form = await openForm()
+    expect(form.getByRole('group', { name: 'Completion' })).toBeInTheDocument()
+    type_('Counts as done when', 'goal', form)
+
+    type_('Type', 'appointments', form)
+    expect(form.queryByRole('group', { name: 'Completion' })).toBeNull()
+    type_('Title', 'Dentist', form)
+    fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+    // Its goal is left behind, since it is never marked done by hand
+    await vi.waitFor(() =>
+      expect(blocksData.create).toHaveBeenCalledWith(
+        expect.objectContaining({ typeId: 'appointments', completion: { kind: 'simple' } }),
+      ),
+    )
   })
 
   it('asks for the direction only for habits', async () => {
