@@ -250,17 +250,37 @@ describe('Calendar', () => {
       expect(screen.queryByRole('list', { name: 'No Fixed Schedule' })).not.toBeInTheDocument()
     })
 
-    it('keeps Unscheduled closed until it is opened', async () => {
+    it('lists blocks waiting for a day under the Blocks button', async () => {
+      blocksData.listPlannable.mockResolvedValue([undated])
+      blocksData.listAdded.mockResolvedValue([])
       await open()
-      await screen.findByRole('button', { name: 'Unscheduled (1)' })
       expect(screen.queryByText('Buy milk')).not.toBeInTheDocument()
 
-      click('Unscheduled (1)')
+      fireEvent.click(await screen.findByRole('button', { name: /^Blocks \(1\)/ }))
 
-      expect(
-        within(screen.getByRole('list', { name: 'Unscheduled' })).getByText('Buy milk'),
-      ).toBeInTheDocument()
-      expect(blocksData.list).toHaveBeenCalledWith('unscheduled')
+      const list = within(await screen.findByRole('list', { name: 'Available blocks' }))
+      expect(list.getByText('Buy milk')).toBeInTheDocument()
+    })
+
+    it('places a block from the list at the time tapped', async () => {
+      blocksData.listPlannable.mockResolvedValue([undated])
+      blocksData.listAdded.mockResolvedValue([])
+      blocksData.listSubBlocks.mockResolvedValue([])
+      blocksData.patch.mockResolvedValue(undefined)
+      await open()
+      fireEvent.click(await screen.findByRole('button', { name: /^Blocks \(1\)/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /^Buy milk/ }))
+
+      expect(await screen.findByRole('status', { name: 'Placing' })).toHaveTextContent('Buy milk')
+      // While it waits, No Fixed Schedule takes it too
+      click('Place here, without a time')
+
+      await vi.waitFor(() =>
+        expect(blocksData.patch).toHaveBeenCalledWith(
+          'b5',
+          expect.objectContaining({ start_date: monday, start_time: null }),
+        ),
+      )
     })
 
     it('marks the current time on today only', async () => {
@@ -398,14 +418,16 @@ describe('Calendar', () => {
       )
     })
 
-    it('lists the others under Unscheduled, to count or tick', async () => {
+    it('counts or ticks the others in the Blocks list', async () => {
+      blocksData.listPlannable.mockResolvedValue([run, tidy])
+      blocksData.listAdded.mockResolvedValue([])
       await open()
-      fireEvent.click(await screen.findByRole('button', { name: 'Unscheduled (2)' }))
-      const list = within(screen.getByRole('list', { name: 'Unscheduled' }))
+      fireEvent.click(await screen.findByRole('button', { name: /^Blocks \(2\)/ }))
+      const list = within(await screen.findByRole('list', { name: 'Available blocks' }))
 
       // A weekly count completes itself, so it has no check mark
       expect(list.queryByRole('button', { name: 'Complete “Run”' })).not.toBeInTheDocument()
-      fireEvent.click(list.getByRole('button', { name: 'Add 1 to “Run”' }))
+      fireEvent.click(await list.findByRole('button', { name: 'Add 1 to “Run”' }))
       await vi.waitFor(() => expect(blocksData.addProgress).toHaveBeenCalledWith('r2', monday, 1))
 
       fireEvent.click(list.getByRole('button', { name: 'Complete “Tidy up”' }))
@@ -414,7 +436,7 @@ describe('Calendar', () => {
       expect(blocksData.patch).not.toHaveBeenCalled()
     })
 
-    it('leaves one out of Unscheduled once it has a place on the day', async () => {
+    it('keeps counting one that already has a place on the day', async () => {
       const planned = {
         ...run,
         occurrences: [
@@ -428,34 +450,15 @@ describe('Calendar', () => {
         ],
       } as unknown as Block
       blocksData.listForDay.mockResolvedValue([water, planned])
+      blocksData.listPlannable.mockResolvedValue([planned, tidy])
+      blocksData.listAdded.mockResolvedValue([])
       await open()
 
       expect(await screen.findByRole('button', { name: /^Run/ })).toBeInTheDocument()
-      fireEvent.click(await screen.findByRole('button', { name: 'Unscheduled (1)' }))
-      const list = within(screen.getByRole('list', { name: 'Unscheduled' }))
-      expect(list.queryByText('Run')).not.toBeInTheDocument()
-      expect(list.getByText('Tidy up')).toBeInTheDocument()
-    })
-
-    it('lists one again when its place on the day was cancelled', async () => {
-      const planned = {
-        ...run,
-        occurrences: [
-          {
-            occurs_on: monday,
-            occurs_at: '10:00:00',
-            added: true,
-            start_time: '10:00:00',
-            status: 'cancelled',
-          },
-        ],
-      } as unknown as Block
-      blocksData.listForDay.mockResolvedValue([water, planned])
-      await open()
-
-      fireEvent.click(await screen.findByRole('button', { name: 'Unscheduled (2)' }))
-      const list = within(screen.getByRole('list', { name: 'Unscheduled' }))
-      expect(list.getByText('Run')).toBeInTheDocument()
+      fireEvent.click(await screen.findByRole('button', { name: /^Blocks \(2\)/ }))
+      const list = within(await screen.findByRole('list', { name: 'Available blocks' }))
+      expect(list.getByText(/Already on this day/)).toBeInTheDocument()
+      expect(await list.findByRole('button', { name: 'Add 1 to “Run”' })).toBeInTheDocument()
     })
   })
 
@@ -1097,38 +1100,6 @@ describe('Calendar', () => {
           ),
         )
       })
-    })
-
-    it('keeps the times of a postponed block when it is edited, and gives it a new date', async () => {
-      blocksData.update.mockResolvedValue(undefined)
-      blocksData.list.mockResolvedValue([
-        { ...undated, start_time: '22:00:00', end_time: '06:00:00', time_zone: 'UTC' },
-      ])
-      await open()
-      fireEvent.click(await screen.findByRole('button', { name: 'Unscheduled (1)' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Buy milk' }))
-      const dialog = within(await screen.findByRole('dialog', { name: 'Edit block' }))
-      // The times stay in their fields, and the block waits for a date
-      expect(dialog.getByLabelText('Start date')).toHaveValue('')
-      expect(dialog.getByLabelText('Start time')).toHaveValue('22:00')
-      expect(dialog.getByText(/No date yet/)).toBeInTheDocument()
-
-      fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
-      await vi.waitFor(() =>
-        expect(blocksData.update).toHaveBeenLastCalledWith(
-          'b5',
-          expect.objectContaining({ startDate: null, startTime: '22:00', endTime: '06:00' }),
-        ),
-      )
-
-      fireEvent.click(await screen.findByRole('button', { name: 'Buy milk' }))
-      const again = within(await screen.findByRole('dialog', { name: 'Edit block' }))
-      fireEvent.change(again.getByLabelText('Start date'), { target: { value: '2026-12-10' } })
-
-      expect(again.getByLabelText('Start time')).toHaveValue('22:00')
-      // The times cross midnight, so it ends the next day
-      expect(again.getByLabelText('End date')).toHaveValue('2026-12-11')
-      expect(again.getByLabelText('End time')).toHaveValue('06:00')
     })
 
     it('shows a problem saving', async () => {

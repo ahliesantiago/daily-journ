@@ -1,10 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ListPlus, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { AlreadyThereDialog } from '@/planning/AlreadyThereDialog'
+import { PlanList, type RowActions } from '@/planning/PlanList'
+import { usePlanner } from '@/planning/usePlanner'
 import { blocks, type Block } from '@/data/blocks'
 import { defaultSettings } from '@/data/settings'
 import { useSettings } from '@/data/useSettings'
@@ -19,7 +23,7 @@ import { DayGrid } from './DayGrid'
 import { isHidden } from './look'
 import { placementsOnDay, type Placement } from './occurrences'
 import { ScopeDialog } from './ScopeDialog'
-import { NoFixedSchedule, Unscheduled, type SideItem } from './SideSections'
+import { NoFixedSchedule, type SideItem } from './SideSections'
 import { useCompletion } from './useCompletion'
 import { useCounting } from './useCounting'
 import { ApplyTemplate } from '@/schedules/ApplyTemplate'
@@ -28,7 +32,7 @@ import { SelectionBar } from './SelectionBar'
 import { useDragging } from './useDragging'
 import { useSelecting } from './useSelecting'
 import { useNow } from './useNow'
-import { placedBlocks, useUnscheduled } from './useUnscheduled'
+import { useUnscheduled } from './useUnscheduled'
 import { ViewHeading } from './ViewHeading'
 
 /** What the Planning page adds to the day */
@@ -84,13 +88,16 @@ export function DailyView({
     look: extras.look,
     parentName: extras.parentName,
     progress: (block) => extras.progress(block, day),
-    placed: placedBlocks(placements),
+    // The Blocks list keeps a habit's buttons while it has a place on the day
+    placed: new Set(),
   })
+  // Away from the Planning page, the day has its own list of blocks to put on it
+  const planner = usePlanner(day, lists, !planning && !overview)
+  const [sheet, setSheet] = useState(false)
+  const target = planning ?? (overview ? undefined : planner.planning)
 
   const shown = (status: string | null) => showHidden || !isHidden(settings, status)
-  const hiddenCount =
-    placements.filter(({ status }) => isHidden(settings, status)).length +
-    (planning ? 0 : unscheduled.hiddenCount)
+  const hiddenCount = placements.filter(({ status }) => isHidden(settings, status)).length
 
   const gridItems = dragging
     .preview(new Map([[day, placements.filter(({ kind }) => kind === 'timed')]]))
@@ -124,6 +131,20 @@ export function DailyView({
   const sideActions = {
     onOpen: ({ block, placement }: SideItem) => setDialog({ mode: 'edit', block, placement }),
     onToggle: ({ block, placement, done }: SideItem) => toggle(block, placement, done),
+  }
+
+  /** The count and tick of a habit with no set days, in the Blocks list */
+  function rowActions(block: Block): RowActions | undefined {
+    if (block.recurrence_kind === 'none') return undefined
+    const item = unscheduled.items.find((other) => other.block.id === block.id)
+    if (!item) return undefined
+    return {
+      count: item.count,
+      toggle: item.completable
+        ? () => (item.toggle ? item.toggle() : toggle(item.block, undefined, item.done))
+        : undefined,
+      done: item.done,
+    }
   }
 
   const bar = {
@@ -213,6 +234,21 @@ export function DailyView({
             lists={lists}
             defaultDuration={settings.defaultDurationMinutes}
           />
+          {!planning && !overview && (
+            // The icon and the count, so the controls stay on one row
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={`Blocks (${planner.available.length})`}
+              title="Blocks to put on the day"
+              disabled={!lists}
+              onClick={() => setSheet(true)}
+              className="gap-1 px-2"
+            >
+              <ListPlus aria-hidden />
+              {planner.available.length}
+            </Button>
+          )}
           <Button
             size="sm"
             className="max-md:size-8 max-md:px-0"
@@ -224,10 +260,32 @@ export function DailyView({
           </Button>
         </div>
       </div>
-      {(dragging.error || completion.error || counting.error || unscheduled.error) && (
+      {(dragging.error ||
+        completion.error ||
+        counting.error ||
+        unscheduled.error ||
+        planner.placing.error) && (
         <p role="alert" className="mb-3 text-sm text-destructive">
-          {dragging.error || completion.error || counting.error || unscheduled.error}
+          {dragging.error ||
+            completion.error ||
+            counting.error ||
+            unscheduled.error ||
+            planner.placing.error}
         </p>
+      )}
+      {planner.picked && !planning && (
+        <div
+          role="status"
+          aria-label="Placing"
+          className="sticky top-2 z-30 mb-3 flex items-center justify-between gap-3 rounded-md border bg-highlight px-3 py-2 text-sm text-highlight-foreground"
+        >
+          <span>
+            Pick a time to place “{planner.picked.block.title}”, or use No Fixed Schedule.
+          </span>
+          <Button variant="outline" size="sm" onClick={planner.cancel}>
+            Cancel
+          </Button>
+        </div>
       )}
       <div
         className={cn(
@@ -240,17 +298,6 @@ export function DailyView({
               : 'calendar-layout',
         )}
       >
-        <NoFixedSchedule
-          items={unfixed}
-          target={
-            planning && {
-              placing: planning.placing,
-              onPlace: () => planning.onPlace(null),
-              onDropBlock: (id) => planning.onDropBlock(id, null),
-            }
-          }
-          {...sideActions}
-        />
         <div
           style={{ gridArea: 'hours' }}
           className={cn('min-h-0 min-w-0', (planning || overview) && 'md:flex-1')}
@@ -279,11 +326,11 @@ export function DailyView({
                 ) : undefined
               }
               onAdd={(startAt) => {
-                if (planning?.placing) planning.onPlace(startAt)
+                if (target?.placing) target.onPlace(startAt)
                 else if (lists) setDialog({ mode: 'new', startAt })
               }}
-              placing={planning?.placing}
-              onDropBlock={planning?.onDropBlock}
+              placing={target?.placing}
+              onDropBlock={target?.onDropBlock}
               onOpen={(placement) => setDialog({ mode: 'edit', block: placement.block, placement })}
               onToggle={(placement) =>
                 toggle(placement.block, placement, placement.status === 'completed')
@@ -301,8 +348,50 @@ export function DailyView({
             />
           )}
         </div>
-        {!planning && <Unscheduled items={unscheduled.items} {...sideActions} />}
+        <NoFixedSchedule
+          items={unfixed}
+          target={
+            // While a block waits to be placed, or on the Planning page, it can go here too
+            target && (planning || target.placing)
+              ? {
+                  placing: target.placing,
+                  onPlace: () => target.onPlace(null),
+                  onDropBlock: (id) => target.onDropBlock(id, null),
+                }
+              : undefined
+          }
+          {...sideActions}
+        />
       </div>
+      <Dialog open={sheet} onOpenChange={setSheet}>
+        {sheet && (
+          <DialogContent
+            title="Blocks to plan"
+            description="Tick blocks to add them to the day, or tap one to place it"
+            className="top-auto max-h-[75dvh] rounded-t-2xl border-t md:top-1/2 md:rounded-2xl"
+          >
+            <PlanList
+              offers={planner.available}
+              lists={lists}
+              progress={planner.progress}
+              draggable={false}
+              placingId={planner.waiting ?? undefined}
+              ticked={planner.ticked}
+              onTick={planner.tick}
+              onPick={(offer) => {
+                planner.pick(offer)
+                setSheet(false)
+              }}
+              onAddTicked={() => {
+                planner.addTicked()
+                setSheet(false)
+              }}
+              actions={rowActions}
+            />
+          </DialogContent>
+        )}
+      </Dialog>
+      <AlreadyThereDialog {...planner.placing.dialog} />
       <BlockDialog
         state={dialog}
         lists={lists}

@@ -1,6 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
 import { ListPlus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
@@ -8,15 +7,11 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { DailyView } from '@/calendar/DailyView'
 import { isDay, toDay } from '@/calendar/dates'
 import { useMediaQuery, wideScreen } from '@/calendar/useMediaQuery'
-import { blocks, type Block } from '@/data/blocks'
-import { defaultSettings } from '@/data/settings'
-import { useSettings } from '@/data/useSettings'
 import { Page } from '@/pages/Page'
 import { planning } from '@/pages/pages'
 import { AlreadyThereDialog } from './AlreadyThereDialog'
-import { offers, periodOf, progressText, type Offer } from './plan'
 import { PlanList } from './PlanList'
-import { usePlacing } from './usePlacing'
+import { usePlanner } from './usePlanner'
 
 /** A day, beside the blocks that can be put on it */
 export function PlanningPage() {
@@ -24,80 +19,26 @@ export function PlanningPage() {
   const date = params.get('date')
   const day = isDay(date) ? date : toDay(new Date())
   const wide = useMediaQuery(wideScreen)
-  const settings = useSettings().data ?? defaultSettings
   const { ready: lists, error: listsError } = useTemplateLists()
-  const placing = usePlacing(settings.defaultDurationMinutes)
-  const [waiting, setWaiting] = useState<string | null>(null)
-  const [ticked, setTicked] = useState<string[]>([])
+  const planner = usePlanner(day, lists)
+  const { available, picked, placing } = planner
   const [sheet, setSheet] = useState(false)
-
-  // The names of the default types can't change, so this finds the Habits type reliably
-  const habits = lists?.types.find((type) => type.is_default && type.name === 'Habits')?.id
-  const plannable = useQuery({
-    queryKey: ['blocks', 'plannable', habits],
-    queryFn: () => blocks.listPlannable(habits),
-    enabled: lists !== undefined,
-  })
-  const onDay = useQuery({
-    queryKey: ['blocks', 'day', day],
-    queryFn: () => blocks.listForDay(day),
-  })
-  // Covers the week and the month, whichever a block counts by
-  const week = periodOf({ period: 'week' } as Block, day, settings.weekStartsOn)
-  const month = periodOf({ period: 'month' } as Block, day, settings.weekStartsOn)
-  const first = week.first < month.first ? week.first : month.first
-  const last = week.last > month.last ? week.last : month.last
-  const added = useQuery({
-    queryKey: ['blocks', 'added', first, last],
-    queryFn: () => blocks.listAdded(first, last),
-  })
-
-  const available = offers(
-    plannable.data ?? [],
-    onDay.data ?? [],
-    day,
-    habits,
-    settings.defaultDurationMinutes,
-  )
-  const picked = available.find((offer) => offer.block.id === waiting)
-
-  useEffect(() => {
-    if (!waiting) return
-    const cancel = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setWaiting(null)
-    }
-    window.addEventListener('keydown', cancel)
-    return () => window.removeEventListener('keydown', cancel)
-  }, [waiting])
-
-  function put(chosen: Offer[], startAt: string | null, usual = false) {
-    setWaiting(null)
-    const time = startAt ? startAt.slice(11, 16) : null
-    if (chosen.length) placing.place(chosen, { day, time, ...(usual ? { usual } : {}) })
-  }
 
   const list = (
     <PlanList
       offers={available}
       lists={lists}
-      progress={(block) => progressText(block, added.data ?? [], day, settings.weekStartsOn)}
+      progress={planner.progress}
       draggable={wide}
-      placingId={waiting ?? undefined}
-      ticked={ticked}
-      onTick={(id) =>
-        setTicked(ticked.includes(id) ? ticked.filter((item) => item !== id) : [...ticked, id])
-      }
+      placingId={planner.waiting ?? undefined}
+      ticked={planner.ticked}
+      onTick={planner.tick}
       onPick={(offer) => {
-        setWaiting(waiting === offer.block.id ? null : offer.block.id)
+        planner.pick(offer)
         setSheet(false)
       }}
       onAddTicked={() => {
-        put(
-          available.filter((offer) => ticked.includes(offer.block.id)),
-          null,
-          true,
-        )
-        setTicked([])
+        planner.addTicked()
         setSheet(false)
       }}
     />
@@ -106,7 +47,7 @@ export function PlanningPage() {
   return (
     <Page page={planning} compact>
       {listsError && <p role="alert">{listsError.message}</p>}
-      {plannable.isError && <p role="alert">{plannable.error.message}</p>}
+      {planner.error && <p role="alert">{planner.error}</p>}
       {placing.error && (
         <p role="alert" className="mb-3 text-sm text-destructive">
           {placing.error}
@@ -122,7 +63,7 @@ export function PlanningPage() {
             {wide ? 'Click' : 'Tap'} a time to place “{picked.block.title}”, or use No Fixed
             Schedule.
           </span>
-          <Button variant="outline" size="sm" onClick={() => setWaiting(null)}>
+          <Button variant="outline" size="sm" onClick={planner.cancel}>
             Cancel
           </Button>
         </div>
@@ -141,15 +82,7 @@ export function PlanningPage() {
             day={day}
             onDayChange={(next) => setParams({ date: next }, { replace: true })}
             lists={lists}
-            planning={{
-              placing: picked !== undefined,
-              onPlace: (startAt) => picked && put([picked], startAt),
-              onDropBlock: (id, startAt) =>
-                put(
-                  available.filter((offer) => offer.block.id === id),
-                  startAt,
-                ),
-            }}
+            planning={planner.planning}
           />
         </div>
       </div>

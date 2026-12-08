@@ -148,40 +148,29 @@
   }
 }
 
-/* The Daily view: "No Fixed Schedule" above the hours on phones, and the sections
-   in a column beside them on larger screens */
+/* The Daily view: the hours, and "No Fixed Schedule" under them */
 .calendar-layout {
   display: grid;
   gap: 0.5rem;
   grid-template-areas:
-    'unfixed'
     'hours'
-    'unscheduled';
+    'unfixed';
 }
 
-/* On phones the sections and the hours share the screen, and the hours take what's left */
+/* On phones the hours and the section under them share the screen, and the hours take what's left */
 @media (max-width: 47.99rem) {
   .calendar-layout {
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
     height: calc(100dvh - 12rem);
     min-height: 28rem;
   }
 }
 
 @media (min-width: 48rem) {
-  /* The hours take the full height. The sections beside them take what they need */
-  .calendar-layout > section,
-  .calendar-layout > [data-testid='unfixed-target'] {
-    align-self: start;
-  }
-
+  /* The hours take the full height, and No Fixed Schedule sits under them */
   .calendar-layout {
     gap: 1rem;
-    grid-template-columns: minmax(0, 1fr) 18rem;
-    grid-template-areas:
-      'hours unfixed'
-      'hours unscheduled';
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 }
 

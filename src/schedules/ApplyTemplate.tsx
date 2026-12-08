@@ -239,12 +239,14 @@ export function ApplyTemplate({
       <Button
         variant="outline"
         size="sm"
-        className="max-md:size-8 max-md:px-0"
+        // Only the icon until the window is wide, to keep the day's controls on one row
+        className="max-2xl:size-8 max-2xl:px-0"
+        title="Apply template"
         disabled={!lists}
         onClick={() => setOpen(true)}
       >
         <LayoutTemplate aria-hidden />
-        <span className="max-md:sr-only">Apply template</span>
+        <span className="max-2xl:sr-only">Apply template</span>
       </Button>
       <Dialog open={open} onOpenChange={(next) => !next && close()}>
         {open && lists && (

@@ -1,8 +1,10 @@
+import { Plus } from 'lucide-react'
 import { useId, useState } from 'react'
 import { describeRecurrence } from '@/blocks/recurrence'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { CompleteButton } from '@/calendar/CompleteButton'
 import type { Block } from '@/data/blocks'
 import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
@@ -24,6 +26,15 @@ function describe(offer: Offer, lists: TemplateLists | undefined, progress: stri
     .join(' · ')
 }
 
+/** What a row can do on the day besides being placed */
+export interface RowActions {
+  /** Adds 1 to its count */
+  count?: () => void
+  /** Ticks it as done on the day, or takes the tick away */
+  toggle?: () => void
+  done: boolean
+}
+
 /** The blocks that can be put on the day: tick several, pick one to place, or drag it */
 export function PlanList({
   offers,
@@ -35,6 +46,7 @@ export function PlanList({
   onTick,
   onPick,
   onAddTicked,
+  actions,
 }: {
   offers: Offer[]
   lists: TemplateLists | undefined
@@ -47,6 +59,8 @@ export function PlanList({
   onTick: (id: string) => void
   onPick: (offer: Offer) => void
   onAddTicked: () => void
+  /** Counting or ticking a block on the day, for habits that have no set days */
+  actions?: (block: Block) => RowActions | undefined
 }) {
   const id = useId()
   const [search, setSearch] = useState('')
@@ -98,6 +112,7 @@ export function PlanList({
           {shown.map((offer) => {
             const { block } = offer
             const category = lists?.categories.find((item) => block.category_ids.includes(item.id))
+            const row = actions?.(block)
             return (
               <li
                 key={block.id}
@@ -131,6 +146,25 @@ export function PlanList({
                     {describe(offer, lists, progress(block))}
                   </span>
                 </button>
+                {row?.count && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Add 1 to “${block.title}”`}
+                    onClick={row.count}
+                    className="h-7 shrink-0 gap-0.5 px-1.5"
+                  >
+                    <Plus aria-hidden />1
+                  </Button>
+                )}
+                {row?.toggle && (
+                  <CompleteButton
+                    title={block.title}
+                    done={row.done}
+                    onToggle={row.toggle}
+                    className="mr-2 shrink-0"
+                  />
+                )}
               </li>
             )
           })}

@@ -1408,6 +1408,29 @@ describe('Blocks', () => {
     expect(row.getByLabelText('Per')).toHaveValue('week')
   })
 
+  it('keeps the times of a postponed block when it is edited, and gives it a new date', async () => {
+    blocksData.update.mockResolvedValue(undefined)
+    blocksData.list.mockResolvedValue([
+      block,
+      { ...unscheduled, start_time: '22:00:00', end_time: '06:00:00', time_zone: 'UTC' },
+    ])
+    await open()
+    await screen.findByText('Buy milk')
+
+    click('Edit Buy milk')
+    const row = within(screen.getByRole('button', { name: 'Save' }).closest('li')!)
+    // The times stay in their fields, and the block waits for a date
+    expect(row.getByLabelText('Start date')).toHaveValue('')
+    expect(row.getByLabelText('Start time')).toHaveValue('22:00')
+    expect(row.getByText(/No date yet/)).toBeInTheDocument()
+    fireEvent.change(row.getByLabelText('Start date'), { target: { value: '2026-12-10' } })
+
+    expect(row.getByLabelText('Start time')).toHaveValue('22:00')
+    // The times cross midnight, so it ends the next day
+    expect(row.getByLabelText('End date')).toHaveValue('2026-12-11')
+    expect(row.getByLabelText('End time')).toHaveValue('06:00')
+  })
+
   it('changes a block', async () => {
     blocksData.update.mockResolvedValue(undefined)
     await open()

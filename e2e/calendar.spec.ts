@@ -54,7 +54,7 @@ const blocks = [
   row({ id: 'd', title: 'Buy milk', start_date: null, end_date: null }),
 ]
 
-test('lays out the day in a real browser', async ({ page, isMobile }, testInfo) => {
+test('lays out the day in a real browser', async ({ page }, testInfo) => {
   await signIn(page, `/calendar?date=${day}`, { blocks })
 
   const dentist = page.getByRole('button', { name: /^Dentist/ })
@@ -68,16 +68,14 @@ test('lays out the day in a real browser', async ({ page, isMobile }, testInfo) 
   expect(a!.width).toBeCloseTo(b!.width, 0)
   expect(b!.y).toBeGreaterThan(a!.y)
 
-  // No Fixed Schedule is above the hours on phones, and beside them on larger screens
+  // No Fixed Schedule sits under the hours, on phones and larger screens
   const unfixed = await page.getByRole('button', { name: /No Fixed Schedule/ }).boundingBox()
   const hours = await page.getByRole('region', { name: 'Hours' }).boundingBox()
-  if (isMobile) expect(unfixed!.y + unfixed!.height).toBeLessThanOrEqual(hours!.y)
-  else expect(unfixed!.x).toBeGreaterThanOrEqual(hours!.x + hours!.width)
+  expect(unfixed!.y).toBeGreaterThanOrEqual(hours!.y + hours!.height)
 
-  // Unscheduled sits under the hours on phones, and in the column on larger screens
-  const unscheduled = await page.getByRole('button', { name: /Unscheduled/ }).boundingBox()
-  if (isMobile) expect(unscheduled!.y).toBeGreaterThanOrEqual(hours!.y + hours!.height)
-  else expect(unscheduled!.x).toBeGreaterThanOrEqual(hours!.x + hours!.width)
+  // Blocks waiting for a day are behind a button, not in a section of their own
+  await expect(page.getByRole('button', { name: /^Blocks \(/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Unscheduled/ })).toHaveCount(0)
 
   await page.screenshot({ path: testInfo.outputPath('calendar.png'), fullPage: true })
 })
@@ -593,7 +591,7 @@ test('keeps the calendar controls on single rows, and gives the hours most of th
 
   const hours = (await page.getByRole('region', { name: 'Hours' }).boundingBox())!
   expect(hours.height).toBeGreaterThan(page.viewportSize()!.height * 0.5)
-  // The hours end on the screen, even with No Fixed Schedule above them
+  // The hours end on the screen, even with No Fixed Schedule under them
   expect(hours.y + hours.height).toBeLessThanOrEqual(page.viewportSize()!.height)
   // The page itself doesn't scroll sideways
   const wide = await page.evaluate(() => document.documentElement.scrollWidth)
@@ -641,7 +639,10 @@ test('puts all calendar navigation in one row on large windows', async ({
     await page.getByRole('button', { name: 'Daily', exact: true }).click()
     await oneRow(['Daily', 'Agenda', 'Previous day', 'Today', 'Apply template', 'New block'])
     const hours = (await page.getByRole('region', { name: 'Hours' }).boundingBox())!
-    expect(hours.height).toBeGreaterThan(height() * 0.85)
+    // The hours take the window, but for No Fixed Schedule under them
+    const unfixed = (await page.getByRole('button', { name: /No Fixed Schedule/ }).boundingBox())!
+    expect(unfixed.y).toBeGreaterThan(hours.y + hours.height)
+    expect(hours.height).toBeGreaterThan(height() * 0.6)
     await fits()
     await page.screenshot({ path: testInfo.outputPath(`daily-${width}.png`) })
 
