@@ -207,6 +207,7 @@ describe('Blocks', () => {
         ratingScaleId: null,
         tagIds: [],
         categoryIds: [],
+        goalIds: [],
         recurrence: { kind: 'none' },
         repeatUntil: null,
         completion: { kind: 'simple' },

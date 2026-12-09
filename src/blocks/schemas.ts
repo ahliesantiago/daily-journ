@@ -79,6 +79,8 @@ export const blockSchema = z
     ratingScaleId: z.string().nullable(),
     tagIds: z.array(z.string()),
     categoryIds: z.array(z.string()),
+    /** The Goals & Projects items it works toward */
+    goalIds: z.array(z.string()),
     recurrence: recurrenceSchema,
     /** The last day a recurring block repeats */
     repeatUntil: optional(date),

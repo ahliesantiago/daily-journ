@@ -1,8 +1,10 @@
+import { useQuery } from '@tanstack/react-query'
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { RatingSettings } from '@/ratings/RatingSettings'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Block } from '@/data/blocks'
+import { goals } from '@/data/goals'
 import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
 import { EditorForm, Field } from '@/templates/fields'
@@ -80,6 +82,7 @@ export function BlockForm({
   defaultDuration,
   submitLabel,
   typeId: startingType,
+  goalIds: startingGoals,
   repeatsWith,
   onceOnly,
   onSave,
@@ -94,6 +97,8 @@ export function BlockForm({
   startFrom?: Block
   /** The type a new block begins as. Without one, the first in the list */
   typeId?: string
+  /** The Goals & Projects items a new block begins linked to */
+  goalIds?: string[]
   /**
    * For a new block: when it starts, as YYYY-MM-DDTHH:mm. The end follows from the default
    * duration. A date alone gives a block with no specific time
@@ -152,6 +157,12 @@ export function BlockForm({
   const [ratingScaleId, setRatingScaleId] = useState(source?.rating_scale_id ?? '')
   const [tagIds, setTagIds] = useState(source?.tag_ids ?? [])
   const [categoryIds, setCategoryIds] = useState(source?.category_ids ?? [])
+  const [goalIds, setGoalIds] = useState(source?.goal_ids ?? startingGoals ?? [])
+  const allGoals = useQuery({ queryKey: ['goals'], queryFn: goals.list })
+  // Active items to choose from, and any finished one it is already linked to
+  const goalChoices = (allGoals.data ?? [])
+    .filter((goal) => goal.status === 'active' || goalIds.includes(goal.id))
+    .map((goal) => ({ id: goal.id, name: goal.title, color: 'gray' }))
 
   /** Puts the end after the start: at the default duration, or as far from it as before */
   function followStart(joined: string, previous: string) {
@@ -275,6 +286,7 @@ export function BlockForm({
       ratingScaleId: ratingScaleId || null,
       tagIds,
       categoryIds,
+      goalIds,
       recurrence: recurrenceValues(),
       repeatUntil: shownRecurrence.kind === 'none' ? '' : recurrence.until,
       completion:
@@ -465,6 +477,12 @@ export function BlockForm({
         items={lists.tags}
         chosen={tagIds}
         onToggle={(value) => setTagIds(toggle(tagIds, value))}
+      />
+      <Chips
+        legend="Goals & Projects"
+        items={goalChoices}
+        chosen={goalIds}
+        onToggle={(value) => setGoalIds(toggle(goalIds, value))}
       />
     </EditorForm>
   )

@@ -33,7 +33,12 @@ const details = [
   'ratingScaleId',
   'tagIds',
   'categoryIds',
+  'goalIds',
 ] as const
+
+/** Details that are lists, compared whatever their order */
+const listed = (key: Detail): key is 'tagIds' | 'categoryIds' | 'goalIds' =>
+  key === 'tagIds' || key === 'categoryIds' || key === 'goalIds'
 type Detail = (typeof details)[number]
 
 const span = (input: BlockInput) =>
@@ -41,8 +46,7 @@ const span = (input: BlockInput) =>
 
 /** What was changed in the form */
 export function changesIn({ before, after }: Edit) {
-  const value = (input: BlockInput, key: Detail) =>
-    key === 'tagIds' || key === 'categoryIds' ? sorted(input[key]) : input[key]
+  const value = (input: BlockInput, key: Detail) => (listed(key) ? sorted(input[key]) : input[key])
   const changed = details.filter((key) => !same(value(before, key), value(after, key)))
   const time =
     before.startTime !== after.startTime ||
@@ -145,10 +149,9 @@ export function dayChanges(placement: Placement, edit: Edit): OccurrenceChanges 
     }
   }
   for (const key of changes.details) {
-    const differs =
-      key === 'tagIds' || key === 'categoryIds'
-        ? !same(sorted(after[key]), sorted(usual[key]))
-        : !same(after[key], usual[key])
+    const differs = listed(key)
+      ? !same(sorted(after[key]), sorted(usual[key]))
+      : !same(after[key], usual[key])
     if (key === 'title') keep({ title: after.title }, differs)
     if (key === 'typeId') keep({ type_id: after.typeId }, differs)
     if (key === 'description') keep({ description: after.description }, differs)
@@ -238,6 +241,10 @@ export async function saveRepeat(
       { on: slot.on, at: slot.at },
       dayChanges(placement, edit),
     )
+    // Links to Goals & Projects are for the whole series, never one day
+    if (changesIn(edit).details.includes('goalIds')) {
+      await blocks.setGoals(series.id, edit.after.goalIds)
+    }
     if (move) for (const child of followers) await apply(followDrag(child, move, 'one'))
     return
   }

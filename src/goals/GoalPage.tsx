@@ -10,15 +10,21 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { toDay } from '@/calendar/dates'
+import { useTemplateLists } from '@/blocks/useTemplateLists'
+import { isDay, toDay } from '@/calendar/dates'
 import { Button } from '@/components/ui/button'
 import type { GoalStatus } from '@/data/goals'
 import { cn } from '@/lib/utils'
 import { Page } from '@/pages/Page'
 import { goals as goalsPage } from '@/pages/pages'
+import type { Preset } from '@/stats/range'
 import { Checklist } from './Checklist'
 import { checklistCount, checklistOf, dueLabel, overdue, subItemsOf } from './goal'
 import { GoalForm, type GoalFormState } from './GoalForm'
+import { GoalProgress } from './GoalProgress'
+import { LinkedBlocks } from './LinkedBlocks'
+import { stepsDone } from './progress'
+import { useGoalProgress } from './useGoalProgress'
 import { useGoals } from './useGoals'
 
 const back = (
@@ -40,8 +46,16 @@ export function GoalPage() {
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState('')
   const today = toDay(new Date())
+  const [preset, setPreset] = useState<Preset>('month')
+  const [asked, setAsked] = useState(today)
+  const anchor = isDay(asked) ? asked : today
+  const { ready: lists } = useTemplateLists()
 
   const goal = data.goals.find((item) => item.id === id)
+  // An item holding others counts their blocks and steps too
+  const family = goal ? [goal.id, ...subItemsOf(data.goals, goal.id).map((sub) => sub.id)] : []
+  const progress = useGoalProgress(family, preset, anchor)
+
   if (!goal) {
     return (
       <Page page={goalsPage} title="Item" above={back}>
@@ -152,7 +166,36 @@ export function GoalPage() {
           )}
         </div>
 
+        <GoalProgress
+          steps={stepsDone(
+            data.checklist.filter((step) => family.includes(step.goal_id)),
+            progress.linked,
+          )}
+          preset={preset}
+          anchor={anchor}
+          range={progress.range}
+          today={today}
+          counted={progress.counted}
+          onRange={(changes) => {
+            if (changes.range) setPreset(changes.range)
+            if (changes.date) setAsked(changes.date)
+          }}
+        />
+        {progress.error && (
+          <p role="alert" className="text-sm text-destructive">
+            {progress.error.message}
+          </p>
+        )}
+
         <Checklist goalId={goal.id} steps={checklistOf(data.checklist, goal.id)} actions={data} />
+
+        <LinkedBlocks
+          goalId={goal.id}
+          goalTitle={goal.title}
+          linked={progress.linked.filter((block) => block.goal_ids?.includes(goal.id))}
+          lists={lists ?? null}
+          today={today}
+        />
 
         {/* One level only, so an item inside another has none of its own */}
         {!parent && (

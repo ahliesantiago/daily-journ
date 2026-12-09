@@ -6,6 +6,7 @@ import { useEffect } from 'react'
 const alsoRefreshes: Record<string, string> = {
   block_tags: 'blocks',
   block_categories: 'blocks',
+  block_goals: 'blocks',
   occurrences: 'blocks',
   schedule_template_items: 'schedule_templates',
 }

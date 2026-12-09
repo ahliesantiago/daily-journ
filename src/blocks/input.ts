@@ -18,6 +18,7 @@ export function inputOf(block: Block): BlockInput {
     ratingScaleId: block.rating_scale_id ?? null,
     tagIds: block.tag_ids,
     categoryIds: block.category_ids,
+    goalIds: block.goal_ids ?? [],
     recurrence: recurrenceOf(block),
     repeatUntil: block.repeat_until,
     completion:

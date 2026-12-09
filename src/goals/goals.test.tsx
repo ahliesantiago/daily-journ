@@ -1,7 +1,16 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays, toDay } from '@/calendar/dates'
-import { account, goalsData, settingsData, testSettings } from '../test/mockData'
+import {
+  account,
+  blocksData,
+  goalsData,
+  relationsData,
+  settingsData,
+  suggestionsData,
+  templatesData,
+  testSettings,
+} from '../test/mockData'
 import { lightDevice, renderApp, session } from '../test/renderApp'
 import { dueLabel } from './goal'
 
@@ -9,6 +18,12 @@ vi.mock('@/data/account', async () => (await import('../test/mockData')).account
 vi.mock('@/data/supabase', async () => (await import('../test/mockData')).database)
 vi.mock('@/data/settings', async () => (await import('../test/mockData')).settingsData)
 vi.mock('@/data/goals', async () => (await import('../test/mockData')).goalsData)
+vi.mock('@/data/templates', async () => (await import('../test/mockData')).templatesData)
+vi.mock('@/data/suggestions', async () => (await import('../test/mockData')).suggestionsData)
+vi.mock('@/data/blocks', async () => {
+  const mocks = await import('../test/mockData')
+  return { blocks: mocks.blocksData, relations: mocks.relationsData }
+})
 
 const today = toDay(new Date())
 const goal = (id: string, title: string, changes: object = {}) => ({
@@ -75,6 +90,28 @@ describe('Goals & Projects', () => {
     checklist.add.mockResolvedValue(undefined)
     checklist.update.mockResolvedValue(undefined)
     checklist.remove.mockResolvedValue(undefined)
+    for (const list of [
+      'tags',
+      'categories',
+      'priorities',
+      'frequencies',
+      'ratingScales',
+    ] as const) {
+      templatesData[list].list.mockResolvedValue([])
+    }
+    templatesData.types.list.mockResolvedValue([
+      { id: 'tasks', name: 'Tasks', description: '', is_default: true },
+      { id: 'habits', name: 'Habits', description: '', is_default: true },
+    ])
+    suggestionsData.listTitles.mockResolvedValue([])
+    suggestionsData.listHidden.mockResolvedValue([])
+    relationsData.list.mockResolvedValue([])
+    blocksData.listForGoals.mockResolvedValue([])
+    blocksData.listProgress.mockResolvedValue([])
+    blocksData.directory.mockResolvedValue([])
+    blocksData.linkGoal.mockResolvedValue(undefined)
+    blocksData.unlinkGoal.mockResolvedValue(undefined)
+    blocksData.create.mockResolvedValue(undefined)
   })
 
   async function openList() {
@@ -194,6 +231,124 @@ describe('Goals & Projects', () => {
       fireEvent.change(screen.getByLabelText('New step'), { target: { value: 'Share it' } })
       click('Add')
       await vi.waitFor(() => expect(checklist.add).toHaveBeenCalledWith('t', 'Share it', 3))
+    })
+
+    describe('with linked blocks', () => {
+      const linked = (id: string, title: string, goalIds: string[], changes: object = {}) => ({
+        id,
+        title,
+        type_id: 'tasks',
+        habit_direction: null,
+        auto_completes: false,
+        start_date: addDays(today, -3),
+        end_date: null,
+        start_time: null,
+        end_time: null,
+        status: null,
+        pane_position: null,
+        recurrence_kind: 'none',
+        recurrence_rule: null,
+        repeat_until: null,
+        completion_kind: 'simple',
+        goal_amount: null,
+        goal_unit: null,
+        times_per_period: null,
+        period: null,
+        frequency_id: null,
+        tag_ids: [],
+        category_ids: [],
+        goal_ids: goalIds,
+        occurrences: [],
+        ...changes,
+      })
+      const course = linked('b1', 'Watch lecture 1', ['t'], { status: 'completed' })
+      const exercise = linked('b2', 'Python exercises', ['p'])
+      const practice = linked('b3', 'Practice', ['t'], {
+        type_id: 'habits',
+        habit_direction: 'positive',
+        start_date: addDays(today, -1),
+        recurrence_kind: 'schedule',
+        recurrence_rule: 'FREQ=DAILY',
+        occurrences: [
+          {
+            occurs_on: addDays(today, -1),
+            occurs_at: '00:00:00',
+            added: false,
+            removed: false,
+            status: 'completed',
+            moved_to: null,
+          },
+        ],
+      })
+
+      beforeEach(() => {
+        blocksData.listForGoals.mockResolvedValue([course, exercise, practice])
+        checklist.list.mockResolvedValue([
+          step('a', 't', 'Pick a course', 0, true),
+          step('x', 'p', 'Install Python', 0),
+        ])
+      })
+
+      it('counts its steps with those of the items inside it', async () => {
+        await openItem()
+
+        // Checklists of both, and the one-time blocks of both. Habits aren't steps
+        expect(await screen.findByText('2 of 4 steps done')).toBeInTheDocument()
+        expect(blocksData.listForGoals).toHaveBeenCalledWith(['t', 'p', 's'])
+        const habits = within(await screen.findByRole('table'))
+        expect(habits.getByRole('rowheader', { name: 'Practice' })).toBeInTheDocument()
+      })
+
+      it('lists only its own linked blocks, and unlinks one', async () => {
+        await openItem()
+        const list = within(
+          await screen.findByRole('list', { name: 'Blocks linked to Learn tech' }),
+        )
+
+        expect(list.getAllByRole('button', { name: /^Unlink/ })).toHaveLength(2)
+        expect(list.queryByText('Python exercises')).not.toBeInTheDocument()
+        fireEvent.click(list.getByRole('button', { name: 'Unlink “Practice”' }))
+
+        await vi.waitFor(() => expect(blocksData.unlinkGoal).toHaveBeenCalledWith('b3', 't'))
+      })
+
+      it('links an existing block found by name', async () => {
+        blocksData.directory.mockResolvedValue([
+          { id: 'b1', title: 'Watch lecture 1', replaced_by: null },
+          { id: 'b9', title: 'Read a Python book', replaced_by: null },
+          { id: 'b8', title: 'Read old', replaced_by: 'b9' },
+          { id: 'b7', title: 'Gardening', replaced_by: null },
+        ])
+        await openItem()
+
+        click('Link existing')
+        const dialog = within(await screen.findByRole('dialog'))
+        fireEvent.change(dialog.getByLabelText('Find a block'), { target: { value: 'read' } })
+        // Already linked ones and older versions of a habit aren't offered
+        const offered = within(await dialog.findByRole('list', { name: 'Blocks to link' }))
+        expect(offered.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+          'Read a Python bookLink',
+        ])
+        fireEvent.click(offered.getByRole('button', { name: 'Link “Read a Python book”' }))
+
+        await vi.waitFor(() => expect(blocksData.linkGoal).toHaveBeenCalledWith('b9', 't'))
+      })
+
+      it('adds a new block already linked to it', async () => {
+        await openItem()
+
+        click('Add a block')
+        const form = within(await screen.findByRole('region', { name: 'Add a block' }))
+        fireEvent.change(form.getByLabelText('Title'), { target: { value: 'Read docs' } })
+        expect(form.getByRole('checkbox', { name: 'Learn tech' })).toBeChecked()
+        fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+        await vi.waitFor(() =>
+          expect(blocksData.create).toHaveBeenCalledWith(
+            expect.objectContaining({ title: 'Read docs', goalIds: ['t'] }),
+          ),
+        )
+      })
     })
 
     it('is marked done, archived and deleted', async () => {

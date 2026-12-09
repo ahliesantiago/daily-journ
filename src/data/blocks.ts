@@ -39,6 +39,8 @@ export type DayOverrides = Partial<
 export interface Block extends BlockRow {
   tag_ids: string[]
   category_ids: string[]
+  /** The Goals & Projects items it works toward. The same on every day of a series */
+  goal_ids?: string[]
   /** Whether its type completes by itself once the schedule has passed, instead of by hand */
   auto_completes?: boolean
   /** For repeating blocks fetched for a day: the days around it that differ from the series */
@@ -194,8 +196,21 @@ function columns(values: BlockInput) {
   }
 }
 
-/** Saves a block's tags and categories. Replaces any it had before */
-async function saveLinks(id: string, { tagIds, categoryIds }: BlockInput) {
+/** Links a block to these Goals & Projects items and no others */
+async function saveGoals(id: string, goalIds: string[]) {
+  unwrap(await db().from('block_goals').delete().eq('block_id', id))
+  if (goalIds.length) {
+    unwrap(
+      await db()
+        .from('block_goals')
+        .insert(goalIds.map((goal_id) => ({ block_id: id, goal_id }))),
+    )
+  }
+}
+
+/** Saves a block's tags, categories and items. Replaces any it had before */
+async function saveLinks(id: string, { tagIds, categoryIds, goalIds }: BlockInput) {
+  await saveGoals(id, goalIds)
   unwrap(await db().from('block_tags').delete().eq('block_id', id))
   unwrap(await db().from('block_categories').delete().eq('block_id', id))
   if (tagIds.length) {
@@ -214,22 +229,26 @@ async function saveLinks(id: string, { tagIds, categoryIds }: BlockInput) {
   }
 }
 
-const withLinks = '*, block_tags(tag_id), block_categories(category_id), type:types(auto_completes)'
+const withLinks =
+  '*, block_tags(tag_id), block_categories(category_id), block_goals(goal_id), type:types(auto_completes)'
 
 function toBlock({
   block_tags,
   block_categories,
+  block_goals,
   type,
   ...block
 }: BlockRow & {
   block_tags: { tag_id: string }[]
   block_categories: { category_id: string }[]
+  block_goals: { goal_id: string }[]
   type: { auto_completes: boolean } | null
 }) {
   return {
     ...block,
     tag_ids: block_tags.map((link) => link.tag_id),
     category_ids: block_categories.map((link) => link.category_id),
+    goal_ids: block_goals.map((link) => link.goal_id),
     // Whether its type completes by itself once the schedule has passed
     auto_completes: Boolean(type?.auto_completes),
   }
@@ -482,6 +501,33 @@ export const blocks = {
         .order('start_date', { ascending: false })
         .limit(limit * 2),
     ).map(toBlock),
+  /** Links a block to these Goals & Projects items and no others, on every day of it */
+  setGoals: saveGoals,
+  /** Links a block to one more item */
+  linkGoal: async (blockId: string, goalId: string) =>
+    unwrap(await db().from('block_goals').insert({ block_id: blockId, goal_id: goalId })),
+  unlinkGoal: async (blockId: string, goalId: string) =>
+    unwrap(await db().from('block_goals').delete().eq('block_id', blockId).eq('goal_id', goalId)),
+  /**
+   * The blocks linked to some items, as they are now: with their saved days, for counting
+   * what was done. Older versions of a habit stay out, as their latest stands for them
+   */
+  listForGoals: async (goalIds: string[]): Promise<Block[]> => {
+    if (goalIds.length === 0) return []
+    const links = unwrapList(
+      await db().from('block_goals').select('block_id').in('goal_id', goalIds),
+    )
+    const ids = [...new Set(links.map((link) => link.block_id))]
+    if (ids.length === 0) return []
+    return unwrapList(
+      await db()
+        .from('blocks')
+        .select(`${withLinks}, occurrences(*)`)
+        .in('id', ids)
+        .is('archived_at', null)
+        .is('replaced_by', null),
+    ).map(toBlock)
+  },
   /** Gives a block these categories and no others */
   setCategories: async (id: string, categoryIds: string[]) => {
     unwrap(await db().from('block_categories').delete().eq('block_id', id))

@@ -30,6 +30,7 @@ const block = (id: string, title: string, priority: string | null) => ({
   goal_unit: null,
   block_tags: [],
   block_categories: [],
+  block_goals: [],
   type: { name: 'Tasks', is_default: true },
   ...stamps,
 })

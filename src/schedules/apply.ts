@@ -141,6 +141,7 @@ export function blockFrom(
     ratingScaleId: null,
     tagIds: existing(entry.tag_ids, lists.tags),
     categoryIds: existing(entry.category_ids, lists.categories),
+    goalIds: [],
     recurrence: habit ? { kind: 'general', frequencyId: null } : { kind: 'none' },
     repeatUntil: null,
     completion: { kind: 'simple' },

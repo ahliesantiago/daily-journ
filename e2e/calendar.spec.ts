@@ -32,6 +32,7 @@ const row = (changes: Record<string, unknown>) => ({
   user_id: 'u',
   block_tags: [],
   block_categories: [],
+  block_goals: [],
   ...changes,
 })
 

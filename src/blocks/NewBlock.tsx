@@ -9,10 +9,13 @@ import type { TemplateLists } from './useTemplateLists'
 export function NewBlock({
   title,
   typeId,
+  goalIds,
   lists,
   onClose,
 }: {
   title: string
+  /** The Goals & Projects items it begins linked to */
+  goalIds?: string[]
   /** The type chosen to begin with */
   typeId?: string
   lists: TemplateLists
@@ -26,6 +29,7 @@ export function NewBlock({
       <h2 className="mb-3 font-medium">New {title}</h2>
       <BlockForm
         typeId={typeId}
+        goalIds={goalIds}
         lists={lists}
         defaultDuration={defaultDuration}
         submitLabel={`Add ${title}`}
