@@ -7,6 +7,7 @@ import {
   Repeat,
   Settings,
   Shapes,
+  Target,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -40,6 +41,12 @@ export const habits: PageInfo = {
   icon: Repeat,
 }
 
+export const goals: PageInfo = {
+  path: '/goals',
+  title: 'Goals & Projects',
+  icon: Target,
+}
+
 export const journal: PageInfo = {
   path: '/journal',
   title: 'Journal',
@@ -65,4 +72,14 @@ export const settings: PageInfo = {
 }
 
 /** In navigation order */
-export const pages = [dashboard, calendar, blocks, habits, templates, journal, statistics, settings]
+export const pages = [
+  dashboard,
+  calendar,
+  blocks,
+  habits,
+  goals,
+  templates,
+  journal,
+  statistics,
+  settings,
+]

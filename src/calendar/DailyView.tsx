@@ -272,7 +272,8 @@ export function DailyView({
           className="sticky top-2 z-30 mb-3 flex items-center justify-between gap-3 rounded-md border bg-highlight px-3 py-2 text-sm text-highlight-foreground"
         >
           <span>
-            Pick a time to place “{planner.picked.block.title}”, or use No Fixed Schedule.
+            Pick a time to place “{planner.picked.block.title}”, or place it without a time under
+            Unscheduled.
           </span>
           <Button variant="outline" size="sm" onClick={planner.cancel}>
             Cancel

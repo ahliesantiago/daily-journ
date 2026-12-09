@@ -155,3 +155,9 @@ export const journalData = {
     remove: vi.fn(),
   },
 }
+
+/** Stands in for `src/data/goals` */
+export const goalsData = {
+  goals: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+  checklist: { list: vi.fn(), add: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}
