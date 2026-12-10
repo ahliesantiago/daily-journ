@@ -8,6 +8,8 @@ import { blocks } from '@/data/blocks'
 import type { Entry, EntryValues } from '@/data/schedules'
 import { EditorForm, Field } from '@/templates/fields'
 import { parse } from '@/templates/helpers'
+import { IconPicker } from '@/templates/IconPicker'
+import { iconChoice, type IconName } from '@/templates/icons'
 import { existingEntrySchema, newEntrySchema } from './schemas'
 
 const selectClass =
@@ -39,6 +41,8 @@ export function EntryForm({
   const [description, setDescription] = useState(entry?.description ?? '')
   const [tagIds, setTagIds] = useState(entry?.tag_ids ?? [])
   const [categoryIds, setCategoryIds] = useState(entry?.category_ids ?? [])
+  // A name this version doesn't know is kept until another is chosen
+  const [icon, setIcon] = useState(entry?.icon ?? '')
   const [startTime, setStartTime] = useState(entry?.start_time?.slice(0, 5) ?? '')
   const [duration, setDuration] = useState(String(entry?.duration_minutes ?? ''))
 
@@ -62,6 +66,7 @@ export function EntryForm({
       description,
       tag_ids: tagIds,
       category_ids: categoryIds,
+      icon,
       ...timing,
     })
   }
@@ -147,6 +152,7 @@ export function EntryForm({
               </select>
             </Field>
           </div>
+          <IconPicker value={iconChoice(icon) ? (icon as IconName) : ''} onChange={setIcon} />
         </>
       )}
       <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">

@@ -31,6 +31,8 @@ export const templateStart = (entries: Entry[]) =>
 export interface Row {
   entry: Entry
   title: string
+  /** The entry's icon, or the icon of the block it adds to */
+  icon: string | null
   /** YYYY-MM-DD. Later than the day applied to when shifted past midnight */
   date: string
   /** HH:MM, or null for "No Fixed Schedule" */
@@ -90,6 +92,7 @@ export function preview({
       {
         entry,
         title: entry.title ?? block!.title,
+        icon: block ? (block.icon ?? null) : (entry.icon ?? null),
         date,
         time: start?.time ?? null,
         length,
@@ -116,7 +119,7 @@ export function sameHabit(row: Row, habits: Block[]) {
 
 /** The block a new entry creates. A habit is one to use again, starting on the day */
 export function blockFrom(
-  { entry, title, date, time, length }: Row,
+  { entry, title, icon, date, time, length }: Row,
   lists: TemplateLists,
   /** Where a block goes when its entry has no category left */
   defaultCategory: string | null = null,
@@ -146,7 +149,7 @@ export function blockFrom(
     ratingScaleId: null,
     tagIds: existing(entry.tag_ids, lists.tags),
     categoryIds: categoriesOf(existing(entry.category_ids, lists.categories)),
-    icon: null,
+    icon,
     goalIds: [],
     recurrence: habit ? { kind: 'general', frequencyId: null } : { kind: 'none' },
     repeatUntil: null,

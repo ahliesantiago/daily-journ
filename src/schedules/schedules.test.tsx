@@ -170,6 +170,9 @@ describe('Schedules', () => {
       type('Title', 'Journal', form)
       type('Start time (optional)', '07:30', form)
       type('Length in minutes (optional)', '15', form)
+      fireEvent.click(form.getByRole('button', { name: 'Icon None' }))
+      const picker = within(await screen.findByRole('dialog', { name: 'Choose icon' }))
+      fireEvent.click(picker.getByRole('button', { name: 'Notebook' }))
       fireEvent.click(form.getByRole('button', { name: 'Add entry' }))
 
       await vi.waitFor(() =>
@@ -180,6 +183,7 @@ describe('Schedules', () => {
           description: '',
           tag_ids: [],
           category_ids: [],
+          icon: 'notebook-pen',
           start_time: '07:30',
           duration_minutes: 15,
         }),

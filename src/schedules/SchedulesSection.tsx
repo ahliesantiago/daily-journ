@@ -16,6 +16,7 @@ import { inOrder } from './apply'
 import { EntryForm } from './EntryForm'
 import { byGroup } from './groups'
 import { templateSchema } from './schemas'
+import { BlockIcon } from '@/blocks/BlockIcon'
 
 function TemplateForm({
   template,
@@ -89,10 +90,8 @@ function Entries({ template }: { template: ScheduleTemplate }) {
       ) : (
         <ul aria-label="Entries" className="flex flex-col gap-2">
           {inOrder(template.entries).map((entry) => {
-            const title =
-              entry.title ??
-              directory.data?.find((block) => block.id === entry.block_id)?.title ??
-              'A repeating block'
+            const linked = directory.data?.find((block) => block.id === entry.block_id)
+            const title = entry.title ?? linked?.title ?? 'A repeating block'
             const details = [
               entry.start_time ? formatTime(entry.start_time) : 'No fixed schedule',
               entry.duration_minutes && `${entry.duration_minutes} minutes`,
@@ -118,7 +117,10 @@ function Entries({ template }: { template: ScheduleTemplate }) {
                   />
                 )}
               >
-                <p className="font-medium">{title}</p>
+                <p className="font-medium">
+                  <BlockIcon name={entry.block_id ? linked?.icon : entry.icon} />
+                  {title}
+                </p>
                 <p className="text-sm text-muted-foreground">{details.join(' · ')}</p>
               </ItemRow>
             )

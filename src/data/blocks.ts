@@ -110,7 +110,7 @@ const lookBack = 62
 /** Enough about any block to name it and to see where it sits among others */
 export type BlockEntry = Pick<
   BlockRow,
-  'id' | 'title' | 'type_id' | 'parent_id' | 'recurrence_kind' | 'status' | 'replaced_by'
+  'id' | 'title' | 'icon' | 'type_id' | 'parent_id' | 'recurrence_kind' | 'status' | 'replaced_by'
 >
 
 /** Two related blocks */
@@ -461,7 +461,7 @@ export const blocks = {
     unwrapList(
       await db()
         .from('blocks')
-        .select('id, title, type_id, parent_id, recurrence_kind, status, replaced_by')
+        .select('id, title, icon, type_id, parent_id, recurrence_kind, status, replaced_by')
         .is('archived_at', null)
         .order('created_at', { ascending: false })
         .limit(familyLimit),

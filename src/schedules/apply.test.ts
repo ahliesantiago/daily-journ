@@ -170,6 +170,25 @@ describe('a schedule', () => {
     expect(blockFrom(emptied!, lists, 'default').categoryIds).toEqual(['default'])
   })
 
+  it('gives a new block its entry’s icon, and shows an added block’s own', () => {
+    const lists = {
+      types: [{ id: 'tasks', name: 'Tasks', is_default: true }],
+      tags: [],
+      categories: [],
+    } as unknown as TemplateLists
+    const gym = block('gym', { recurrence_kind: 'general', icon: 'dumbbell' })
+    const [own, added] = rows({
+      entries: [
+        entry('Journal', { icon: 'notebook-pen', start_time: '07:00:00' }),
+        entry('Gym', { title: null, block_id: 'gym', start_time: '08:00:00' }),
+      ],
+      linked: [gym],
+    })
+
+    expect(blockFrom(own!, lists).icon).toBe('notebook-pen')
+    expect(added).toMatchObject({ title: 'gym', icon: 'dumbbell' })
+  })
+
   it('is grouped by focus, with the ungrouped last and empty groups left out', () => {
     const groups = [
       { id: 'rest', name: 'Rest' },

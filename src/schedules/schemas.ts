@@ -42,5 +42,10 @@ export const newEntrySchema = z.object({
   description: z.string().trim().max(2000, 'Use 2000 characters or fewer'),
   tag_ids: z.array(z.string()),
   category_ids: z.array(z.string()),
+  /** Empty means no icon */
+  icon: z
+    .string()
+    .max(30)
+    .transform((value) => value || null),
   ...timing,
 })

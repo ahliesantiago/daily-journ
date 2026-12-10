@@ -12,6 +12,7 @@ import { blocks } from '@/data/blocks'
 import { focusGroups, schedules, type ScheduleTemplate } from '@/data/schedules'
 import { useSettings } from '@/data/useSettings'
 import { useChange } from '@/templates/helpers'
+import { BlockIcon } from '@/blocks/BlockIcon'
 import { blockFrom, preview, templateStart, type Row, sameHabit } from './apply'
 import { byGroup } from './groups'
 
@@ -181,7 +182,10 @@ function Preview({
                 className="mt-1 size-4 shrink-0"
               />
               <span className="min-w-0">
-                <span className="block font-medium">{row.title}</span>
+                <span className="block font-medium">
+                  <BlockIcon name={row.icon} />
+                  {row.title}
+                </span>
                 <span className="block text-sm text-muted-foreground">
                   {range(row)}
                   {row.date !== day && `, on ${longDay(row.date)}`}

@@ -879,6 +879,7 @@ export type Database = {
           created_at: string
           description: string
           duration_minutes: number | null
+          icon: string | null
           id: string
           priority_id: string | null
           start_time: string | null
@@ -896,6 +897,7 @@ export type Database = {
           created_at?: string
           description?: string
           duration_minutes?: number | null
+          icon?: string | null
           id?: string
           priority_id?: string | null
           start_time?: string | null
@@ -912,6 +914,7 @@ export type Database = {
           created_at?: string
           description?: string
           duration_minutes?: number | null
+          icon?: string | null
           id?: string
           priority_id?: string | null
           start_time?: string | null
