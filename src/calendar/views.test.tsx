@@ -279,7 +279,7 @@ describe('calendar views', () => {
       const first = within(screen.getByRole('region', { name: /December 7, 2026/ }))
       expect(first.getByRole('button', { name: /^Dentist/ })).toHaveTextContent(/9:00.*Tasks/)
       expect(first.getByRole('button', { name: /^Water plants/ })).toHaveTextContent(
-        'No fixed schedule',
+        'No Fixed Schedule',
       )
     })
 

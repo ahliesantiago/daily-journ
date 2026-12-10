@@ -93,7 +93,7 @@ function Entries({ template }: { template: ScheduleTemplate }) {
             const linked = directory.data?.find((block) => block.id === entry.block_id)
             const title = entry.title ?? linked?.title ?? 'A repeating block'
             const details = [
-              entry.start_time ? formatTime(entry.start_time) : 'No fixed schedule',
+              entry.start_time ? formatTime(entry.start_time) : 'No Fixed Schedule',
               entry.duration_minutes && `${entry.duration_minutes} minutes`,
               entry.block_id
                 ? 'Repeating block'

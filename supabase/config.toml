@@ -310,3 +310,7 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # Called before signing in, so there is no token to verify
 [functions.username-login]
 verify_jwt = false
+
+# Called by the scheduled job with a shared secret, or by the app signed in. It checks both itself
+[functions.send-push]
+verify_jwt = false

@@ -37,7 +37,7 @@ export function describeSchedule(
     block.end_date && block.end_date !== block.start_date
       ? `${formatDay(block.start_date)} – ${formatDay(block.end_date)}`
       : formatDay(block.start_date)
-  return `${days} · ${times ?? 'No fixed schedule'}`
+  return `${days} · ${times ?? 'No Fixed Schedule'}`
 }
 
 /** " until Fri 5 Dec" for a block that stops repeating, otherwise empty */

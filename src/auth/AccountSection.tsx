@@ -1,3 +1,4 @@
+import { turnOff } from '@/notifications/push'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { Form } from '@/components/Form'
@@ -134,9 +135,11 @@ export function AccountSection() {
         </Button>
         <Button
           variant="outline"
-          onClick={() => {
+          onClick={async () => {
             clearDrafts()
-            void signOut()
+            // A signed-out device gets no more notifications
+            await turnOff().catch(() => {})
+            await signOut()
           }}
         >
           Sign out

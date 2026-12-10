@@ -17,7 +17,7 @@ import { blockFrom, preview, templateStart, type Row, sameHabit } from './apply'
 import { byGroup } from './groups'
 
 const range = (row: Row) => {
-  if (!row.time) return 'No fixed schedule'
+  if (!row.time) return 'No Fixed Schedule'
   const [hours, minutes] = row.time.split(':').map(Number)
   const start = hours! * 60 + minutes!
   return `${formatMinutes(start)} – ${formatMinutes((start + row.length) % 1440)}`

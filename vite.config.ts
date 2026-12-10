@@ -39,6 +39,8 @@ export default defineConfig({
         // Only the app's own files. Requests to the database always go to the network
         globPatterns: ['**/*.{html,js,css,ico,png,svg,woff2}'],
         cleanupOutdatedCaches: true,
+        // Shows notifications and opens the app when one is tapped
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

@@ -123,6 +123,8 @@ export const testSettings = {
   matrixUrgentDays: 2,
   // The tests' category lists have Health
   defaultCategoryId: 'health',
+  reminderMinutes: 10,
+  snoozeMinutes: 10,
 }
 
 /** Stands in for `src/data/suggestions` */

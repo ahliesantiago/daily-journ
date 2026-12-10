@@ -11,6 +11,7 @@ import { InstallSection } from '@/pwa/InstallSection'
 import { CalendarSection } from '@/settings/CalendarSection'
 import { DashboardSection } from '@/settings/DashboardSection'
 import { MatrixSection } from '@/settings/MatrixSection'
+import { NotificationsSection } from '@/settings/NotificationsSection'
 import { ColorPicker } from '@/theme/ColorPicker'
 import type { ThemeColor, ThemePreference } from '@/theme/theme'
 import { useTheme } from '@/theme/useTheme'
@@ -88,6 +89,7 @@ export function SettingsPage() {
       {savedSettings.isSuccess && <CalendarSection settings={savedSettings.data} />}
       {savedSettings.isSuccess && <DashboardSection settings={savedSettings.data} />}
       {savedSettings.isSuccess && <MatrixSection settings={savedSettings.data} />}
+      {savedSettings.isSuccess && <NotificationsSection settings={savedSettings.data} />}
       <section aria-labelledby="blocks-heading" className="mt-8">
         <h2 id="blocks-heading" className="mb-3 text-lg font-medium">
           Blocks

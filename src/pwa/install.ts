@@ -31,12 +31,12 @@ export function watchInstall() {
   })
 }
 
-function isStandalone() {
+export function isStandalone() {
   const safari = (navigator as Navigator & { standalone?: boolean }).standalone === true
   return safari || window.matchMedia?.('(display-mode: standalone)').matches === true
 }
 
-function isIos() {
+export function isIos() {
   // iPads describe themselves as Macs, but Macs have no touch screen
   return (
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||

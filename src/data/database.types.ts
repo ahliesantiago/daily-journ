@@ -813,6 +813,74 @@ export type Database = {
         }
         Relationships: []
       }
+      push_devices: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          label: string
+          p256dh: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          label?: string
+          p256dh: string
+          user_id?: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          label?: string
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      push_messages: {
+        Row: {
+          body: string
+          created_at: string
+          device_id: string | null
+          id: string
+          send_at: string
+          sent_at: string | null
+          title: string
+          url: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          created_at?: string
+          device_id?: string | null
+          id?: string
+          send_at?: string
+          sent_at?: string | null
+          title: string
+          url?: string
+          user_id?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          device_id?: string | null
+          id?: string
+          send_at?: string
+          sent_at?: string | null
+          title?: string
+          url?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
@@ -1007,7 +1075,9 @@ export type Database = {
           matrix_important_priorities: string[] | null
           matrix_urgent_days: number
           metrics_view: string
+          reminder_minutes: number
           skipped_display: string
+          snooze_minutes: number
           subblocks_collapsed: boolean
           theme_color: string
           updated_at: string
@@ -1026,7 +1096,9 @@ export type Database = {
           matrix_important_priorities?: string[] | null
           matrix_urgent_days?: number
           metrics_view?: string
+          reminder_minutes?: number
           skipped_display?: string
+          snooze_minutes?: number
           subblocks_collapsed?: boolean
           theme_color?: string
           updated_at?: string
@@ -1044,7 +1116,9 @@ export type Database = {
           matrix_important_priorities?: string[] | null
           matrix_urgent_days?: number
           metrics_view?: string
+          reminder_minutes?: number
           skipped_display?: string
+          snooze_minutes?: number
           subblocks_collapsed?: boolean
           theme_color?: string
           updated_at?: string

@@ -31,6 +31,10 @@ export interface Settings {
   matrixUrgentDays: number
   /** The category new blocks start in. It can't be deleted while it is the default */
   defaultCategoryId: string | null
+  /** How many minutes before a timed block starts its reminder comes */
+  reminderMinutes: number
+  /** How long a snoozed reminder waits */
+  snoozeMinutes: number
 }
 
 /** What applies until a setting is changed. The database uses the same values */
@@ -47,6 +51,8 @@ export const defaultSettings: Settings = {
   matrixImportant: null,
   matrixUrgentDays: 2,
   defaultCategoryId: null,
+  reminderMinutes: 10,
+  snoozeMinutes: 10,
 }
 
 export const fallbackDuration = defaultSettings.defaultDurationMinutes
@@ -70,6 +76,8 @@ export async function getSettings(): Promise<Settings> {
     matrixImportant: data.matrix_important_priorities ?? null,
     matrixUrgentDays: data.matrix_urgent_days ?? defaultSettings.matrixUrgentDays,
     defaultCategoryId: data.default_category_id ?? null,
+    reminderMinutes: data.reminder_minutes ?? defaultSettings.reminderMinutes,
+    snoozeMinutes: data.snooze_minutes ?? defaultSettings.snoozeMinutes,
   }
 }
 
@@ -88,6 +96,8 @@ export async function saveSettings(changes: Partial<Settings>) {
     matrix_important_priorities: changes.matrixImportant,
     matrix_urgent_days: changes.matrixUrgentDays,
     default_category_id: changes.defaultCategoryId,
+    reminder_minutes: changes.reminderMinutes,
+    snooze_minutes: changes.snoozeMinutes,
   }
   // Leaves out what wasn't given, so those keep their saved value
   const defined = Object.fromEntries(

@@ -36,5 +36,5 @@ export function blockLook(
 
 export const describeTime = (placement: Placement) =>
   placement.kind === 'unfixed'
-    ? 'No fixed schedule'
+    ? 'No Fixed Schedule'
     : `${formatMinutes(placement.startMinutes)} – ${formatMinutes(placement.endMinutes)}`
