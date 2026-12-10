@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useId, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { saveSettings } from '@/data/settings'
+import { useSettings } from '@/data/useSettings'
 import { categories, tags, type Category, type Tag } from '@/data/templates'
 import { cn } from '@/lib/utils'
 import { colorClass, colorNames, type ColorName } from './colors'
@@ -60,10 +63,13 @@ function ColoredSection<Item extends Tag | Category>({
   table,
   noun,
   api,
+  defaults,
 }: {
   table: 'tags' | 'categories'
   noun: string
   api: Api<Item>
+  /** For categories: the one new blocks start in, and a way to choose another */
+  defaults?: { id: string | null; choose: (id: string) => Promise<unknown> }
 }) {
   const query = useQuery({ queryKey: [table], queryFn: api.list })
   const create = useChange(table, api.create)
@@ -80,33 +86,54 @@ function ColoredSection<Item extends Tag | Category>({
             <p className="text-muted-foreground">Nothing here yet.</p>
           ) : (
             <ul className="flex flex-col gap-2">
-              {items.map((item) => (
-                <ItemRow
-                  key={item.id}
-                  label={item.name}
-                  onRemove={() => remove(item.id)}
-                  edit={(close) => (
-                    <Editor
-                      initial={{ name: item.name, color: item.color as ColorName }}
-                      submitLabel="Save"
-                      onCancel={close}
-                      onSave={async (values) => {
-                        await update(item.id, values)
-                        close()
-                      }}
-                    />
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'inline-block rounded-full px-3 py-0.5 text-sm font-medium',
-                      colorClass(item.color),
+              {items.map((item) => {
+                const isDefault = defaults?.id === item.id
+                return (
+                  <ItemRow
+                    key={item.id}
+                    label={item.name}
+                    // The default can't go until another takes its place
+                    onRemove={isDefault ? undefined : () => remove(item.id)}
+                    extraActions={
+                      defaults && !isDefault ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Make ${item.name} the default`}
+                          onClick={() => void defaults.choose(item.id)}
+                        >
+                          Make default
+                        </Button>
+                      ) : undefined
+                    }
+                    edit={(close) => (
+                      <Editor
+                        initial={{ name: item.name, color: item.color as ColorName }}
+                        submitLabel="Save"
+                        onCancel={close}
+                        onSave={async (values) => {
+                          await update(item.id, values)
+                          close()
+                        }}
+                      />
                     )}
                   >
-                    {item.name}
-                  </span>
-                </ItemRow>
-              ))}
+                    <span
+                      className={cn(
+                        'inline-block rounded-full px-3 py-0.5 text-sm font-medium',
+                        colorClass(item.color),
+                      )}
+                    >
+                      {item.name}
+                    </span>
+                    {isDefault && (
+                      <span className="ml-2 text-xs text-muted-foreground">
+                        Default for new blocks
+                      </span>
+                    )}
+                  </ItemRow>
+                )
+              })}
             </ul>
           )
         }
@@ -132,5 +159,34 @@ export function TagsSection() {
 }
 
 export function CategoriesSection() {
-  return <ColoredSection table="categories" noun="category" api={categories} />
+  const settings = useSettings()
+  const save = useChange('settings', (id: string) => saveSettings({ defaultCategoryId: id }))
+  const [error, setError] = useState('')
+  async function choose(id: string) {
+    setError('')
+    try {
+      await save(id)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Something went wrong')
+    }
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="max-w-2xl text-sm text-muted-foreground">
+        Every block has at least one category. New blocks start in the default one, which can't be
+        deleted until another is made the default.
+      </p>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <ColoredSection
+        table="categories"
+        noun="category"
+        api={categories}
+        defaults={{ id: settings.data?.defaultCategoryId ?? null, choose }}
+      />
+    </div>
+  )
 }

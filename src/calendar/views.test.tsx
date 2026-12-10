@@ -115,7 +115,9 @@ describe('calendar views', () => {
     ])
     templatesData.priorities.list.mockResolvedValue([])
     templatesData.tags.list.mockResolvedValue([])
-    templatesData.categories.list.mockResolvedValue([])
+    templatesData.categories.list.mockResolvedValue([
+      { id: 'health', name: 'Health', color: 'green' },
+    ])
     templatesData.frequencies.list.mockResolvedValue([])
     blocksData.listForRange.mockResolvedValue(all)
     blocksData.listForDay.mockResolvedValue([])

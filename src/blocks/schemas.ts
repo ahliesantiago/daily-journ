@@ -78,7 +78,7 @@ export const blockSchema = z
     /** Null uses the default scale */
     ratingScaleId: z.string().nullable(),
     tagIds: z.array(z.string()),
-    categoryIds: z.array(z.string()),
+    categoryIds: z.array(z.string()).min(1, 'Choose at least one category'),
     /** The Goals & Projects items it works toward */
     goalIds: z.array(z.string()),
     recurrence: recurrenceSchema,

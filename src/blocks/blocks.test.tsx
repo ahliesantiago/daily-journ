@@ -78,7 +78,7 @@ const unscheduled = {
   end_time: null,
   time_zone: null,
   tag_ids: [],
-  category_ids: [],
+  category_ids: ['health'],
 }
 
 async function open() {
@@ -135,7 +135,10 @@ describe('Blocks', () => {
     blocksData.directory.mockResolvedValue([])
     relationsData.list.mockResolvedValue([])
     blocksData.list.mockResolvedValue([block, unscheduled])
-    settingsData.getSettings.mockResolvedValue({ defaultDurationMinutes: 30 })
+    settingsData.getSettings.mockResolvedValue({
+      defaultDurationMinutes: 30,
+      defaultCategoryId: 'health',
+    })
     suggestionsData.listTitles.mockResolvedValue([])
     suggestionsData.listHidden.mockResolvedValue([])
   })
@@ -206,7 +209,7 @@ describe('Blocks', () => {
         askRating: false,
         ratingScaleId: null,
         tagIds: [],
-        categoryIds: [],
+        categoryIds: ['health'],
         goalIds: [],
         recurrence: { kind: 'none' },
         repeatUntil: null,
@@ -216,6 +219,18 @@ describe('Blocks', () => {
     // Closes the form and reloads the list
     await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Add a block' })).toBeNull())
     expect(blocksData.list).toHaveBeenCalledTimes(2)
+  })
+
+  it('needs at least one category', async () => {
+    await open()
+    const form = await openForm()
+
+    type_('Title', 'Water plants', form)
+    fireEvent.click(form.getByRole('checkbox', { name: 'Health' }))
+    fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+    expect(await form.findByText('Choose at least one category')).toBeInTheDocument()
+    expect(blocksData.create).not.toHaveBeenCalled()
   })
 
   it('adds a scheduled block with a priority, tag and category', async () => {
@@ -229,7 +244,8 @@ describe('Blocks', () => {
     type_('Start time', '06:30', form)
     type_('End date', '2026-12-06', form)
     type_('End time', '07:15', form)
-    fireEvent.click(form.getByRole('checkbox', { name: 'Health' }))
+    // A new block starts in the default category
+    expect(form.getByRole('checkbox', { name: 'Health' })).toBeChecked()
     fireEvent.click(form.getByRole('checkbox', { name: 'planning' }))
     fireEvent.click(form.getByRole('button', { name: 'Add block' }))
 
@@ -380,7 +396,10 @@ describe('Blocks', () => {
     })
 
     it('uses the default duration from the settings', async () => {
-      settingsData.getSettings.mockResolvedValue({ defaultDurationMinutes: 45 })
+      settingsData.getSettings.mockResolvedValue({
+        defaultDurationMinutes: 45,
+        defaultCategoryId: 'health',
+      })
       await open()
       const form = await openForm()
       await vi.waitFor(() => expect(settingsData.getSettings).toHaveBeenCalled())

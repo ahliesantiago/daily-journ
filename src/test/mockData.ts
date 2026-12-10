@@ -121,6 +121,8 @@ export const testSettings = {
   groupOrder: {},
   matrixImportant: null,
   matrixUrgentDays: 2,
+  // The tests' category lists have Health
+  defaultCategoryId: 'health',
 }
 
 /** Stands in for `src/data/suggestions` */

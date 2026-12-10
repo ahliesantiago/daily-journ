@@ -994,6 +994,7 @@ export type Database = {
           cancelled_display: string
           completed_display: string
           created_at: string
+          default_category_id: string | null
           default_duration_minutes: number
           group_order: NonNullable<Json>
           id: string
@@ -1012,6 +1013,7 @@ export type Database = {
           cancelled_display?: string
           completed_display?: string
           created_at?: string
+          default_category_id?: string | null
           default_duration_minutes?: number
           group_order?: NonNullable<Json>
           id?: string
@@ -1029,6 +1031,7 @@ export type Database = {
           cancelled_display?: string
           completed_display?: string
           created_at?: string
+          default_category_id?: string | null
           default_duration_minutes?: number
           group_order?: NonNullable<Json>
           id?: string

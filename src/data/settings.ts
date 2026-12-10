@@ -29,6 +29,8 @@ export interface Settings {
   matrixImportant: string[] | null
   /** The matrix counts a block dated within this many days, or earlier, as urgent */
   matrixUrgentDays: number
+  /** The category new blocks start in. It can't be deleted while it is the default */
+  defaultCategoryId: string | null
 }
 
 /** What applies until a setting is changed. The database uses the same values */
@@ -44,6 +46,7 @@ export const defaultSettings: Settings = {
   groupOrder: {},
   matrixImportant: null,
   matrixUrgentDays: 2,
+  defaultCategoryId: null,
 }
 
 export const fallbackDuration = defaultSettings.defaultDurationMinutes
@@ -66,6 +69,7 @@ export async function getSettings(): Promise<Settings> {
     groupOrder: (data.group_order as GroupOrder | null) ?? {},
     matrixImportant: data.matrix_important_priorities ?? null,
     matrixUrgentDays: data.matrix_urgent_days ?? defaultSettings.matrixUrgentDays,
+    defaultCategoryId: data.default_category_id ?? null,
   }
 }
 
@@ -83,6 +87,7 @@ export async function saveSettings(changes: Partial<Settings>) {
     group_order: changes.groupOrder,
     matrix_important_priorities: changes.matrixImportant,
     matrix_urgent_days: changes.matrixUrgentDays,
+    default_category_id: changes.defaultCategoryId,
   }
   // Leaves out what wasn't given, so those keep their saved value
   const defined = Object.fromEntries(

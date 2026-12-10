@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Block } from '@/data/blocks'
 import { goals } from '@/data/goals'
+import { useSettings } from '@/data/useSettings'
 import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
 import { EditorForm, Field } from '@/templates/fields'
@@ -156,7 +157,14 @@ export function BlockForm({
   const [askRating, setAskRating] = useState(Boolean(source?.ask_rating))
   const [ratingScaleId, setRatingScaleId] = useState(source?.rating_scale_id ?? '')
   const [tagIds, setTagIds] = useState(source?.tag_ids ?? [])
-  const [categoryIds, setCategoryIds] = useState(source?.category_ids ?? [])
+  // A new block starts in the default category
+  const defaultCategory = useSettings().data?.defaultCategoryId
+  const [categoryIds, setCategoryIds] = useState(
+    source?.category_ids ??
+      (defaultCategory && lists.categories.some((item) => item.id === defaultCategory)
+        ? [defaultCategory]
+        : []),
+  )
   const [goalIds, setGoalIds] = useState(source?.goal_ids ?? startingGoals ?? [])
   const allGoals = useQuery({ queryKey: ['goals'], queryFn: goals.list })
   // Active items to choose from, and any finished one it is already linked to

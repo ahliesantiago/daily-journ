@@ -9,6 +9,9 @@ export const colors = {
   violet: 'bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-100',
   pink: 'bg-pink-100 text-pink-900 dark:bg-pink-950 dark:text-pink-100',
   gray: 'bg-gray-200 text-gray-900 dark:bg-gray-800 dark:text-gray-100',
+  // Near white, with a thin outline so it shows against white cards
+  light:
+    'bg-white text-gray-900 ring-1 ring-gray-300 ring-inset dark:bg-gray-100 dark:text-gray-900 dark:ring-gray-400',
 } as const
 
 export type ColorName = keyof typeof colors

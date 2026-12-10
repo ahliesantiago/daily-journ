@@ -156,6 +156,20 @@ describe('a schedule', () => {
     })
   })
 
+  it('puts a block in the default category when its entry has none left', () => {
+    const lists = {
+      types: [{ id: 'tasks', name: 'Tasks', is_default: true }],
+      tags: [],
+      categories: [{ id: 'default' }, { id: 'work' }],
+    } as unknown as TemplateLists
+    const [kept, emptied] = rows({
+      entries: [entry('a', { category_ids: ['work'] }), entry('b', { category_ids: ['gone'] })],
+    })
+
+    expect(blockFrom(kept!, lists, 'default').categoryIds).toEqual(['work'])
+    expect(blockFrom(emptied!, lists, 'default').categoryIds).toEqual(['default'])
+  })
+
   it('is grouped by focus, with the ungrouped last and empty groups left out', () => {
     const groups = [
       { id: 'rest', name: 'Rest' },

@@ -1,10 +1,11 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { account, schedulesData, templatesData } from '../test/mockData'
+import { account, schedulesData, settingsData, templatesData, testSettings } from '../test/mockData'
 import { lightDevice, renderApp, session } from '../test/renderApp'
 
 vi.mock('@/data/account', async () => (await import('../test/mockData')).account)
 vi.mock('@/data/supabase', async () => (await import('../test/mockData')).database)
+vi.mock('@/data/settings', async () => (await import('../test/mockData')).settingsData)
 vi.mock('@/data/schedules', async () => (await import('../test/mockData')).schedulesData)
 vi.mock('@/data/templates', async () => (await import('../test/mockData')).templatesData)
 
@@ -60,6 +61,7 @@ describe('Templates', () => {
     account.getProfile.mockResolvedValue({ name: 'Sam', username: 'sam' })
     schedulesData.schedules.list.mockResolvedValue([])
     schedulesData.focusGroups.list.mockResolvedValue([])
+    settingsData.getSettings.mockResolvedValue({ ...testSettings, defaultCategoryId: 'a' })
   })
 
   it('lists the sections, with a link back from each', async () => {
@@ -263,6 +265,45 @@ describe('Templates', () => {
     click('Delete Occasionally')
     click('Confirm delete')
     await vi.waitFor(() => expect(templatesData.frequencies.remove).toHaveBeenCalledWith('f1'))
+  })
+
+  describe('categories', () => {
+    beforeEach(() => {
+      templatesData.categories.list.mockResolvedValue([
+        tag('a', 'Default', 'light'),
+        tag('b', 'Work'),
+      ])
+    })
+
+    it('keeps the default category from being deleted', async () => {
+      await open('/templates/categories')
+      await screen.findByText('Work')
+
+      expect(screen.getByText('Default for new blocks')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Delete Default' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Make Default the default' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Delete Work' })).toBeInTheDocument()
+    })
+
+    it('makes another category the default', async () => {
+      settingsData.saveSettings.mockResolvedValue(undefined)
+      await open('/templates/categories')
+      await screen.findByText('Work')
+
+      click('Make Work the default')
+
+      await vi.waitFor(() =>
+        expect(settingsData.saveSettings).toHaveBeenCalledWith({ defaultCategoryId: 'b' }),
+      )
+    })
+
+    it('offers a light color', async () => {
+      await open('/templates/categories')
+      await screen.findByText('Work')
+
+      const form = within(screen.getByRole('region', { name: 'Add a category' }))
+      expect(form.getByRole('radio', { name: 'Light' })).toBeInTheDocument()
+    })
   })
 
   describe('priorities', () => {

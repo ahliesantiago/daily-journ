@@ -10,6 +10,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { blocks } from '@/data/blocks'
 import { focusGroups, schedules, type ScheduleTemplate } from '@/data/schedules'
+import { useSettings } from '@/data/useSettings'
 import { useChange } from '@/templates/helpers'
 import { blockFrom, preview, templateStart, type Row, sameHabit } from './apply'
 import { byGroup } from './groups'
@@ -94,6 +95,7 @@ function Preview({
   const [choices, setChoices] = useState<Record<string, boolean>>({})
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const defaultCategory = useSettings().data?.defaultCategoryId ?? null
 
   const ids = template.entries.flatMap((entry) => (entry.block_id ? [entry.block_id] : []))
   const linked = useQuery({
@@ -110,7 +112,7 @@ function Preview({
           row.time ? row.length : null,
         )
       } else {
-        const made = blockFrom(row, lists)
+        const made = blockFrom(row, lists, defaultCategory)
         const habit = made.habitDirection
           ? sameHabit(row, await blocks.listByType(made.typeId, row.date))
           : undefined

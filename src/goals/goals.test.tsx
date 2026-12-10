@@ -99,6 +99,9 @@ describe('Goals & Projects', () => {
     ] as const) {
       templatesData[list].list.mockResolvedValue([])
     }
+    templatesData.categories.list.mockResolvedValue([
+      { id: 'health', name: 'Health', color: 'green' },
+    ])
     templatesData.types.list.mockResolvedValue([
       { id: 'tasks', name: 'Tasks', description: '', is_default: true },
       { id: 'habits', name: 'Habits', description: '', is_default: true },

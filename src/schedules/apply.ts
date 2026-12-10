@@ -118,6 +118,8 @@ export function sameHabit(row: Row, habits: Block[]) {
 export function blockFrom(
   { entry, title, date, time, length }: Row,
   lists: TemplateLists,
+  /** Where a block goes when its entry has no category left */
+  defaultCategory: string | null = null,
 ): BlockInput {
   const type = lists.types.find((item) => item.id === entry.type_id)
   const end = time ? split(addMinutes(`${date}T${time}`, length)) : null
@@ -126,6 +128,9 @@ export function blockFrom(
     ids.filter((id) => list.some((item) => item.id === id))
 
   const habit = Boolean(type?.is_default && type.name === 'Habits')
+  // Every block has a category
+  const categoriesOf = (ids: string[]) =>
+    ids.length > 0 || !defaultCategory ? ids : existing([defaultCategory], lists.categories)
 
   return {
     title,
@@ -140,7 +145,7 @@ export function blockFrom(
     askRating: false,
     ratingScaleId: null,
     tagIds: existing(entry.tag_ids, lists.tags),
-    categoryIds: existing(entry.category_ids, lists.categories),
+    categoryIds: categoriesOf(existing(entry.category_ids, lists.categories)),
     goalIds: [],
     recurrence: habit ? { kind: 'general', frequencyId: null } : { kind: 'none' },
     repeatUntil: null,
