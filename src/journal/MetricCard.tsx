@@ -5,7 +5,7 @@ import { metricEntries, type MetricEntry } from '@/data/metrics'
 import type { Metric } from '@/data/templates'
 import { cn } from '@/lib/utils'
 import { useChange } from '@/templates/helpers'
-import { metricIcons, type IconName } from '@/templates/icons'
+import { iconChoice } from '@/templates/icons'
 
 function Choice({
   label,
@@ -53,7 +53,7 @@ export function MetricCard({
   const [noting, setNoting] = useState(Boolean(entry?.note))
   const [error, setError] = useState('')
   // Empty, or a name this version doesn't know, means no icon
-  const look = metricIcons[metric.icon as IconName] as (typeof metricIcons)[IconName] | undefined
+  const look = iconChoice(metric.icon)
   const value = entry ? Number(entry.value) : null
 
   async function attempt(change: () => Promise<unknown>) {

@@ -6,6 +6,7 @@ import { carriesBlock, droppedBlock } from '@/planning/dragData'
 import { Button } from '@/components/ui/button'
 import { CompleteButton } from './CompleteButton'
 import type { Placement } from './occurrences'
+import { BlockIcon } from '@/blocks/BlockIcon'
 
 export function Collapsible({
   title,
@@ -116,6 +117,7 @@ export function List({
             // One line each, with long titles cut short
             className="h-full min-w-0 flex-1 truncate rounded-md px-3 text-left text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
           >
+            <BlockIcon name={item.block.icon} />
             {item.block.title}
             {item.progress && <span className="ml-1.5 opacity-70">{item.progress}</span>}
             {item.parentName && (

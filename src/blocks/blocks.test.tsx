@@ -208,6 +208,7 @@ describe('Blocks', () => {
         description: '',
         askRating: false,
         ratingScaleId: null,
+        icon: null,
         tagIds: [],
         categoryIds: ['health'],
         goalIds: [],
@@ -219,6 +220,30 @@ describe('Blocks', () => {
     // Closes the form and reloads the list
     await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Add a block' })).toBeNull())
     expect(blocksData.list).toHaveBeenCalledTimes(2)
+  })
+
+  it('adds a block with an icon', async () => {
+    blocksData.create.mockResolvedValue(undefined)
+    await open()
+    const form = await openForm()
+
+    type_('Title', 'Gym', form)
+    fireEvent.click(form.getByRole('button', { name: 'Icon None' }))
+    const picker = within(await screen.findByRole('dialog', { name: 'Choose icon' }))
+    fireEvent.click(picker.getByRole('button', { name: 'Dumbbell' }))
+    fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+    await vi.waitFor(() =>
+      expect(blocksData.create).toHaveBeenCalledWith(expect.objectContaining({ icon: 'dumbbell' })),
+    )
+  })
+
+  it('shows a block’s icon beside its title', async () => {
+    blocksData.list.mockResolvedValue([{ ...unscheduled, icon: 'dumbbell' }])
+    await open()
+
+    const title = await screen.findByText(unscheduled.title)
+    expect(title.querySelector('svg.lucide-dumbbell')).not.toBeNull()
   })
 
   it('needs at least one category', async () => {

@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import type { BacklogItem } from './backlog'
 import { CompleteButton } from './CompleteButton'
 import { formatMinutes, parseDay } from './dates'
+import { BlockIcon } from '@/blocks/BlockIcon'
 
 /** When it was, such as "Mon 7 Dec, 10:00" */
 function whenOf({ day, placement }: BacklogItem) {
@@ -56,7 +57,10 @@ export function BacklogList({
               onClick={() => onOpen(item)}
               className="flex h-full min-w-0 flex-1 items-baseline gap-1.5 rounded-md px-3 text-left text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
             >
-              <span className="truncate">{title}</span>
+              <span className="truncate">
+                <BlockIcon name={item.block.icon} />
+                {title}
+              </span>
               <span className="shrink-0 text-xs opacity-70">{whenOf(item)}</span>
             </button>
             <Button

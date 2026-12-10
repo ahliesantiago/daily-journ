@@ -6,6 +6,7 @@ import { colorClass } from '@/templates/colors'
 import { formatTime } from './format'
 import { groupBlocks, type GroupBy } from './grouping'
 import type { TemplateLists } from './useTemplateLists'
+import { BlockIcon } from './BlockIcon'
 
 /** "Today", "Tomorrow", or the day itself */
 function heading(day: string, today: string) {
@@ -84,6 +85,7 @@ export function TimelineView({
                         block.status === 'completed' && 'text-muted-foreground line-through',
                       )}
                     >
+                      <BlockIcon name={block.icon} />
                       {block.title}
                     </span>
                     {(labels.get(block.id) ?? []).map((item) => (

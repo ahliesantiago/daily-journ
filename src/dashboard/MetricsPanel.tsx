@@ -7,10 +7,10 @@ import type { MetricsView } from '@/data/settings'
 import { metrics, type Metric } from '@/data/templates'
 import { MetricCard } from '@/journal/MetricCard'
 import { cn } from '@/lib/utils'
-import { metricIcons, type IconName } from '@/templates/icons'
+import { iconChoice } from '@/templates/icons'
 
 function Icon({ metric }: { metric: Metric }) {
-  const look = metricIcons[metric.icon as IconName] as (typeof metricIcons)[IconName] | undefined
+  const look = iconChoice(metric.icon)
   // Without an icon, the first letters stand in
   if (!look) return <span className="text-sm font-semibold">{metric.name.slice(0, 2)}</span>
   return <look.icon aria-hidden className="size-5" />

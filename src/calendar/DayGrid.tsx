@@ -20,6 +20,7 @@ import { CompleteButton } from './CompleteButton'
 import { formatHour, formatMinutes } from './dates'
 import { arrange, type Boxed } from './nesting'
 import { clock, type Placement } from './occurrences'
+import { BlockIcon } from '@/blocks/BlockIcon'
 
 /** Height of an hour, in pixels */
 export const hourHeight = 56
@@ -172,6 +173,7 @@ function GridBlock({
         )}
       >
         <span className="block w-full truncate font-medium">
+          <BlockIcon name={placement.block.icon} />
           {title}
           {progress && <span className="ml-1.5 font-normal opacity-70">{progress}</span>}
         </span>

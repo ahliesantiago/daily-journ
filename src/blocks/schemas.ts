@@ -77,6 +77,8 @@ export const blockSchema = z
     askRating: z.boolean(),
     /** Null uses the default scale */
     ratingScaleId: z.string().nullable(),
+    /** The name of an icon from the app's list. Null for none */
+    icon: z.string().max(30).nullable(),
     tagIds: z.array(z.string()),
     categoryIds: z.array(z.string()).min(1, 'Choose at least one category'),
     /** The Goals & Projects items it works toward */

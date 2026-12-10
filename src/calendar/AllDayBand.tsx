@@ -6,6 +6,7 @@ import type { Bar } from './allDay'
 import { CompleteButton } from './CompleteButton'
 import type { DropTarget } from './SideSections'
 import type { Placement } from './occurrences'
+import { BlockIcon } from '@/blocks/BlockIcon'
 
 /** How many lines show before the rest wait behind a button */
 const shownRows = 3
@@ -59,6 +60,7 @@ export function AllDayBand({
                 // One line each, with long titles cut short
                 className="min-w-0 flex-1 truncate rounded px-1.5 py-0.5 text-left text-xs focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
               >
+                <BlockIcon name={placement.block.icon} />
                 {placement.block.title}
               </button>
               {!placement.block.auto_completes && (

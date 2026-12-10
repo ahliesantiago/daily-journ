@@ -25,6 +25,7 @@ export type DayOverrides = Partial<
     | 'goal_unit'
     | 'ask_rating'
     | 'rating_scale_id'
+    | 'icon'
   >
 > & {
   tag_ids?: string[]
@@ -187,6 +188,7 @@ function columns(values: BlockInput) {
     habit_direction: values.habitDirection,
     ask_rating: values.askRating,
     rating_scale_id: values.ratingScaleId,
+    icon: values.icon,
     start_date: values.startDate,
     end_date: values.endDate,
     start_time: values.startTime,

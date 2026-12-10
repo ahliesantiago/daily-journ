@@ -6,6 +6,7 @@ import { describeSchedule } from './format'
 import { describeRecurrence } from './recurrence'
 import { statusLabels, type BlockStatus } from './statusStyles'
 import type { TemplateLists } from './useTemplateLists'
+import { BlockIcon } from './BlockIcon'
 
 /** A block on a card: its title, when it is, how it repeats, and its priority and categories */
 export function BlockCard({ block, lists }: { block: Block; lists: TemplateLists }) {
@@ -22,6 +23,7 @@ export function BlockCard({ block, lists }: { block: Block; lists: TemplateLists
       )}
     >
       <span className={cn('font-medium', status === 'completed' && 'line-through')}>
+        <BlockIcon name={block.icon} />
         {block.title}
       </span>
       <span className="text-xs text-muted-foreground">

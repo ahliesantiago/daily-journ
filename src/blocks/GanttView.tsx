@@ -7,6 +7,7 @@ import { colorClass } from '@/templates/colors'
 import { ganttDays } from './ganttWindow'
 import { groupBlocks, type GroupBy } from './grouping'
 import type { TemplateLists } from './useTemplateLists'
+import { BlockIcon } from './BlockIcon'
 
 const dayWidth = 32
 
@@ -103,6 +104,7 @@ export function GanttView({
                         onClick={() => onOpen(block)}
                         className="sticky left-0 z-10 w-40 shrink-0 truncate border-r bg-card px-3 py-1.5 text-left text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
                       >
+                        <BlockIcon name={block.icon} />
                         {block.title}
                       </button>
                       <div className="relative h-8" style={{ width }}>

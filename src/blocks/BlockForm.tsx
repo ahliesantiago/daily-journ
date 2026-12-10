@@ -10,6 +10,8 @@ import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
 import { EditorForm, Field } from '@/templates/fields'
 import { parse } from '@/templates/helpers'
+import { IconPicker } from '@/templates/IconPicker'
+import { iconChoice, type IconName } from '@/templates/icons'
 import { CompletionFields, type CompletionDraft } from './CompletionFields'
 import { addDays, daysBetween } from '@/calendar/dates'
 import { allDayEnd, allDayStart } from './allDay'
@@ -156,6 +158,8 @@ export function BlockForm({
   })
   const [askRating, setAskRating] = useState(Boolean(source?.ask_rating))
   const [ratingScaleId, setRatingScaleId] = useState(source?.rating_scale_id ?? '')
+  // A name this version doesn't know is kept until another is chosen
+  const [icon, setIcon] = useState(source?.icon ?? '')
   const [tagIds, setTagIds] = useState(source?.tag_ids ?? [])
   // A new block starts in the default category
   const defaultCategory = useSettings().data?.defaultCategoryId
@@ -292,6 +296,7 @@ export function BlockForm({
       description,
       askRating,
       ratingScaleId: ratingScaleId || null,
+      icon: icon || null,
       tagIds,
       categoryIds,
       goalIds,
@@ -350,6 +355,7 @@ export function BlockForm({
           </select>
         </Field>
       </Row>
+      <IconPicker value={iconChoice(icon) ? (icon as IconName) : ''} onChange={setIcon} />
       {isHabit && (
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-sm font-medium">Direction</legend>

@@ -36,6 +36,7 @@ import { AllDayBand } from './AllDayBand'
 import { inAllDayBand, packBars } from './allDay'
 import { isHidden } from './look'
 import { ViewHeading } from './ViewHeading'
+import { BlockIcon } from '@/blocks/BlockIcon'
 
 const shortDate = (day: string) =>
   parseDay(day).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -130,6 +131,7 @@ export function WeekView({
                 onClick={() => open(date, item)}
                 className="min-w-0 flex-1 truncate rounded px-1.5 py-0.5 text-left text-xs focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
               >
+                <BlockIcon name={item.block.icon} />
                 {item.block.title}
               </button>
               {!item.block.auto_completes && (

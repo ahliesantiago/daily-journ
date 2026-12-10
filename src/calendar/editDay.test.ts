@@ -63,3 +63,20 @@ describe('links to Goals & Projects', () => {
     expect(blocksData.setGoals).not.toHaveBeenCalled()
   })
 })
+
+describe('icons', () => {
+  const [placement] = placementsOnDay({ ...chore, icon: 'house' } as Block, '2026-12-07', 30)
+  const before = inputOf({ ...chore, icon: 'house' } as Block)
+
+  it('can be one day’s own', () => {
+    const after = { ...before, icon: 'sparkles' }
+
+    expect(dayChanges(placement!, { before, after })).toEqual({ overrides: { icon: 'sparkles' } })
+  })
+
+  it('can be taken away for one day', () => {
+    const after = { ...before, icon: null }
+
+    expect(dayChanges(placement!, { before, after })).toEqual({ overrides: { icon: null } })
+  })
+})

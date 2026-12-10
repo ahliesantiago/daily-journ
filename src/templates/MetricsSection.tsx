@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { metrics, type Metric } from '@/data/templates'
-import { ChoiceGroup, EditorForm, Field } from './fields'
+import { EditorForm, Field } from './fields'
 import { parse, useChange } from './helpers'
-import { iconNames, metricIcon, metricIcons, type IconName } from './icons'
+import { iconOf, type IconName } from './icons'
+import { IconPicker } from './IconPicker'
 import { ItemRow } from './ItemRow'
 import { Loaded } from './Loaded'
 import { metricSchema, type MetricInput } from './schemas'
@@ -97,18 +98,7 @@ function Editor({
           />
         </Field>
       )}
-      <ChoiceGroup
-        legend="Icon"
-        value={icon}
-        onChange={setIcon}
-        options={[
-          { value: '', label: 'No icon', content: <span className="text-xs">None</span> },
-          ...iconNames.map((value) => {
-            const { icon: Icon, label } = metricIcons[value]
-            return { value, label, content: <Icon aria-hidden className="size-4" /> }
-          }),
-        ]}
-      />
+      <IconPicker value={icon} onChange={setIcon} />
     </EditorForm>
   )
 }
@@ -129,7 +119,7 @@ export function MetricsSection() {
         {(items) => (
           <ul className="flex flex-col gap-2">
             {items.map((item) => {
-              const Icon = metricIcon(item.icon ?? '')
+              const Icon = iconOf(item.icon)
               return (
                 <ItemRow
                   key={item.id}

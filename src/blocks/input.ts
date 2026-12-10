@@ -16,6 +16,7 @@ export function inputOf(block: Block): BlockInput {
     description: block.description,
     askRating: Boolean(block.ask_rating),
     ratingScaleId: block.rating_scale_id ?? null,
+    icon: block.icon ?? null,
     tagIds: block.tag_ids,
     categoryIds: block.category_ids,
     goalIds: block.goal_ids ?? [],

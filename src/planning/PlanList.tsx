@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
 import { blockData } from './dragData'
 import type { Offer } from './plan'
+import { BlockIcon } from '@/blocks/BlockIcon'
 
 function describe(offer: Offer, lists: TemplateLists | undefined, progress: string) {
   const { block, here } = offer
@@ -153,7 +154,10 @@ export function PlanList({
                   onClick={() => onPick(offer)}
                   className="min-w-0 flex-1 rounded-md py-2 pr-3 pl-1 text-left focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
                 >
-                  <span className="block truncate text-sm font-medium">{block.title}</span>
+                  <span className="block truncate text-sm font-medium">
+                    <BlockIcon name={block.icon} />
+                    {block.title}
+                  </span>
                   <span className="block text-xs opacity-80">
                     {describe(offer, lists, progress(block))}
                   </span>

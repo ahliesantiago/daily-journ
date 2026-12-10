@@ -31,6 +31,7 @@ const details = [
   'completion',
   'askRating',
   'ratingScaleId',
+  'icon',
   'tagIds',
   'categoryIds',
   'goalIds',
@@ -160,6 +161,7 @@ export function dayChanges(placement: Placement, edit: Edit): OccurrenceChanges 
     if (key === 'tagIds') keep({ tag_ids: after.tagIds }, differs)
     if (key === 'askRating') keep({ ask_rating: after.askRating }, differs)
     if (key === 'ratingScaleId') keep({ rating_scale_id: after.ratingScaleId }, differs)
+    if (key === 'icon') keep({ icon: after.icon }, differs)
     if (key === 'categoryIds') keep({ category_ids: after.categoryIds }, differs)
     if (key === 'completion') {
       const goal = after.completion.kind === 'goal' ? after.completion : null

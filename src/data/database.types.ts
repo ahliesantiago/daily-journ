@@ -249,6 +249,7 @@ export type Database = {
           goal_unit: string | null
           habit_direction: string | null
           habit_id: string | null
+          icon: string | null
           id: string
           pane_position: number | null
           parent_day: string | null
@@ -290,6 +291,7 @@ export type Database = {
           goal_unit?: string | null
           habit_direction?: string | null
           habit_id?: string | null
+          icon?: string | null
           id?: string
           pane_position?: number | null
           parent_day?: string | null
@@ -330,6 +332,7 @@ export type Database = {
           goal_unit?: string | null
           habit_direction?: string | null
           habit_id?: string | null
+          icon?: string | null
           id?: string
           pane_position?: number | null
           parent_day?: string | null

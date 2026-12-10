@@ -5,6 +5,7 @@ import { useLongPress } from '@/lib/useLongPress'
 import { CompleteButton } from './CompleteButton'
 import { describeTime } from './look'
 import type { Placement } from './occurrences'
+import { BlockIcon } from '@/blocks/BlockIcon'
 
 /** Choosing blocks for quick actions, for the lists that offer it */
 export interface ListSelection {
@@ -61,7 +62,10 @@ function Row({
           selection && 'select-none',
         )}
       >
-        <span className="block truncate text-sm font-medium">{item.block.title}</span>
+        <span className="block truncate text-sm font-medium">
+          <BlockIcon name={item.block.icon} />
+          {item.block.title}
+        </span>
         <span className="block truncate text-xs opacity-80">{details.join(' · ')}</span>
       </button>
       {!item.block.auto_completes && (

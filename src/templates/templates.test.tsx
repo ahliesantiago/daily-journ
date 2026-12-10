@@ -375,7 +375,15 @@ describe('Templates', () => {
       type('Name', 'Walking', form)
       fireEvent.change(form.getByLabelText('Kind'), { target: { value: 'number' } })
       type('Unit', 'km', form)
-      fireEvent.click(form.getByRole('radio', { name: 'Footprints' }))
+      fireEvent.click(form.getByRole('button', { name: 'Icon None' }))
+      const picker = within(await screen.findByRole('dialog', { name: 'Choose icon' }))
+      type('Search icons', 'zzz', picker)
+      expect(picker.getByText('No icons match “zzz”.')).toBeInTheDocument()
+      // Searches other words too: walking finds the footprints
+      type('Search icons', 'walk', picker)
+      expect(picker.queryByRole('button', { name: 'Coffee' })).not.toBeInTheDocument()
+      fireEvent.click(picker.getByRole('button', { name: 'Footprints' }))
+      expect(form.getByRole('button', { name: 'Icon Footprints' })).toBeInTheDocument()
       click('Add metric')
 
       await vi.waitFor(() =>

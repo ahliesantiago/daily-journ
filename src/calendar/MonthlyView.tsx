@@ -24,6 +24,7 @@ import { useMediaQuery, wideScreen } from './useMediaQuery'
 import { useRange } from './useRange'
 import { ViewControls } from './ViewControls'
 import { ViewHeading } from './ViewHeading'
+import { BlockIcon } from '@/blocks/BlockIcon'
 
 /** How many blocks a day shows before "+n more" */
 const shownPerDay = 3
@@ -170,6 +171,7 @@ export function MonthlyView({
                               {formatMinutes(item.startMinutes)}
                             </span>
                           )}
+                          <BlockIcon name={item.block.icon} />
                           {item.block.title}
                           {parent && <span className="ml-1 opacity-70">in {parent}</span>}
                         </button>

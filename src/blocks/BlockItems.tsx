@@ -26,6 +26,7 @@ import { describeSchedule, describeUntil } from './format'
 import { describeRecurrence } from './recurrence'
 import { statusLabels, type BlockStatus } from './statusStyles'
 import type { TemplateLists } from './useTemplateLists'
+import { BlockIcon } from './BlockIcon'
 
 function BlockSummary({
   block,
@@ -60,7 +61,10 @@ function BlockSummary({
 
   return (
     <>
-      <p className="font-medium">{block.title}</p>
+      <p className="font-medium">
+        <BlockIcon name={block.icon} />
+        {block.title}
+      </p>
       <p className="text-sm text-muted-foreground">{details.join(' · ')}</p>
       {labels.length > 0 && (
         <ul className="mt-1.5 flex flex-wrap gap-1.5">
@@ -198,7 +202,10 @@ export function BlockItems({
                 habit={habits}
               />
             ) : (
-              <p className="font-medium">{block.title}</p>
+              <p className="font-medium">
+                <BlockIcon name={block.icon} />
+                {block.title}
+              </p>
             )}
           </ItemRow>
         ))}

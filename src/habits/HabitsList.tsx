@@ -21,6 +21,7 @@ import { Counter } from './Counter'
 import { dailyGoal, describeAmount, dueOn, habitTypeOf, standing } from './habit'
 import { useProgress } from './useProgress'
 import { useRecording } from './useRecording'
+import { BlockIcon } from '@/blocks/BlockIcon'
 
 /**
  * The habits of a day, with their counts and sub-habits. It keeps to itself, so the
@@ -151,6 +152,7 @@ export function HabitsList({
                 ticked && checkable && 'text-muted-foreground line-through',
               )}
             >
+              <BlockIcon name={shown.icon} />
               {shown.title}
             </button>
             {/* Done more than once on the day, though once is enough */}

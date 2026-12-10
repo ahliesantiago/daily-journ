@@ -15,6 +15,7 @@ import { fallbackDuration } from '@/data/settings'
 import { useSettings } from '@/data/useSettings'
 import { cn } from '@/lib/utils'
 import { useChange } from '@/templates/helpers'
+import { BlockIcon } from '@/blocks/BlockIcon'
 
 const statusNames: Record<string, string> = {
   completed: 'Done',
@@ -113,6 +114,7 @@ export function LinkedBlocks({
                       status === 'completed' && 'line-through',
                     )}
                   >
+                    <BlockIcon name={block.icon} />
                     {block.title}
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
