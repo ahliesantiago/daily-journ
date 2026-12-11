@@ -77,10 +77,7 @@ test('lays out the day in a real browser', async ({ page }, testInfo) => {
   const hours = await page.getByRole('region', { name: 'Hours' }).boundingBox()
   expect(unfixed!.y).toBeGreaterThanOrEqual(hours!.y + hours!.height)
   await unscheduledSection.click()
-  await expect(page.getByRole('tab', { name: /^No Fixed Time/ })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
+  await expect(page.getByRole('tab', { name: /^To Plan/ })).toHaveAttribute('aria-selected', 'true')
 
   await page.screenshot({ path: testInfo.outputPath('calendar.png'), fullPage: true })
 })
@@ -521,23 +518,21 @@ test.describe('planning on the Daily view', () => {
     }),
   ]
 
-  test('drags a block from the list onto the day', async ({ page, isMobile }, testInfo) => {
-    test.skip(isMobile, 'phones tap to place')
+  test('links an existing block at the time tapped', async ({ page }, testInfo) => {
     const saved: NonNullable<FakeData['saved']> = []
     await signIn(page, `/calendar?date=${day}`, { blocks: rows, saved })
-    // The To Plan tab of the Unscheduled section under the hours has the list
-    await page.getByRole('button', { name: /^Unscheduled \(/ }).click()
-    await page.getByRole('tab', { name: 'To Plan (1)' }).click()
-    const item = page.getByRole('list', { name: 'Available blocks' }).getByRole('listitem')
-    await expect(item).toContainText('Buy milk')
     await expect(page.getByRole('button', { name: /^Dentist/ })).toBeVisible()
-    await page.screenshot({ path: testInfo.outputPath('planning.png') })
 
-    // 9:00 is at the top of the hours. Drops two hours below it
+    // 9:00 is at the top of the hours. Taps two hours below it
     const nine = (await page.getByRole('button', { name: /^Dentist/ }).boundingBox())!
     const grid = page.getByTestId('day-grid')
     const box = (await grid.boundingBox())!
-    await item.dragTo(grid, { targetPosition: { x: 40, y: nine.y - box.y + 2 * 56 + 3 } })
+    await grid.click({ position: { x: 40, y: nine.y - box.y + 2 * 56 + 3 } })
+    await page.getByRole('button', { name: 'Link to an existing block' }).click()
+    const list = page.getByRole('list', { name: 'Existing blocks' })
+    await expect(list).toContainText('Buy milk')
+    await page.screenshot({ path: testInfo.outputPath('link-existing.png') })
+    await list.getByRole('button', { name: /^Buy milk/ }).click()
 
     await expect.poll(() => saved.length).toBe(1)
     expect(saved[0]!.body).toMatchObject({
@@ -545,25 +540,6 @@ test.describe('planning on the Daily view', () => {
       start_time: '11:00',
       end_time: '11:30',
     })
-  })
-
-  test('places a block by tapping it, then a time', async ({ page }, testInfo) => {
-    const saved: NonNullable<FakeData['saved']> = []
-    await signIn(page, `/calendar?date=${day}`, { blocks: rows, saved })
-    await page.getByRole('button', { name: /^Unscheduled \(/ }).click()
-    await page.getByRole('tab', { name: 'To Plan (1)' }).click()
-    await expect(page.getByRole('list', { name: 'Available blocks' })).toBeVisible()
-    await page.screenshot({ path: testInfo.outputPath('blocks-section.png'), fullPage: true })
-    await page.getByRole('button', { name: /^Buy milk/ }).click()
-    await expect(page.getByRole('status', { name: 'Placing' })).toContainText('Buy milk')
-
-    // Over the Dentist block, which lets the tap through while placing
-    await page
-      .getByRole('button', { name: /^Dentist/ })
-      .click({ force: true, position: { x: 30, y: 10 } })
-
-    await expect.poll(() => saved.length).toBe(1)
-    expect(saved[0]!.body).toMatchObject({ start_date: day, start_time: '09:00' })
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 })
@@ -679,7 +655,7 @@ test('puts all calendar navigation in one row on large windows', async ({
   await page.screenshot({ path: testInfo.outputPath('daily-900.png') })
 })
 
-test('keeps the Daily view with its To Plan list open within a large window', async ({
+test('keeps the Daily view with its Unscheduled section open within a large window', async ({
   page,
   isMobile,
 }, testInfo) => {
@@ -687,8 +663,7 @@ test('keeps the Daily view with its To Plan list open within a large window', as
   await signIn(page, `/calendar?date=${day}`, { blocks })
   await expect(page.getByRole('button', { name: /^Dentist/ })).toBeVisible()
   await page.getByRole('button', { name: /^Unscheduled \(/ }).click()
-  await page.getByRole('tab', { name: /^To Plan \(/ }).click()
-  await expect(page.getByRole('list', { name: 'Available blocks' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /^To Plan \(/ })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('blocks-open.png') })
   // The page itself doesn't scroll: the hours do
   const height = await page.evaluate(() => document.documentElement.scrollHeight)

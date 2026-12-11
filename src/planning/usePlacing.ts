@@ -43,12 +43,15 @@ export function usePlacing(defaultDuration: number) {
     await blocks.saveOccurrence(offer.block.id, slot, changes)
   })
 
+  /** Whether the change worked */
   async function attempt(change: () => Promise<unknown>) {
     setError('')
     try {
       await change()
+      return true
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Something went wrong')
+      return false
     }
   }
 
@@ -57,12 +60,16 @@ export function usePlacing(defaultDuration: number) {
       for (const offer of offers) await add(offer, target)
     })
 
-  /** Puts blocks on the day, stopping to ask about ones already there */
-  function place(offers: Offer[], target: Target) {
+  /**
+   * Puts blocks on the day, stopping to ask about ones already there. Says whether the ones
+   * that didn't need asking were put there, or 'asked' when all of them did
+   */
+  async function place(offers: Offer[], target: Target): Promise<boolean | 'asked'> {
     const there = offers.filter((offer) => ruleInstance(offer))
     const free = offers.filter((offer) => !ruleInstance(offer))
-    if (free.length) void addAll(free, target)
     if (there.length) setQuestion({ offers: there, target })
+    if (free.length) return addAll(free, target)
+    return there.length ? 'asked' : true
   }
 
   const only = question?.offers.length === 1 ? question.offers[0] : undefined

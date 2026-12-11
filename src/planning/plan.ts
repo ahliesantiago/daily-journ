@@ -1,10 +1,8 @@
 import type { Placement } from '@/calendar/occurrences'
 import { dayOf, placementsOnDay } from '@/calendar/occurrences'
-import { addDays, addMonths, startOfWeek } from '@/calendar/dates'
 import { addMinutes, split } from '@/blocks/datetime'
 import { descendantsOf } from '@/blocks/family'
 import type { Block, BlockChanges, Slot } from '@/data/blocks'
-import type { WeekStart } from '@/data/settings'
 
 /** Putting blocks on a day: which are on offer, and what placing one saves */
 
@@ -24,72 +22,22 @@ export interface Offer {
 }
 
 /**
- * The blocks on offer for a day: repeating blocks that haven't ended, and one-time blocks
- * waiting for a date (habits also when they are dated elsewhere)
+ * Whether a block can be put on a day by hand: a repeating block or habit that hasn't ended
+ * by then (it gets another instance), or a one-time block still waiting for a date
  */
-export function offers(
-  plannable: Block[],
-  onDay: Block[],
-  day: string,
-  habitTypeId: string | undefined,
-  defaultDuration: number,
-): Offer[] {
+export function canAddTo(block: Block, day: string) {
+  if (block.archived_at || block.replaced_by) return false
+  if (block.recurrence_kind !== 'none') return !(block.repeat_until && block.repeat_until < day)
+  return block.start_date === null && !block.status
+}
+
+/** A block to put on a day, with where it already is there */
+export function offerFor(block: Block, onDay: Block[], day: string, defaultDuration: number) {
   // The day's blocks come with their saved days, which tell where each already is
-  const detailed = new Map(onDay.map((block) => [block.id, block]))
-  // Of a habit's parts, one that hasn't begun gives way to the one running on the day
-  const waits = (block: Block) =>
-    Boolean(block.habit_id && block.start_date && block.start_date > day) &&
-    plannable.some(
-      (other) =>
-        other.id !== block.id &&
-        other.habit_id === block.habit_id &&
-        (!other.start_date || other.start_date <= day) &&
-        (!other.repeat_until || other.repeat_until >= day),
-    )
-  return plannable.flatMap((listed): Offer[] => {
-    const block = detailed.get(listed.id) ?? listed
-    if (waits(block)) return []
-    // A daily count's standing place doesn't make it planned
-    const here = placementsOnDay(block, day, defaultDuration).filter((item) => !item.everyDay)
-    if (block.recurrence_kind !== 'none') {
-      const ended = block.repeat_until !== null && block.repeat_until < day
-      return ended ? [] : [{ block, here }]
-    }
-    // A one-time block that is finished, or given up on, needs no planning
-    if (block.status) return []
-    const waiting = block.start_date === null
-    const habit = block.type_id === habitTypeId && here.length === 0
-    return waiting || habit ? [{ block, here }] : []
-  })
-}
-
-/** The days of the period a day is in, for blocks that repeat so many times per period */
-export function periodOf(block: Block, day: string, weekStartsOn: WeekStart) {
-  if (block.period === 'week') {
-    const first = startOfWeek(day, weekStartsOn)
-    return { first, last: addDays(first, 6) }
-  }
-  if (block.period === 'month') {
-    const first = `${day.slice(0, 7)}-01`
-    return { first, last: addDays(addMonths(first, 1), -1) }
-  }
-  return { first: day, last: day }
-}
-
-/** "2 of 8 planned" for a block that repeats so many times per period. Otherwise empty */
-export function progressText(
-  block: Block,
-  added: { block_id: string; occurs_on: string; moved_to: string | null }[],
-  day: string,
-  weekStartsOn: WeekStart,
-) {
-  if (block.recurrence_kind !== 'per_period') return ''
-  const { first, last } = periodOf(block, day, weekStartsOn)
-  const count = added.filter((row) => {
-    const date = row.moved_to ?? row.occurs_on
-    return row.block_id === block.id && date >= first && date <= last
-  }).length
-  return `${count} of ${block.times_per_period} planned this ${block.period}`
+  const detailed = onDay.find((other) => other.id === block.id) ?? block
+  // A daily count's standing place doesn't make it planned
+  const here = placementsOnDay(detailed, day, defaultDuration).filter((item) => !item.everyDay)
+  return { block: detailed, here } satisfies Offer
 }
 
 /** The length a block remembers from its own times, in minutes. Null without both */

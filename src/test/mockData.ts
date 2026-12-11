@@ -76,7 +76,6 @@ export const blocksData = {
   splitSeries: vi.fn(),
   shiftSeries: vi.fn(),
   listPlannable: vi.fn(),
-  listAdded: vi.fn(),
   addInstance: vi.fn(),
   removeInstance: vi.fn(),
   listByIds: vi.fn(),

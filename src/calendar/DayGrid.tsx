@@ -14,7 +14,6 @@ import {
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import { carriesBlock, droppedBlock } from '@/planning/dragData'
 import { moveChange, resizeChange, step, type Change } from './changes'
 import { CompleteButton } from './CompleteButton'
 import { formatHour, formatMinutes } from './dates'
@@ -261,8 +260,6 @@ export function DayGrid({
   isCollapsed,
   onCollapse,
   carriedBy,
-  placing,
-  onDropBlock,
 }: {
   /** Choosing blocks for quick actions. Without it, blocks only open and move */
   selection?: {
@@ -276,10 +273,6 @@ export function DayGrid({
     /** Dragging stops while several are chosen */
     movable: (placement: Placement, day: string) => boolean
   }
-  /** While a block waits to be placed, taps reach the hours even over other blocks */
-  placing?: boolean
-  /** Called when a block from the planning list is dropped on a time */
-  onDropBlock?: (blockId: string, startAt: string) => void
   columns: DayColumn[]
   /** On phones, takes the height its surroundings give it */
   fill?: boolean
@@ -540,19 +533,7 @@ export function DayGrid({
                   // While choosing, a tap on the hours is not a new block
                   if (!selection?.active) onAdd(timeAt(column.day, event))
                 }}
-                onDragOver={(event) => {
-                  if (onDropBlock && carriesBlock(event.dataTransfer)) event.preventDefault()
-                }}
-                onDrop={(event) => {
-                  const id = droppedBlock(event.dataTransfer)
-                  if (!id || !onDropBlock) return
-                  event.preventDefault()
-                  onDropBlock(id, timeAt(column.day, event))
-                }}
-                className={cn(
-                  'relative min-w-0 flex-1 cursor-pointer border-r last:border-r-0',
-                  placing && '[&_[data-testid=grid-block]]:pointer-events-none',
-                )}
+                className="relative min-w-0 flex-1 cursor-pointer border-r last:border-r-0"
               >
                 {Array.from({ length: 24 }, (_, hour) => (
                   <div

@@ -210,7 +210,7 @@ function everyDay(block: Block, day: string, defaultDuration: number): Placement
 function ownPlacements(block: Block, day: string, defaultDuration: number): Placement[] {
   if (!block.start_date) return []
   if (block.recurrence_kind === 'per_period') return everyDay(block, day, defaultDuration)
-  // Repeats without a day. It waits under Unscheduled, and the Planning page puts it on one
+  // Repeats without a day. Its instances are added to days by hand
   if (block.recurrence_kind === 'general') return []
 
   const start = clock(block.start_date, block.start_time)

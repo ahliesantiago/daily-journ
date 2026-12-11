@@ -1,27 +1,20 @@
 import { useId, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { carriesBlock, droppedBlock } from '@/planning/dragData'
-import { Button } from '@/components/ui/button'
 import type { Bar } from './allDay'
 import { CompleteButton } from './CompleteButton'
-import type { DropTarget } from './SideSections'
 import type { Placement } from './occurrences'
 import { BlockIcon } from '@/blocks/BlockIcon'
 
 /** How many lines show before the rest wait behind a button */
 const shownRows = 3
 
-/**
- * The blocks that last all day, at the top of the hours: one bar across the days it lasts.
- * While planning, it also takes a block placed or dropped on it, to put it on the day without a time
- */
+/** The blocks that last all day, at the top of the hours: one bar across the days it lasts */
 export function AllDayBand({
   count,
   bars,
   look,
   onOpen,
   onToggle,
-  target,
 }: {
   /** How many days are on show */
   count: number
@@ -29,16 +22,15 @@ export function AllDayBand({
   look: (placement: Placement) => string
   onOpen: (bar: Bar) => void
   onToggle: (bar: Bar) => void
-  target?: DropTarget
 }) {
   const [expanded, setExpanded] = useState(false)
   const id = useId()
   const rows = bars.reduce((most, { row }) => Math.max(most, row + 1), 0)
   const hidden = Math.max(0, rows - shownRows)
   const shown = expanded ? bars : bars.filter(({ row }) => row < shownRows)
-  if (bars.length === 0 && !target) return null
+  if (bars.length === 0) return null
 
-  const band = (
+  return (
     <div className="p-0.5">
       <ul
         id={id}
@@ -86,34 +78,6 @@ export function AllDayBand({
           {expanded ? 'Show less' : `Show ${hidden} more line${hidden === 1 ? '' : 's'}`}
         </button>
       )}
-      {target &&
-        (target.placing ? (
-          <Button variant="outline" className="mt-1 w-full border-dashed" onClick={target.onPlace}>
-            Place here, without a time
-          </Button>
-        ) : (
-          <p className="px-2 py-1 text-xs text-muted-foreground">
-            Drop a block here to put it on this day without a time.
-          </p>
-        ))}
-    </div>
-  )
-  if (!target) return band
-
-  return (
-    <div
-      data-testid="all-day-target"
-      onDragOver={(event) => {
-        if (carriesBlock(event.dataTransfer)) event.preventDefault()
-      }}
-      onDrop={(event) => {
-        const blockId = droppedBlock(event.dataTransfer)
-        if (!blockId) return
-        event.preventDefault()
-        target.onDropBlock(blockId)
-      }}
-    >
-      {band}
     </div>
   )
 }

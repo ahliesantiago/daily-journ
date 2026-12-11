@@ -173,8 +173,7 @@ export function SchedulesSection() {
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <p className="text-muted-foreground">
-        Routines and bundles of blocks. Put one on a day with “Apply template” on the Planning page
-        or the Daily view.
+        Routines and bundles of blocks. Put one on a day with “Apply template” in the Daily view.
       </p>
       <Loaded query={templates}>
         {(items) =>

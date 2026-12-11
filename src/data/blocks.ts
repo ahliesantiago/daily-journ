@@ -711,16 +711,6 @@ export const blocks = {
         .limit(familyLimit),
     ).map(toBlock)
   },
-  /** The instances added between two days */
-  listAdded: async (first: string, last: string) =>
-    unwrapList(
-      await db()
-        .from('occurrences')
-        .select('block_id, occurs_on, moved_to')
-        .eq('added', true)
-        .gte('occurs_on', first)
-        .lte('occurs_on', last),
-    ),
   /** Puts another instance of a block on a day, beside any its repeat rule gives */
   addInstance: async (
     blockId: string,

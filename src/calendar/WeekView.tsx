@@ -270,7 +270,11 @@ export function WeekView({
                 }
                 focusColumn={Math.max(0, Math.min(days.indexOf(day), 4))}
                 onAdd={(startAt) =>
-                  lists && setDialog({ day: startAt.slice(0, 10), state: { mode: 'new', startAt } })
+                  lists &&
+                  setDialog({
+                    day: startAt.slice(0, 10),
+                    state: { mode: 'new', startAt, linkable: true },
+                  })
                 }
                 onOpen={(placement, date) => open(date, placement)}
                 onToggle={(placement, date) => toggle(date, placement)}

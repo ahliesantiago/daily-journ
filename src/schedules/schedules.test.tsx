@@ -107,7 +107,6 @@ describe('Schedules', () => {
     blocksData.listByIds.mockResolvedValue([gym])
     blocksData.listForDay.mockResolvedValue([])
     blocksData.list.mockResolvedValue([])
-    blocksData.listAdded.mockResolvedValue([])
     blocksData.listSubBlocks.mockResolvedValue([])
     relationsData.list.mockResolvedValue([])
   })
@@ -328,7 +327,6 @@ describe('Schedules', () => {
       await vi.waitFor(() =>
         expect(screen.getByRole('button', { name: 'Apply template' })).toBeEnabled(),
       )
-      blocksData.listAdded.mockResolvedValue([])
 
       click('Apply template')
 

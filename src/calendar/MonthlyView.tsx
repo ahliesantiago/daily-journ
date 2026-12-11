@@ -58,7 +58,7 @@ export function MonthlyView({
     setDialog({ day: date, state: { mode: 'edit', block: placement.block, placement } })
   /** A block added from the month has a date, and no time yet */
   const add = (date: string) => {
-    if (lists) setDialog({ day: date, state: { mode: 'new', startAt: date } })
+    if (lists) setDialog({ day: date, state: { mode: 'new', startAt: date, linkable: true } })
   }
 
   const selected = range.byDay.get(day) ?? []

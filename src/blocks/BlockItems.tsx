@@ -12,6 +12,7 @@ import { fallbackDuration } from '@/data/settings'
 import { useSettings } from '@/data/useSettings'
 import { RepeatSaveDialog } from '@/habits/RepeatSaveDialog'
 import { useRepeatSave } from '@/habits/useRepeatSave'
+import { AddToDayMenu } from '@/planning/AddToDayMenu'
 import { removeWhole } from '@/habits/versions'
 import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
@@ -151,6 +152,7 @@ export function BlockItems({
             }
             extraActions={
               <>
+                <AddToDayMenu block={block} />
                 <Button
                   variant="ghost"
                   size="icon-sm"

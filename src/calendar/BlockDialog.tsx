@@ -14,6 +14,9 @@ import { habitTypeOf } from '@/habits/habit'
 import { RepeatSaveDialog } from '@/habits/RepeatSaveDialog'
 import { useRepeatSave } from '@/habits/useRepeatSave'
 import { BlockRating } from '@/ratings/BlockRating'
+import { AlreadyThereDialog } from '@/planning/AlreadyThereDialog'
+import { LinkExisting } from '@/planning/LinkExisting'
+import { useAddToDay } from '@/planning/useAddToDay'
 import { useChange } from '@/templates/helpers'
 import type { Scope } from './changes'
 import { addDays } from './dates'
@@ -62,6 +65,8 @@ export type BlockDialogState =
       parent?: NewParent
       /** The new block starts as a copy of this one */
       copy?: { source: Block; withSubBlocks: boolean }
+      /** Opened from a time or day on the calendar, where an existing block can go instead */
+      linkable?: boolean
     }
   | { mode: 'edit'; block: Block; placement?: Placement }
 
@@ -81,7 +86,12 @@ function Content({
   defaultDuration,
   day,
   onChange,
-}: Props & { state: BlockDialogState; lists: TemplateLists }) {
+  addToDay,
+}: Props & {
+  state: BlockDialogState
+  lists: TemplateLists
+  addToDay: ReturnType<typeof useAddToDay>
+}) {
   const create = useChange('blocks', blocks.create)
   const actions = useBlockActions()
   const repeat = useRepeatSave(defaultDuration)
@@ -99,6 +109,24 @@ function Content({
   const [saving, setSaving] = useState<{ edit: Edit; choices: Choices } | null>(null)
   const [asking, setAsking] = useState<{ block: Block; placement: Placement } | null>(null)
   const [copying, setCopying] = useState<Block | null>(null)
+  const [linking, setLinking] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const linkable = state.mode === 'new' && state.linkable && !state.parent && !state.copy
+
+  /** Puts an existing block where the new one would have gone */
+  async function link(block: Block) {
+    if (state.mode !== 'new') return
+    const time = state.startAt.slice(11, 16) || null
+    setAdding(true)
+    // Without a time, a habit takes its usual one
+    const done = await addToDay.add(block, {
+      day: state.startAt.slice(0, 10),
+      time,
+      ...(time ? {} : { usual: true }),
+    })
+    setAdding(false)
+    if (done) close()
+  }
 
   async function open(id: string) {
     setError('')
@@ -229,27 +257,42 @@ function Content({
       {state.mode === 'new' && state.parent && (
         <p className="mb-4 text-sm text-muted-foreground">Inside “{state.parent.title}”</p>
       )}
-      {error && (
+      {(error || (linking && addToDay.error)) && (
         <p role="alert" className="mb-3 text-sm text-destructive">
-          {error}
+          {error || addToDay.error}
         </p>
       )}
-      <BlockForm
-        block={formBlock}
-        startFrom={state.mode === 'new' && state.copy ? copyOf(state.copy.source) : undefined}
-        startAt={state.mode === 'new' ? state.startAt : undefined}
-        repeatsWith={state.mode === 'new' && state.parent?.every ? state.parent.title : undefined}
-        onceOnly={
-          state.mode === 'new'
-            ? Boolean(state.parent?.day)
-            : Boolean(state.block.parent_day) && state.block.recurrence_kind === 'none'
-        }
-        lists={lists}
-        defaultDuration={defaultDuration}
-        submitLabel={editing ? 'Save' : 'Add block'}
-        onCancel={close}
-        onSave={save}
-      />
+      {linkable && !linking && (
+        <Button variant="outline" className="mb-4 w-full" onClick={() => setLinking(true)}>
+          Link to an existing block
+        </Button>
+      )}
+      {linking ? (
+        <LinkExisting
+          day={state.mode === 'new' ? state.startAt.slice(0, 10) : day}
+          lists={lists}
+          busy={adding}
+          onChoose={(block) => void link(block)}
+          onBack={() => setLinking(false)}
+        />
+      ) : (
+        <BlockForm
+          block={formBlock}
+          startFrom={state.mode === 'new' && state.copy ? copyOf(state.copy.source) : undefined}
+          startAt={state.mode === 'new' ? state.startAt : undefined}
+          repeatsWith={state.mode === 'new' && state.parent?.every ? state.parent.title : undefined}
+          onceOnly={
+            state.mode === 'new'
+              ? Boolean(state.parent?.day)
+              : Boolean(state.block.parent_day) && state.block.recurrence_kind === 'none'
+          }
+          lists={lists}
+          defaultDuration={defaultDuration}
+          submitLabel={editing ? 'Save' : 'Add block'}
+          onCancel={close}
+          onSave={save}
+        />
+      )}
       {editing && (
         <Relationships
           block={editing.block}
@@ -314,6 +357,8 @@ function Content({
 
 export function BlockDialog(props: Props) {
   const { state, lists, onChange } = props
+  // Kept out here, so its question can still be asked once the form has closed
+  const addToDay = useAddToDay()
   const editing = state?.mode === 'edit'
   // Starts the contents over for each block shown
   const key =
@@ -322,19 +367,22 @@ export function BlockDialog(props: Props) {
       : `new-${state?.parent?.id ?? ''}-${state?.copy?.source.id ?? ''}`
 
   return (
-    <Dialog open={state !== null} onOpenChange={(open) => !open && onChange(null)}>
-      {state && (
-        <DialogContent
-          title={editing ? 'Edit block' : 'New block'}
-          description={editing ? 'Change this block or its status' : 'Add a new block'}
-        >
-          {lists ? (
-            <Content key={key} {...props} state={state} lists={lists} />
-          ) : (
-            <p className="text-muted-foreground">Loading…</p>
-          )}
-        </DialogContent>
-      )}
-    </Dialog>
+    <>
+      <Dialog open={state !== null} onOpenChange={(open) => !open && onChange(null)}>
+        {state && (
+          <DialogContent
+            title={editing ? 'Edit block' : 'New block'}
+            description={editing ? 'Change this block or its status' : 'Add a new block'}
+          >
+            {lists ? (
+              <Content key={key} {...props} state={state} lists={lists} addToDay={addToDay} />
+            ) : (
+              <p className="text-muted-foreground">Loading…</p>
+            )}
+          </DialogContent>
+        )}
+      </Dialog>
+      <AlreadyThereDialog {...addToDay.dialog} />
+    </>
   )
 }

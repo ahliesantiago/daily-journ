@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { placementsOnDay } from '@/calendar/occurrences'
 import type { Block } from '@/data/blocks'
-import {
-  canMove,
-  newInstance,
-  offers,
-  periodOf,
-  placed,
-  progressText,
-  returning,
-  ruleInstance,
-} from './plan'
+import { canAddTo, canMove, newInstance, offerFor, placed, returning, ruleInstance } from './plan'
 
 const day = '2026-12-07'
 
@@ -53,9 +44,7 @@ const added = (changes: object) =>
     ],
   }) as unknown as Partial<Block>
 
-const ids = (list: { block: Block }[]) => list.map((offer) => offer.block.id)
-
-describe('what is on offer', () => {
+describe('what can be added to a day', () => {
   it('is repeating blocks that have not ended, and one-time blocks waiting for a date', () => {
     const all = [
       block('undated'),
@@ -65,9 +54,11 @@ describe('what is on offer', () => {
       block('weekly', weekly),
       block('ended', { ...weekly, repeat_until: '2026-12-01' }),
       block('water', water),
+      block('archived', { ...water, archived_at: '2026-12-01T00:00:00Z' }),
+      block('old part', { ...water, replaced_by: 'water' }),
     ]
 
-    expect(ids(offers(all, [], day, 'habits', 30))).toEqual([
+    expect(all.filter((item) => canAddTo(item, day)).map((item) => item.id)).toEqual([
       'undated',
       'postponed',
       'weekly',
@@ -75,19 +66,12 @@ describe('what is on offer', () => {
     ])
   })
 
-  it('includes habits dated on other days, until they are on this one', () => {
-    const habit = block('habit', { ...dated, type_id: 'habits' })
-
-    expect(ids(offers([habit], [], '2026-12-09', 'habits', 30))).toEqual(['habit'])
-    expect(ids(offers([habit], [], day, 'habits', 30))).toEqual([])
-  })
-
   it('says where a block already is on the day, saved days included', () => {
     const plain = block('water', water)
     const withDay = block('water', { ...water, ...added({ start_time: '08:00:00' }) })
 
-    expect(offers([plain], [withDay], day, undefined, 30)[0]!.here).toHaveLength(1)
-    expect(offers([plain], [], day, undefined, 30)[0]!.here).toHaveLength(0)
+    expect(offerFor(plain, [withDay], day, 30).here).toHaveLength(1)
+    expect(offerFor(plain, [], day, 30).here).toHaveLength(0)
   })
 })
 
@@ -206,23 +190,5 @@ describe('placing a repeating block', () => {
     })
     expect(newInstance(block('w', water), { day, time: '18:00' }).duration).toBeNull()
     expect(newInstance(block('g', weekly), { day, time: null }).duration).toBeNull()
-  })
-
-  it('counts how many are planned in its period', () => {
-    const rows = [
-      { block_id: 'w', occurs_on: day, moved_to: null },
-      { block_id: 'w', occurs_on: '2026-12-09', moved_to: null },
-      { block_id: 'other', occurs_on: day, moved_to: null },
-    ]
-
-    expect(progressText(block('w', water), rows, day, 'monday')).toBe('1 of 8 planned this day')
-    expect(progressText(block('w', { ...water, period: 'week' }), rows, day, 'monday')).toBe(
-      '2 of 8 planned this week',
-    )
-    expect(progressText(block('a'), rows, day, 'monday')).toBe('')
-    expect(periodOf(block('w', { period: 'month' }), day, 'monday')).toEqual({
-      first: '2026-12-01',
-      last: '2026-12-31',
-    })
   })
 })

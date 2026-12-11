@@ -1,5 +1,5 @@
-import { createEvent, fireEvent, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   account,
   blocksData,
@@ -71,46 +71,32 @@ const gym = block('gym', 'Gym', {
   occurrences: [],
 })
 
-function screenIs(wide: boolean) {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    ...lightDevice(),
-    matches: wide && query.includes('min-width'),
-  }))
-}
-
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 
-/** The Unscheduled section under the hours, and its tabs */
+/** The Unscheduled section under the hours */
 const unscheduledSection = () => screen.findByRole('button', { name: /^Unscheduled \(/ })
-const waitingTab = () => screen.findByRole('tab', { name: /^To Plan \(/ })
-const unfixedTab = () => screen.findByRole('tab', { name: /^No Fixed Time \(/ })
 
-/** The Daily view, showing the blocks to plan into the day */
-async function open(path = `/calendar?view=daily&date=${day}`) {
-  renderApp(path)
+async function openDay() {
+  renderApp(`/calendar?view=daily&date=${day}`)
   await screen.findByTestId('day-grid')
-  fireEvent.click(await unscheduledSection())
-  fireEvent.click(await waitingTab())
 }
 
-const list = async () => within(await screen.findByRole('list', { name: 'Available blocks' }))
-const pick = async (title: string) =>
-  fireEvent.click((await list()).getByRole('button', { name: new RegExp(`^${title}`) }))
 const tapTime = (hour: number) =>
   fireEvent.click(screen.getByTestId('day-grid'), { clientY: hour * 56 })
 
-/** What the browser carries during a drag */
-function carrying(id: string) {
-  return {
-    dataTransfer: {
-      types: ['application/x-daily-journ-block'],
-      getData: () => id,
-      setData: () => {},
-    },
-  }
+/** Taps a time on the Daily view, and chooses to link an existing block there */
+async function linkAt(hour: number) {
+  await openDay()
+  tapTime(hour)
+  const dialog = within(await screen.findByRole('dialog', { name: 'New block' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Link to an existing block' }))
+  return within(await screen.findByRole('list', { name: 'Existing blocks' }))
 }
 
-describe('Planning on the Daily view', () => {
+const choose = (list: Awaited<ReturnType<typeof linkAt>>, title: string) =>
+  fireEvent.click(list.getByRole('button', { name: new RegExp(`^${title}`) }))
+
+describe('Putting existing blocks on a day', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     // The Backlog under the Daily view
@@ -118,7 +104,10 @@ describe('Planning on the Daily view', () => {
     blocksData.listForRange.mockResolvedValue([])
     blocksData.listFloating.mockResolvedValue([])
     localStorage.clear()
-    screenIs(true)
+    vi.stubGlobal('matchMedia', lightDevice)
+    // Today is the day the tests look at
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(`${day}T08:00:00`))
     account.watchSession.mockImplementation((onChange) => {
       onChange(session)
       return () => {}
@@ -141,7 +130,6 @@ describe('Planning on the Daily view', () => {
     templatesData.frequencies.list.mockResolvedValue([])
     blocksData.listPlannable.mockResolvedValue([milk, water, gym])
     blocksData.listForDay.mockResolvedValue([gym])
-    blocksData.listAdded.mockResolvedValue([{ block_id: 'water', occurs_on: day, moved_to: null }])
     blocksData.list.mockResolvedValue([])
     blocksData.listSubBlocks.mockResolvedValue([])
     blocksData.directory.mockResolvedValue([])
@@ -151,129 +139,67 @@ describe('Planning on the Daily view', () => {
     }
   })
 
-  it('lists the blocks on offer with what is known about them', async () => {
-    await open()
-    const blocks = await list()
-
-    expect(blocks.getByRole('button', { name: /^Buy milk/ })).toHaveTextContent('Tasks · No date')
-    await vi.waitFor(() =>
-      expect(blocks.getByRole('button', { name: /^Drink water/ })).toHaveTextContent(
-        '8 times per day · 1 of 8 planned this day',
-      ),
-    )
-    expect(blocks.getByRole('button', { name: /^Gym/ })).toHaveTextContent('Already on this day')
-    expect(blocksData.listPlannable).toHaveBeenCalledWith('habits')
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
-  it('searches and filters by type', async () => {
-    await open()
-    await list()
+  describe('from a time tapped on the calendar', () => {
+    it('lists repeating blocks and blocks waiting for a date', async () => {
+      const done = block('done', 'Old job', { status: 'completed' })
+      const ended = block('ended', 'Old class', { ...gym, id: 'ended', repeat_until: '2026-12-01' })
+      blocksData.listPlannable.mockResolvedValue([milk, water, gym, done, ended])
+      const list = await linkAt(14)
 
-    fireEvent.change(screen.getByLabelText('Search blocks'), { target: { value: 'wat' } })
-    expect((await list()).getAllByRole('listitem')).toHaveLength(1)
+      expect(list.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+        'Buy milkTasks · No date',
+        'Drink waterHabits · 8 times per day',
+        'GymTasks · Every week on Mon',
+      ])
+      expect(blocksData.listPlannable).toHaveBeenCalledWith('habits')
 
-    fireEvent.change(screen.getByLabelText('Search blocks'), { target: { value: '' } })
-    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'tasks' } })
-    expect((await list()).queryByRole('button', { name: /^Drink water/ })).toBeNull()
-  })
+      fireEvent.change(screen.getByLabelText('Search blocks'), { target: { value: 'wat' } })
+      expect(list.getAllByRole('listitem')).toHaveLength(1)
+    })
 
-  it('places a block at the time clicked', async () => {
-    await open()
-    await pick('Buy milk')
-    expect(screen.getByRole('status', { name: 'Placing' })).toHaveTextContent('place “Buy milk”')
+    it('gives a block waiting for a date the time tapped', async () => {
+      choose(await linkAt(14), 'Buy milk')
 
-    tapTime(14)
+      await vi.waitFor(() =>
+        expect(blocksData.patch).toHaveBeenCalledWith(
+          'milk',
+          expect.objectContaining({ start_date: day, start_time: '14:00', end_time: '14:30' }),
+        ),
+      )
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    })
 
-    await vi.waitFor(() =>
-      expect(blocksData.patch).toHaveBeenCalledWith(
-        'milk',
-        expect.objectContaining({ start_date: day, start_time: '14:00', end_time: '14:30' }),
-      ),
-    )
-    expect(screen.queryByRole('status', { name: 'Placing' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
+    it('adds another instance of a repeating block', async () => {
+      choose(await linkAt(10), 'Drink water')
 
-  it('places a block on the day without a time', async () => {
-    await open()
-    await pick('Buy milk')
+      await vi.waitFor(() =>
+        expect(blocksData.addInstance).toHaveBeenCalledWith('water', day, '10:00', null),
+      )
+    })
 
-    click('Place here, without a time')
+    it('goes back to the new block form', async () => {
+      await linkAt(10)
+      click('Back to new block')
 
-    await vi.waitFor(() =>
-      expect(blocksData.patch).toHaveBeenCalledWith(
-        'milk',
-        expect.objectContaining({ start_date: day, start_time: null }),
-      ),
-    )
-  })
+      expect(screen.getByLabelText('Title')).toBeInTheDocument()
+    })
 
-  it('stops placing with Cancel or Escape', async () => {
-    await open()
-    await pick('Buy milk')
-    fireEvent.keyDown(window, { key: 'Escape' })
-    expect(screen.queryByRole('status', { name: 'Placing' })).not.toBeInTheDocument()
+    it('is not offered from the New block button, which has no time of its own', async () => {
+      await openDay()
+      click('New block')
+      await screen.findByRole('dialog', { name: 'New block' })
 
-    await pick('Buy milk')
-    click('Cancel')
-    expect(screen.queryByRole('status', { name: 'Placing' })).not.toBeInTheDocument()
-  })
-
-  it('adds the ticked blocks to the day without times', async () => {
-    await open()
-    await list()
-    fireEvent.click(screen.getByLabelText('Select “Buy milk”'))
-    fireEvent.click(screen.getByLabelText('Select “Drink water”'))
-
-    click('Add to day (2)')
-
-    await vi.waitFor(() =>
-      expect(blocksData.addInstance).toHaveBeenCalledWith('water', day, null, null),
-    )
-    expect(blocksData.patch).toHaveBeenCalledWith(
-      'milk',
-      expect.objectContaining({ start_date: day, start_time: null }),
-    )
-    expect(screen.getByLabelText('Select “Buy milk”')).not.toBeChecked()
-  })
-
-  it('takes a block dropped on the hours', async () => {
-    await open()
-    await list()
-    const grid = screen.getByTestId('day-grid')
-    const drop = createEvent.drop(grid, carrying('water'))
-    // The test's stand-in for a drop doesn't carry a pointer position of its own
-    Object.defineProperty(drop, 'clientY', { value: 10 * 56 })
-
-    fireEvent(grid, drop)
-
-    await vi.waitFor(() =>
-      expect(blocksData.addInstance).toHaveBeenCalledWith('water', day, '10:00', null),
-    )
-  })
-
-  it('takes a block dropped on the No Fixed Time tab', async () => {
-    await open()
-    await list()
-
-    fireEvent.drop(screen.getByTestId('unfixed-target'), carrying('milk'))
-
-    await vi.waitFor(() =>
-      expect(blocksData.patch).toHaveBeenCalledWith(
-        'milk',
-        expect.objectContaining({ start_date: day, start_time: null }),
-      ),
-    )
+      expect(screen.queryByRole('button', { name: 'Link to an existing block' })).toBeNull()
+    })
   })
 
   describe('a repeating block already on the day', () => {
     async function placeGym() {
-      await open()
-      await vi.waitFor(async () =>
-        expect((await list()).getByRole('button', { name: /^Gym/ })).toHaveTextContent('Already'),
-      )
-      await pick('Gym')
-      tapTime(18)
+      choose(await linkAt(18), 'Gym')
       return within(await screen.findByRole('dialog', { name: 'Already on this day' }))
     }
 
@@ -313,6 +239,62 @@ describe('Planning on the Daily view', () => {
     })
   })
 
+  describe('from the Blocks list', () => {
+    beforeEach(() => {
+      blocksData.list.mockResolvedValue([
+        milk,
+        water,
+        block('dated', 'Dentist', { start_date: day }),
+      ])
+    })
+
+    async function menuOf(title: string) {
+      renderApp('/blocks')
+      await screen.findByText('Dentist')
+      fireEvent.click(screen.getByRole('button', { name: `Add ${title} to a day` }))
+      return within(screen.getByRole('menu'))
+    }
+
+    it('adds a block to today in one tap', async () => {
+      const menu = await menuOf('Buy milk')
+
+      fireEvent.click(menu.getByRole('menuitem', { name: 'Add to today' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.patch).toHaveBeenCalledWith(
+          'milk',
+          expect.objectContaining({ start_date: day, start_time: null }),
+        ),
+      )
+      expect(await menu.findByRole('status')).toHaveTextContent('Added to today.')
+    })
+
+    it('adds a habit to another day and time', async () => {
+      const menu = await menuOf('Drink water')
+
+      fireEvent.click(menu.getByRole('menuitem', { name: 'Other day…' }))
+      const dialog = within(await screen.findByRole('dialog', { name: 'Add to a day' }))
+      fireEvent.change(dialog.getByLabelText('Date'), { target: { value: '2026-12-09' } })
+      fireEvent.change(dialog.getByLabelText(/^Time/), { target: { value: '07:30' } })
+      fireEvent.click(dialog.getByRole('button', { name: 'Add' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.addInstance).toHaveBeenCalledWith('water', '2026-12-09', '07:30', null),
+      )
+      await vi.waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Add to a day' })).not.toBeInTheDocument(),
+      )
+    })
+
+    it('is only offered on blocks that can go on a day', async () => {
+      renderApp('/blocks')
+      await screen.findByText('Dentist')
+
+      expect(screen.getByRole('button', { name: 'Add Buy milk to a day' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Add Dentist to a day' })).toBeNull()
+    })
+  })
+
   it('removes an added instance from the day', async () => {
     blocksData.removeInstance.mockResolvedValue(undefined)
     blocksData.listForDay.mockResolvedValue([
@@ -332,10 +314,10 @@ describe('Planning on the Daily view', () => {
         ],
       },
     ])
-    await open()
-    fireEvent.click(await unfixedTab())
+    await openDay()
+    fireEvent.click(await unscheduledSection())
 
-    const unfixed = within(await screen.findByRole('list', { name: 'No Fixed Time' }))
+    const unfixed = within(await screen.findByRole('list', { name: 'To Plan' }))
     fireEvent.click(unfixed.getByRole('button', { name: /^Drink water/ }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit block' }))
     fireEvent.click(dialog.getByRole('button', { name: 'Remove from this day' }))
@@ -350,31 +332,19 @@ describe('Planning on the Daily view', () => {
     )
   })
 
-  it('keeps the list in a section under the hours on phones, to tap and place', async () => {
-    screenIs(false)
-    await open()
-    await pick('Buy milk')
-
-    expect(screen.getByRole('status', { name: 'Placing' })).toHaveTextContent(
-      'Pick a time to place “Buy milk”',
-    )
-    // Blocks can't be dragged on a touch screen
-    expect((await list()).getAllByRole('listitem')[0]).not.toHaveAttribute('draggable', 'true')
-  })
-
-  it('starts closed under the hours, opens on No Fixed Time, and collapses', async () => {
-    renderApp(`/calendar?view=daily&date=${day}`)
-    await screen.findByTestId('day-grid')
+  it('starts closed under the hours, with To Plan and Backlog', async () => {
+    await openDay()
     const header = await unscheduledSection()
     expect(header).toHaveAttribute('aria-expanded', 'false')
     const hours = screen.getByRole('region', { name: 'Hours' })
     expect(hours.compareDocumentPosition(header) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     fireEvent.click(header)
-    expect(await unfixedTab()).toHaveAttribute('aria-selected', 'true')
-    fireEvent.click(await waitingTab())
-    expect(await list()).toBeTruthy()
-    expect(await unfixedTab()).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'To Plan (0)',
+      'Backlog (0)',
+    ])
+    expect(screen.getByRole('tab', { name: /^To Plan/ })).toHaveAttribute('aria-selected', 'true')
 
     fireEvent.click(header)
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
