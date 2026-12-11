@@ -5,6 +5,13 @@ import { Form } from '@/components/Form'
 import { Button } from '@/components/ui/button'
 import { saveSettings, type Settings } from '@/data/settings'
 import { pushState, sendTest, turnOff, turnOn, type PushState } from '@/notifications/push'
+import { replanReminders } from '@/notifications/replan'
+
+/** The first device turned on needs the reminders planned for it */
+async function turnOnAndPlan() {
+  await turnOn()
+  void replanReminders().catch(() => {})
+}
 
 const minutes = (min: number, max: number) =>
   z
@@ -76,7 +83,7 @@ export function NotificationsSection({ settings }: { settings: Settings }) {
                 disabled={busy}
                 onChange={(event) =>
                   void (event.target.checked
-                    ? act(turnOn, 'Notifications are on for this device')
+                    ? act(turnOnAndPlan, 'Notifications are on for this device')
                     : act(turnOff, 'Notifications are off for this device'))
                 }
               />

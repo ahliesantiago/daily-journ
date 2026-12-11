@@ -12,7 +12,11 @@ function apiKey(setName: string, olderName: string) {
 
 const url = Deno.env.get('SUPABASE_URL')!
 const options = { auth: { persistSession: false, autoRefreshToken: false } }
-const admin = createClient(url, apiKey('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'), options)
+const admin = createClient(
+  url,
+  apiKey('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'),
+  options,
+)
 
 function reply(status: number, body: object) {
   return Response.json(body, { status, headers: corsHeaders })
@@ -50,7 +54,9 @@ Deno.serve(async (request) => {
     .is('sent_at', null)
     .lte('send_at', new Date().toISOString())
   if ('userId' in who) claim = claim.eq('user_id', who.userId)
-  const claimed = await claim.select('id, user_id, device_id, title, body, url')
+  const claimed = await claim.select(
+    'id, user_id, device_id, title, body, url, kind, block_id, occurs_on, occurs_at, can_complete, token',
+  )
   if (claimed.error) return reply(500, { error: 'Could not read the messages' })
   const messages = claimed.data
   if (!messages.length) return reply(200, { sent: 0, failed: 0, removed: 0 })
@@ -70,11 +76,20 @@ Deno.serve(async (request) => {
         device.user_id === message.user_id &&
         (!message.device_id || device.id === message.device_id),
     )
+    const reminder = message.kind === 'reminder'
     const payload = JSON.stringify({
       title: message.title,
       body: message.body,
       url: message.url,
-      tag: message.id,
+      // A reminder that comes again takes the place of the one before
+      tag: reminder
+        ? [message.block_id, message.occurs_on, message.occurs_at].filter(Boolean).join(' ')
+        : message.id,
+      ...(reminder && {
+        actions: message.can_complete ? ['complete', 'snooze'] : ['snooze'],
+        token: message.token,
+        actionUrl: `${url}/functions/v1/push-action`,
+      }),
     })
     for (const device of targets) {
       if (gone.has(device.id)) continue
@@ -95,6 +110,10 @@ Deno.serve(async (request) => {
     }
   }
 
-  if (gone.size) await admin.from('push_devices').delete().in('id', [...gone])
+  if (gone.size)
+    await admin
+      .from('push_devices')
+      .delete()
+      .in('id', [...gone])
   return reply(200, { sent, failed, removed: gone.size })
 })

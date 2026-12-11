@@ -45,6 +45,24 @@ const recurrenceSchema = z.discriminatedUnion('kind', [
   }),
 ])
 
+/** Two weeks, the longest a reminder can come before its block */
+export const longestReminder = 14 * 24 * 60
+
+/**
+ * When a block reminds. A timed block reminds `before` minutes ahead, the default from
+ * Settings when null, unless it is `off`. A block without a time reminds only at `at`
+ */
+const reminderSchema = z.object({
+  off: z.boolean(),
+  before: z
+    .number('Enter how long before it reminds you')
+    .int('Use a whole number')
+    .min(0, 'Use 0 or more')
+    .max(longestReminder, 'A reminder can come at most 2 weeks before')
+    .nullable(),
+  at: optional(time),
+})
+
 const completionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('simple') }),
   z.object({
@@ -87,6 +105,7 @@ export const blockSchema = z
     /** The last day a recurring block repeats */
     repeatUntil: optional(date),
     completion: completionSchema,
+    reminder: reminderSchema,
   })
   .superRefine(({ startDate, endDate, startTime, endTime, recurrence, repeatUntil }, context) => {
     const problem = (message: string) => context.addIssue({ code: 'custom', message })

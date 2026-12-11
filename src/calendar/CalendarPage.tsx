@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
@@ -59,6 +60,20 @@ export function CalendarPage() {
     </div>
   )
   const shared = { day, lists, switcher, onDayChange: (next: string) => update({ date: next }) }
+  // A tapped reminder opens its block on the day
+  const opening = params.get('block')
+  const opened = useCallback(
+    () =>
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current)
+          next.delete('block')
+          return next
+        },
+        { replace: true },
+      ),
+    [setParams],
+  )
   const onOpenDay = (next: string) => update({ view: 'daily', date: next })
   // The hourly views fill the window and scroll within it. The others scroll the page
   const hourly = view === 'daily' || view === 'weekly'
@@ -73,7 +88,7 @@ export function CalendarPage() {
     <Page page={calendar} compact>
       <div ref={swiper} className={cn(hourly && 'md:flex md:h-[calc(100dvh-3rem)] md:flex-col')}>
         {listsError && <p role="alert">{listsError.message}</p>}
-        {view === 'daily' && <DailyView {...shared} />}
+        {view === 'daily' && <DailyView {...shared} opening={opening} onOpened={opened} />}
         {view === 'weekly' && <WeekView {...shared} onOpenDay={onOpenDay} />}
         {view === 'monthly' && <MonthlyView {...shared} onOpenDay={onOpenDay} />}
         {/* Starts at 30 days again from a new date */}

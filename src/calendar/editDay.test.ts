@@ -80,3 +80,31 @@ describe('icons', () => {
     expect(dayChanges(placement!, { before, after })).toEqual({ overrides: { icon: null } })
   })
 })
+
+describe('reminders', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    blocksData.listSubBlocks.mockResolvedValue([])
+    blocksData.saveOccurrence.mockResolvedValue(undefined)
+    blocksData.patch.mockResolvedValue(undefined)
+  })
+
+  const timed = { ...chore, start_time: '09:00:00', reminder_off: false, remind_before: null }
+  const [placement] = placementsOnDay(timed as Block, '2026-12-07', 30)
+  const before = inputOf(timed as Block)
+  const after = { ...before, reminder: { ...before.reminder, before: 60 } }
+
+  it('are never kept for one day alone', () => {
+    expect(dayChanges(placement!, { before, after })).toEqual({ overrides: null })
+  })
+
+  it('change for the whole series when one day is saved', async () => {
+    await saveRepeat(placement!, { before, after }, 'one', 30)
+
+    expect(blocksData.patch).toHaveBeenCalledWith('c', {
+      reminder_off: false,
+      remind_before: 60,
+      remind_at: null,
+    })
+  })
+})

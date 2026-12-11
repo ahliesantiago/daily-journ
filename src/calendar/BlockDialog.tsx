@@ -167,8 +167,12 @@ function Content({
     else if (state.mode === 'new') await addBlock(values, state.parent)
     else if (instance && initial) {
       const edit = { before: initial, after: values }
+      const changes = changesIn(edit)
+      const others = changes.details.length || changes.time || changes.date || changes.repeat
+      // A reminder is the same on every day, so changing only that asks nothing
+      if (changes.reminder && !others) await actions.setReminder(seriesOf(instance), values)
       // A day of a repeating block asks how far its changes reach
-      if (changesIn(edit).any) return setSaving({ edit, choices: editScopes(instance, edit) })
+      else if (changes.any) return setSaving({ edit, choices: editScopes(instance, edit) })
     } else if (initial && state.block.recurrence_kind !== 'none') {
       // Opened without a day, so it asks how far the changes reach
       await repeat.save(state.block, initial, values, day)

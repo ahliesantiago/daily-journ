@@ -26,5 +26,10 @@ export default defineConfig(
     files: ['*.{js,ts}', 'e2e/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
+  {
+    // Loaded into the service worker
+    files: ['public/push-sw.js'],
+    languageOptions: { globals: globals.serviceworker },
+  },
   prettier,
 )

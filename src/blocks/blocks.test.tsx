@@ -215,6 +215,7 @@ describe('Blocks', () => {
         recurrence: { kind: 'none' },
         repeatUntil: null,
         completion: { kind: 'simple' },
+        reminder: { off: false, before: null, at: null },
       }),
     )
     // Closes the form and reloads the list
@@ -244,6 +245,83 @@ describe('Blocks', () => {
 
     const title = await screen.findByText(unscheduled.title)
     expect(title.querySelector('svg.lucide-dumbbell')).not.toBeNull()
+  })
+
+  describe('reminders', () => {
+    it('reminds a timed block at the default, a preset, or a custom time', async () => {
+      blocksData.create.mockResolvedValue(undefined)
+      await open()
+      const form = await openForm()
+
+      type_('Title', 'Dentist', form)
+      // Only a block with a date can remind
+      expect(form.queryByLabelText('Reminder')).toBeNull()
+      type_('Start date', '2026-12-20', form)
+      type_('Start time', '09:00', form)
+      expect(form.getByLabelText('Reminder')).toHaveDisplayValue('Default (10 min before)')
+      type_('Reminder', 'custom', form)
+      type_('How long before', '2', form)
+      type_('Unit', 'days', form)
+      fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.create).toHaveBeenCalledWith(
+          expect.objectContaining({ reminder: { off: false, before: 2880, at: null } }),
+        ),
+      )
+    })
+
+    it('reminds at most two weeks before', async () => {
+      await open()
+      const form = await openForm()
+
+      type_('Title', 'Dentist', form)
+      type_('Start date', '2026-12-20', form)
+      type_('Start time', '09:00', form)
+      type_('Reminder', 'custom', form)
+      type_('How long before', '15', form)
+      type_('Unit', 'days', form)
+      fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+      expect(await form.findByText('A reminder can come at most 2 weeks before')).toBeVisible()
+      expect(blocksData.create).not.toHaveBeenCalled()
+    })
+
+    it('turns a timed block’s reminder off', async () => {
+      blocksData.create.mockResolvedValue(undefined)
+      await open()
+      const form = await openForm()
+
+      type_('Title', 'Dentist', form)
+      type_('Start date', '2026-12-20', form)
+      type_('Start time', '09:00', form)
+      type_('Reminder', 'off', form)
+      fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.create).toHaveBeenCalledWith(
+          expect.objectContaining({ reminder: { off: true, before: null, at: null } }),
+        ),
+      )
+    })
+
+    it('reminds a block without a time at a time of day', async () => {
+      blocksData.create.mockResolvedValue(undefined)
+      await open()
+      const form = await openForm()
+
+      type_('Title', 'Pay rent', form)
+      type_('Start date', '2026-12-20', form)
+      expect(form.queryByLabelText('Reminder')).toBeNull()
+      type_('Reminder time', '08:30', form)
+      fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+      await vi.waitFor(() =>
+        expect(blocksData.create).toHaveBeenCalledWith(
+          expect.objectContaining({ reminder: { off: false, before: null, at: '08:30' } }),
+        ),
+      )
+    })
   })
 
   it('needs at least one category', async () => {

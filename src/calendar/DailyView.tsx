@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { Button } from '@/components/ui/button'
@@ -14,6 +14,7 @@ import { defaultSettings } from '@/data/settings'
 import { useSettings } from '@/data/useSettings'
 import { cn } from '@/lib/utils'
 import { BlockDialog, type BlockDialogState } from './BlockDialog'
+import { openBlock } from './openBlock'
 import { AllDayBand } from './AllDayBand'
 import { inAllDayBand, packBars } from './allDay'
 import { AmountDialog } from '@/habits/AmountDialog'
@@ -55,7 +56,12 @@ export function DailyView({
   lists,
   overview,
   switcher,
+  opening,
+  onOpened,
 }: {
+  /** The id of a block to open on the day, such as from a tapped reminder */
+  opening?: string | null
+  onOpened?: () => void
   /** On the Dashboard: today only, with a way to the Calendar instead of moving between days */
   overview?: boolean
   /** The buttons that change the view, shown with the controls */
@@ -70,6 +76,14 @@ export function DailyView({
   // A block opened from the Backlog is on a day of its own
   const [dialogDay, setDialogDay] = useState<string | null>(null)
   const [showHidden, setShowHidden] = useState(false)
+  useEffect(() => {
+    if (!opening) return
+    onOpened?.()
+    openBlock(opening, day, settings.defaultDurationMinutes)
+      .then(setDialog)
+      // A block deleted since its reminder simply doesn't open
+      .catch(() => {})
+  }, [opening, onOpened, day, settings.defaultDurationMinutes])
   const extras = useDayExtras(day, day, lists, settings)
   const completion = useCompletion(settings.defaultDurationMinutes)
   const counting = useCounting(lists)

@@ -154,5 +154,6 @@ export function blockFrom(
     recurrence: habit ? { kind: 'general', frequencyId: null } : { kind: 'none' },
     repeatUntil: null,
     completion: { kind: 'simple' },
+    reminder: { off: false, before: null, at: null },
   }
 }

@@ -314,3 +314,8 @@ verify_jwt = false
 # Called by the scheduled job with a shared secret, or by the app signed in. It checks both itself
 [functions.send-push]
 verify_jwt = false
+
+# Called by a notification's Complete and Snooze buttons, which can't sign in. Each message's
+# own single-use token says what they may do
+[functions.push-action]
+verify_jwt = false

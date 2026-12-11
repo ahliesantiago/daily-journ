@@ -22,6 +22,12 @@ export const devices = {
     ),
   remove: async (endpoint: string) =>
     unwrap(await db().from('push_devices').delete().eq('endpoint', endpoint)),
+  /** Whether the user has any device to send to */
+  any: async () => {
+    const result = await db().from('push_devices').select('id', { count: 'exact', head: true })
+    unwrap(result)
+    return (result.count ?? 0) > 0
+  },
   /** Sends a notification to one device now */
   sendTest: async (endpoint: string) => {
     const device = unwrap(

@@ -4,6 +4,7 @@ import { blockStatus } from '@/calendar/events'
 import type { SeriesShift } from '@/calendar/shift'
 import type { Database } from './database.types'
 import { buildRule } from '@/blocks/recurrence'
+import { reminderColumns } from '@/blocks/reminder'
 import { unwrap, unwrapList } from './query'
 import { getSupabase } from './supabase'
 
@@ -75,6 +76,9 @@ export type BlockChanges = Partial<
     | 'rating'
     | 'rating_of'
     | 'rating_note'
+    | 'reminder_off'
+    | 'remind_before'
+    | 'remind_at'
   >
 >
 
@@ -189,6 +193,7 @@ function columns(values: BlockInput) {
     ask_rating: values.askRating,
     rating_scale_id: values.ratingScaleId,
     icon: values.icon,
+    ...reminderColumns(values),
     start_date: values.startDate,
     end_date: values.endDate,
     start_time: values.startTime,

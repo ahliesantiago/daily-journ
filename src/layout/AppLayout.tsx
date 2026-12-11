@@ -4,6 +4,7 @@ import { MobileMenu } from './MobileMenu'
 import { PageLoadBoundary } from './PageLoadBoundary'
 import { Sidebar } from './Sidebar'
 import { NotificationLinks } from '@/notifications/NotificationLinks'
+import { ReminderPlanner } from '@/notifications/ReminderPlanner'
 import { RatingPrompt } from '@/ratings/RatingPrompt'
 import { useSyncedThemeColor } from '@/theme/useSyncedThemeColor'
 
@@ -23,6 +24,7 @@ export function AppLayout() {
         </PageLoadBoundary>
         <RatingPrompt />
         <NotificationLinks />
+        <ReminderPlanner />
       </main>
     </div>
   )

@@ -2,6 +2,7 @@ import { childrenOf, maxDepth } from '@/blocks/family'
 import { inputOf, repeatKey } from '@/blocks/input'
 import type { BlockInput } from '@/blocks/schemas'
 import { changeOtherParts, habitIdOf, isReusable, removeWhole, splitDay } from '@/habits/versions'
+import { reminderColumns } from '@/blocks/reminder'
 import { blocks, type Block, type DayOverrides, type OccurrenceChanges } from '@/data/blocks'
 import type { Change, Scope } from './changes'
 import { addDays } from './dates'
@@ -58,13 +59,16 @@ export function changesIn({ before, after }: Edit) {
     before.startDate && after.startDate ? daysBetween(before.startDate, after.startDate) : 0
   const date = before.startDate !== after.startDate
   const repeat = repeatKey(before) !== repeatKey(after)
+  // Shared by every day, like how it repeats
+  const reminder = !same(before.reminder, after.reminder)
   return {
     details: changed,
     time,
     date,
     days,
     repeat,
-    any: changed.length > 0 || time || date || repeat,
+    reminder,
+    any: changed.length > 0 || time || date || repeat || reminder,
   }
 }
 
@@ -211,6 +215,7 @@ export function seriesInput(series: Block, edit: Edit): BlockInput {
     next.recurrence = after.recurrence
     next.repeatUntil = after.repeatUntil
   }
+  if (changes.reminder) next.reminder = after.reminder
   if (changes.time) {
     next.startTime = after.startTime
     next.endTime = after.endTime
@@ -243,10 +248,11 @@ export async function saveRepeat(
       { on: slot.on, at: slot.at },
       dayChanges(placement, edit),
     )
-    // Links to Goals & Projects are for the whole series, never one day
+    // Links to Goals & Projects are for the whole series, never one day. So are reminders
     if (changesIn(edit).details.includes('goalIds')) {
       await blocks.setGoals(series.id, edit.after.goalIds)
     }
+    if (changesIn(edit).reminder) await blocks.patch(series.id, reminderColumns(edit.after))
     if (move) for (const child of followers) await apply(followDrag(child, move, 'one'))
     return
   }

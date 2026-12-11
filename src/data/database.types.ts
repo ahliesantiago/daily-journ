@@ -236,6 +236,7 @@ export type Database = {
       }
       blocks: {
         Row: {
+          archived_at: string | null
           ask_rating: boolean
           completion_kind: string
           counts_by: string
@@ -263,8 +264,10 @@ export type Database = {
           rating_scale_id: string | null
           recurrence_kind: string
           recurrence_rule: string | null
+          remind_at: string | null
+          remind_before: number | null
+          reminder_off: boolean
           repeat_until: string | null
-          archived_at: string | null
           replaced_by: string | null
           start_date: string | null
           start_time: string | null
@@ -278,6 +281,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           ask_rating?: boolean
           completion_kind?: string
           counts_by?: string
@@ -305,8 +309,10 @@ export type Database = {
           rating_scale_id?: string | null
           recurrence_kind?: string
           recurrence_rule?: string | null
+          remind_at?: string | null
+          remind_before?: number | null
+          reminder_off?: boolean
           repeat_until?: string | null
-          archived_at?: string | null
           replaced_by?: string | null
           start_date?: string | null
           start_time?: string | null
@@ -319,6 +325,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          archived_at?: string | null
           ask_rating?: boolean
           completion_kind?: string
           counts_by?: string
@@ -346,8 +353,10 @@ export type Database = {
           rating_scale_id?: string | null
           recurrence_kind?: string
           recurrence_rule?: string | null
+          remind_at?: string | null
+          remind_before?: number | null
+          reminder_off?: boolean
           repeat_until?: string | null
-          archived_at?: string | null
           replaced_by?: string | null
           start_date?: string | null
           start_time?: string | null
@@ -482,6 +491,48 @@ export type Database = {
         }
         Relationships: []
       }
+      goal_checklist_items: {
+        Row: {
+          created_at: string
+          done: boolean
+          goal_id: string
+          id: string
+          position: number
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          done?: boolean
+          goal_id: string
+          id?: string
+          position?: number
+          title: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          done?: boolean
+          goal_id?: string
+          id?: string
+          position?: number
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'goal_checklist_items_goal_id_fkey'
+            columns: ['goal_id']
+            isOneToOne: false
+            referencedRelation: 'goals'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       goals: {
         Row: {
           created_at: string
@@ -521,48 +572,6 @@ export type Database = {
           {
             foreignKeyName: 'goals_parent_id_fkey'
             columns: ['parent_id']
-            isOneToOne: false
-            referencedRelation: 'goals'
-            referencedColumns: ['id']
-          },
-        ]
-      }
-      goal_checklist_items: {
-        Row: {
-          created_at: string
-          done: boolean
-          goal_id: string
-          id: string
-          position: number
-          title: string
-          updated_at: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          done?: boolean
-          goal_id: string
-          id?: string
-          position?: number
-          title: string
-          updated_at?: string
-          user_id?: string
-        }
-        Update: {
-          created_at?: string
-          done?: boolean
-          goal_id?: string
-          id?: string
-          position?: number
-          title?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: 'goal_checklist_items_goal_id_fkey'
-            columns: ['goal_id']
             isOneToOne: false
             referencedRelation: 'goals'
             referencedColumns: ['id']
@@ -813,6 +822,34 @@ export type Database = {
         }
         Relationships: []
       }
+      profiles: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+          username: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+          user_id?: string
+          username: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+          username?: string
+        }
+        Relationships: []
+      }
       push_devices: {
         Row: {
           auth: string
@@ -846,68 +883,79 @@ export type Database = {
       }
       push_messages: {
         Row: {
+          acted_at: string | null
+          block_id: string | null
           body: string
+          can_complete: boolean
           created_at: string
           device_id: string | null
           id: string
+          kind: string
+          occurs_at: string | null
+          occurs_on: string | null
           send_at: string
           sent_at: string | null
+          snoozed: boolean
           title: string
+          token: string
           url: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          acted_at?: string | null
+          block_id?: string | null
           body?: string
+          can_complete?: boolean
           created_at?: string
           device_id?: string | null
           id?: string
+          kind?: string
+          occurs_at?: string | null
+          occurs_on?: string | null
           send_at?: string
           sent_at?: string | null
+          snoozed?: boolean
           title: string
+          token?: string
           url?: string
           user_id?: string
         }
         Update: {
+          acted_at?: string | null
+          block_id?: string | null
           body?: string
+          can_complete?: boolean
           created_at?: string
           device_id?: string | null
           id?: string
+          kind?: string
+          occurs_at?: string | null
+          occurs_on?: string | null
           send_at?: string
           sent_at?: string | null
+          snoozed?: boolean
           title?: string
+          token?: string
           url?: string
           user_id?: string
         }
-        Relationships: []
-      }
-      profiles: {
-        Row: {
-          created_at: string
-          id: string
-          name: string
-          updated_at: string
-          user_id: string
-          username: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          id?: string
-          name: string
-          updated_at?: string
-          user_id?: string
-          username: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          name?: string
-          updated_at?: string
-          user_id?: string
-          username?: string
-        }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: 'push_messages_block_id_fkey'
+            columns: ['block_id']
+            isOneToOne: false
+            referencedRelation: 'blocks'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'push_messages_device_id_fkey'
+            columns: ['device_id']
+            isOneToOne: false
+            referencedRelation: 'push_devices'
+            referencedColumns: ['id']
+          },
+        ]
       }
       rating_scales: {
         Row: {
@@ -1125,7 +1173,15 @@ export type Database = {
           user_id?: string
           week_starts_on?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: 'settings_default_category_id_fkey'
+            columns: ['default_category_id']
+            isOneToOne: false
+            referencedRelation: 'categories'
+            referencedColumns: ['id']
+          },
+        ]
       }
       tags: {
         Row: {
@@ -1195,6 +1251,7 @@ export type Database = {
     }
     Functions: {
       add_progress: { Args: { day: string; delta: number; target: string }; Returns: number }
+      archive_block_tree: { Args: { archive?: boolean; target: string }; Returns: undefined }
       change_series: {
         Args: {
           change_pane?: boolean
@@ -1208,7 +1265,6 @@ export type Database = {
         }
         Returns: undefined
       }
-      archive_block_tree: { Args: { archive?: boolean; target: string }; Returns: undefined }
       convert_habits_to_records: { Args: Record<PropertyKey, never>; Returns: undefined }
       delete_block_tree: { Args: { target: string }; Returns: undefined }
       detach_day: {
@@ -1225,11 +1281,14 @@ export type Database = {
         Returns: string
       }
       is_setup_complete: { Args: Record<PropertyKey, never>; Returns: boolean }
+      push_action: { Args: { action: string; message_token: string }; Returns: string }
       remove_day: { Args: { day_at: string; day_on: string; target: string }; Returns: undefined }
+      replace_reminders: { Args: { open: string[]; planned: Json }; Returns: undefined }
       seed_focus_groups: { Args: { target: string }; Returns: undefined }
       seed_frequency_defaults: { Args: { target: string }; Returns: undefined }
       seed_rating_defaults: { Args: { target: string }; Returns: undefined }
       seed_template_defaults: { Args: { target: string }; Returns: undefined }
+      send_due_pushes: { Args: Record<PropertyKey, never>; Returns: undefined }
       shift_series: {
         Args: {
           day_shift: number

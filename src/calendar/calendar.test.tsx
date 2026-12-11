@@ -964,6 +964,15 @@ describe('Calendar', () => {
     })
   })
 
+  it('opens the block a tapped reminder points to', async () => {
+    blocksData.get.mockResolvedValue(block)
+    await open(`/calendar?view=daily&date=${monday}&block=b1`)
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit block' }))
+    expect(dialog.getByLabelText('Title')).toHaveValue('Dentist')
+    expect(blocksData.get).toHaveBeenCalledWith('b1', monday)
+  })
+
   describe('status actions', () => {
     const gym = {
       ...block,

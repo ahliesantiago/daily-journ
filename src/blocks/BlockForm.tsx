@@ -18,6 +18,8 @@ import { allDayEnd, allDayStart } from './allDay'
 import { addMinutes, minutesBetween, split } from './datetime'
 import { draftFrom, resolveMonthDay, resolveWeekdays } from './recurrence'
 import { RecurrenceFields } from './RecurrenceFields'
+import { reminderDraft, reminderValues } from './reminder'
+import { ReminderFields } from './ReminderFields'
 import { TitleInput } from './TitleInput'
 import { blockSchema, type BlockInput } from './schemas'
 import type { TemplateLists } from './useTemplateLists'
@@ -161,8 +163,10 @@ export function BlockForm({
   // A name this version doesn't know is kept until another is chosen
   const [icon, setIcon] = useState(source?.icon ?? '')
   const [tagIds, setTagIds] = useState(source?.tag_ids ?? [])
+  const [reminder, setReminder] = useState(() => reminderDraft(source))
+  const settings = useSettings().data
   // A new block starts in the default category
-  const defaultCategory = useSettings().data?.defaultCategoryId
+  const defaultCategory = settings?.defaultCategoryId
   const [categoryIds, setCategoryIds] = useState(
     source?.category_ids ??
       (defaultCategory && lists.categories.some((item) => item.id === defaultCategory)
@@ -281,6 +285,11 @@ export function BlockForm({
   const reused = isHabit && !onceOnly && !repeatsWith
   const shownRecurrence =
     reused && recurrence.kind === 'none' ? { ...recurrence, kind: 'general' as const } : recurrence
+  // Only blocks that land on days remind
+  const onDays =
+    Boolean(startDate) &&
+    shownRecurrence.kind !== 'general' &&
+    !(shownRecurrence.kind === 'per_period' && recurrence.period !== 'day')
 
   function fields() {
     return {
@@ -306,6 +315,7 @@ export function BlockForm({
         completion.kind === 'goal' && !autoCompletes
           ? { kind: 'goal', amount: toNumber(completion.amount), unit: completion.unit }
           : { kind: 'simple' },
+      reminder: reminderValues(reminder),
     }
   }
   const [initial] = useState(() => (block ? blockSchema.safeParse(fields()).data : undefined))
@@ -448,6 +458,14 @@ export function BlockForm({
             </Button>
           )}
         </div>
+      )}
+      {onDays && (
+        <ReminderFields
+          timed={Boolean(startTime) && !allDay}
+          draft={reminder}
+          onChange={setReminder}
+          defaultMinutes={settings?.reminderMinutes ?? 10}
+        />
       )}
       {repeatsWith ? (
         <p className="rounded-lg border bg-muted p-3 text-sm">

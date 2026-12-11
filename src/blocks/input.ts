@@ -26,6 +26,11 @@ export function inputOf(block: Block): BlockInput {
       block.completion_kind === 'goal'
         ? { kind: 'goal', amount: block.goal_amount!, unit: block.goal_unit! }
         : { kind: 'simple' },
+    reminder: {
+      off: block.reminder_off,
+      before: block.remind_before,
+      at: block.remind_at?.slice(0, 5) ?? null,
+    },
   }
 }
 

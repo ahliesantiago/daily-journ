@@ -1,4 +1,6 @@
 import { blocks, type Block, type Slot } from '@/data/blocks'
+import { reminderColumns } from '@/blocks/reminder'
+import type { BlockInput } from '@/blocks/schemas'
 import type { BlockStatus } from '@/blocks/statusStyles'
 import { toDay } from './dates'
 import { deleteDays, detachDay, resetDay, saveRepeat } from './editDay'
@@ -32,6 +34,9 @@ export function useBlockActions() {
       // A parent habit may now be done, or no longer
       await syncParents(block.parent_id, slot?.on ?? block.start_date ?? toDay(new Date()))
     },
+  )
+  const setReminder = useChange('blocks', (block: Block, values: BlockInput) =>
+    blocks.patch(block.id, reminderColumns(values)),
   )
   const completeAll = useChange('blocks', async (targets: Target[]) => {
     for (const { block, slot } of targets) {
@@ -75,5 +80,7 @@ export function useBlockActions() {
     /** Takes an instance that was added by hand off its day */
     removeInstance: (block: Block, slot: Slot) => removeInstance(block.id, slot),
     completeAll,
+    /** Changes when a block reminds, on all of its days */
+    setReminder,
   }
 }
