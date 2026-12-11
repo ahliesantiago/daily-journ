@@ -22,6 +22,8 @@ export const metricSchema = z.object({
   unit: z.string().trim().max(20, 'Use 20 characters or fewer'),
   /** Empty means no icon */
   icon: z.enum(['', ...iconNames]),
+  /** Empty means no color */
+  color: z.enum(['', ...colorNames]),
 })
 
 export const scaleSchema = z.object({

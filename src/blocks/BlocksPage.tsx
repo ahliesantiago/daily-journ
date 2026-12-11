@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { Filter as FilterIcon, Plus, X } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { BlockDialog, type BlockDialogState } from '@/calendar/BlockDialog'
 import { addDays, toDay } from '@/calendar/dates'
 import { openBlock } from '@/calendar/openBlock'
 import { SelectionBar } from '@/calendar/SelectionBar'
 import { useBlockActions } from '@/calendar/useBlockActions'
 import { Button } from '@/components/ui/button'
-import { blocks, type Block, type BlockFilter } from '@/data/blocks'
+import { blocks, type Block, type BlockFilter, type RepeatState } from '@/data/blocks'
 import {
   defaultSettings,
   fallbackDuration,
@@ -27,9 +28,17 @@ import { childrenOf } from './family'
 import { GanttView } from './GanttView'
 import { ganttDays, ganttStart } from './ganttWindow'
 import { GroupOrder } from './GroupOrder'
-import { groupBlocks, groupings, missingOf, type GroupBy, type Missing } from './grouping'
+import { groupBlocks, groupings, inOrder, missingOf, type GroupBy, type Missing } from './grouping'
 import { MatrixView } from './MatrixView'
 import { moveBlock } from './moveBlock'
+import {
+  chosenOf,
+  describeChosen,
+  matches,
+  narrowingKeys,
+  narrowingOf,
+  type NarrowingKey,
+} from './narrowing'
 import { NewBlock } from './NewBlock'
 import { TimelineView } from './TimelineView'
 import { useChosen } from './useChosen'
@@ -40,6 +49,7 @@ type Filter = BlockFilter | 'unorganized'
 const filters: { value: Filter; label: string }[] = [
   { value: 'latest', label: 'Latest' },
   { value: 'unscheduled', label: 'Unscheduled' },
+  { value: 'repeating', label: 'Repeating' },
   { value: 'completed', label: 'Completed' },
   { value: 'cancelled', label: 'Cancelled' },
   { value: 'archived', label: 'Archived' },
@@ -60,10 +70,24 @@ type View = (typeof views)[number]['value']
 const emptyMessages: Record<Filter, string> = {
   latest: 'No blocks yet.',
   unscheduled: 'No unscheduled blocks.',
+  repeating: 'No repeating blocks.',
   completed: 'No completed blocks.',
   cancelled: 'No cancelled blocks.',
   archived: 'No archived blocks.',
   unorganized: 'Every block is organized.',
+}
+
+const repeatStates: { value: RepeatState; label: string }[] = [
+  { value: 'active', label: 'Active' },
+  { value: 'ended', label: 'Ended' },
+  { value: 'all', label: 'All' },
+]
+
+const narrowingLabels: Record<NarrowingKey, { label: string; any: string }> = {
+  category: { label: 'Category', any: 'Any category' },
+  tag: { label: 'Tag', any: 'Any tag' },
+  type: { label: 'Type', any: 'Any type' },
+  priority: { label: 'Priority', any: 'Any priority' },
 }
 
 const missingLabels: Record<Missing, string> = {
@@ -85,6 +109,9 @@ export function BlocksPage() {
   const [ordering, setOrdering] = useState(false)
   const [showFinished, setShowFinished] = useState(false)
   const [missing, setMissing] = useState<Missing[]>(['category', 'priority', 'schedule'])
+  const [repeats, setRepeats] = useState<RepeatState>('active')
+  const [narrowingOpen, setNarrowingOpen] = useState(false)
+  const [params, setParams] = useSearchParams()
   const [adding, setAdding] = useState(false)
   const [chartStart, setChartStart] = useState<string | null>(null)
   const [dialog, setDialog] = useState<BlockDialogState | null>(null)
@@ -94,6 +121,22 @@ export function BlocksPage() {
   // Settings saved before a newer setting existed don't have it yet
   const settings = saved ? { ...defaultSettings, ...saved } : defaultSettings
   const { ready: lists, error: listsError } = useTemplateLists()
+  // Filters live in the address, so a category or tag can link to its blocks
+  const chosenFilters = chosenOf(params)
+  const narrowing = narrowingOf(chosenFilters, lists)
+  const narrowed = Object.keys(chosenFilters).length > 0
+
+  function choose(key: NarrowingKey, value: string) {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (value) next.set(key, value)
+        else next.delete(key)
+        return next
+      },
+      { replace: true },
+    )
+  }
 
   // The board has columns, so it always has something to group by
   const grouping: GroupBy = view === 'board' && by === 'none' ? 'priority' : by
@@ -103,9 +146,10 @@ export function BlocksPage() {
   const plain = view === 'list' && grouping === 'none'
   const count = plain ? undefined : viewCount
   const query = useQuery({
-    queryKey: ['blocks', fetched, count ?? 'usual'],
-    queryFn: () => (count ? blocks.list(fetched, count) : blocks.list(fetched)),
-    enabled: view !== 'gantt' && view !== 'timeline',
+    queryKey: ['blocks', fetched, count ?? 'usual', chosenFilters, repeats],
+    queryFn: () => blocks.list(fetched, count, narrowing, repeats),
+    // Whether a priority is None is only known once the priorities are
+    enabled: view !== 'gantt' && view !== 'timeline' && (!chosenFilters.priority || Boolean(lists)),
   })
   const today = toDay(new Date())
   const scope = `${filter}|${view}|${grouping}`
@@ -312,6 +356,36 @@ export function BlocksPage() {
               Show finished
             </label>
           )}
+          {filter === 'repeating' && !byDate && (
+            <div role="group" aria-label="Repeats" className="flex gap-1">
+              {repeatStates.map(({ value, label }) => (
+                <Button
+                  key={value}
+                  size="sm"
+                  variant={repeats === value ? 'secondary' : 'ghost'}
+                  aria-pressed={repeats === value}
+                  onClick={() => setRepeats(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          )}
+          <Button
+            size="sm"
+            variant={narrowingOpen ? 'secondary' : 'outline'}
+            aria-expanded={narrowingOpen}
+            aria-controls="block-filters"
+            onClick={() => setNarrowingOpen(!narrowingOpen)}
+          >
+            <FilterIcon aria-hidden />
+            Filter
+            {narrowed && (
+              <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
+                {Object.keys(chosenFilters).length}
+              </span>
+            )}
+          </Button>
           {filter === 'unorganized' && !byDate && (
             <fieldset className="flex flex-wrap items-center gap-3 text-sm">
               <legend className="sr-only">Missing</legend>
@@ -334,6 +408,60 @@ export function BlocksPage() {
             </fieldset>
           )}
         </div>
+        {narrowingOpen && lists && (
+          <div
+            id="block-filters"
+            className={cn('flex flex-wrap items-center gap-2', chosen.active && 'hidden')}
+          >
+            {narrowingKeys.map((key) => {
+              const options =
+                key === 'category'
+                  ? inOrder(lists.categories, order.category)
+                  : key === 'type'
+                    ? inOrder(lists.types, order.type)
+                    : key === 'tag'
+                      ? lists.tags
+                      : [...lists.priorities].sort((a, b) => a.position - b.position)
+              return (
+                <label key={key} className="flex items-center gap-1.5 text-sm">
+                  <span className="sr-only">{narrowingLabels[key].label}</span>
+                  <select
+                    value={chosenFilters[key] ?? ''}
+                    onChange={(event) => choose(key, event.target.value)}
+                    className={selectClass}
+                  >
+                    <option value="">{narrowingLabels[key].any}</option>
+                    {options.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )
+            })}
+          </div>
+        )}
+        {narrowed && lists && (
+          <ul
+            aria-label="Filters"
+            className={cn('flex flex-wrap gap-2', chosen.active && 'hidden')}
+          >
+            {describeChosen(chosenFilters, lists).map(({ key, name }) => (
+              <li key={key}>
+                <Button
+                  size="xs"
+                  variant="secondary"
+                  aria-label={`Remove filter ${narrowingLabels[key].label}: ${name}`}
+                  onClick={() => choose(key, '')}
+                >
+                  {narrowingLabels[key].label}: {name}
+                  <X aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
         {listsError && <p role="alert">{listsError.message}</p>}
         {error && <p role="alert">{error}</p>}
         {adding && lists && (
@@ -355,6 +483,7 @@ export function BlocksPage() {
                 items={all.filter(
                   (block) =>
                     block.recurrence_kind === 'none' &&
+                    matches(block, narrowing) &&
                     (showFinished ||
                       (block.status !== 'completed' && block.status !== 'cancelled')),
                 )}
@@ -372,7 +501,9 @@ export function BlocksPage() {
           <Loaded query={dated}>
             {(all) => (
               <TimelineView
-                items={all.filter((block) => !block.auto_completes || showFinished)}
+                items={all.filter(
+                  (block) => (!block.auto_completes || showFinished) && matches(block, narrowing),
+                )}
                 by={grouping}
                 lists={lists}
                 today={today}
@@ -386,7 +517,11 @@ export function BlocksPage() {
             {(all) => {
               const items = shown(all)
               if (items.length === 0) {
-                return <p className="text-muted-foreground">{emptyMessages[filter]}</p>
+                return (
+                  <p className="text-muted-foreground">
+                    {narrowed ? 'No blocks match these filters.' : emptyMessages[filter]}
+                  </p>
+                )
               }
               if (!lists) return <p className="text-muted-foreground">Loading…</p>
               const groups = groupBlocks(items, grouping, lists, order, view === 'board')

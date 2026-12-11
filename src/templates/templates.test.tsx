@@ -281,19 +281,39 @@ describe('Templates', () => {
 
       expect(screen.getByText('Default for new blocks')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Delete Default' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Make Default the default' })).toBeNull()
       expect(screen.getByRole('button', { name: 'Delete Work' })).toBeInTheDocument()
+
+      click('Edit Default')
+      expect(screen.getByLabelText('Default for new blocks')).toBeChecked()
+      expect(screen.getByLabelText('Default for new blocks')).toBeDisabled()
     })
 
-    it('makes another category the default', async () => {
+    it('makes another category the default from its edit form', async () => {
       settingsData.saveSettings.mockResolvedValue(undefined)
+      templatesData.categories.update.mockResolvedValue(null)
       await open('/templates/categories')
       await screen.findByText('Work')
 
-      click('Make Work the default')
+      click('Edit Work')
+      fireEvent.click(screen.getByLabelText('Default for new blocks'))
+      click('Save')
 
       await vi.waitFor(() =>
         expect(settingsData.saveSettings).toHaveBeenCalledWith({ defaultCategoryId: 'b' }),
+      )
+      expect(templatesData.categories.update).toHaveBeenCalledWith('b', {
+        name: 'Work',
+        color: 'blue',
+      })
+    })
+
+    it('links each category to its blocks', async () => {
+      await open('/templates/categories')
+      await screen.findByText('Work')
+
+      expect(screen.getByRole('link', { name: 'View blocks in Work' })).toHaveAttribute(
+        'href',
+        '/blocks?category=b',
       )
     })
 
@@ -384,6 +404,7 @@ describe('Templates', () => {
       expect(picker.queryByRole('button', { name: 'Coffee' })).not.toBeInTheDocument()
       fireEvent.click(picker.getByRole('button', { name: 'Footprints' }))
       expect(form.getByRole('button', { name: 'Icon Footprints' })).toBeInTheDocument()
+      fireEvent.click(form.getByRole('radio', { name: 'Teal' }))
       click('Add metric')
 
       await vi.waitFor(() =>
@@ -393,6 +414,7 @@ describe('Templates', () => {
           ratingMax: 5,
           unit: 'km',
           icon: 'footprints',
+          color: 'teal',
         }),
       )
     })

@@ -681,6 +681,7 @@ export type Database = {
       }
       metrics: {
         Row: {
+          color: string | null
           created_at: string
           icon: string | null
           id: string
@@ -694,6 +695,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          color?: string | null
           created_at?: string
           icon?: string | null
           id?: string
@@ -706,6 +708,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          color?: string | null
           created_at?: string
           icon?: string | null
           id?: string

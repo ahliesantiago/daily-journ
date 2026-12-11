@@ -152,7 +152,60 @@ export type Progress = Pick<
   'block_id' | 'logged_on' | 'amount'
 >
 
-export type BlockFilter = 'latest' | 'unscheduled' | 'completed' | 'cancelled' | 'archived'
+export type BlockFilter =
+  'latest' | 'unscheduled' | 'repeating' | 'completed' | 'cancelled' | 'archived'
+
+/** Which repeating blocks the Repeating filter shows, by whether their repeats have ended */
+export type RepeatState = 'active' | 'ended' | 'all'
+
+/** Narrows a list to blocks with some category, tag, type or priority */
+export interface Narrowing {
+  categoryId?: string
+  tagId?: string
+  typeId?: string
+  /** `none` also takes blocks with no priority, which count as the None priority */
+  priority?: { id: string; none: boolean }
+}
+
+/** Joins that are only there to filter by a category or a tag. They leave the block's own lists whole */
+function narrowSelect(select: string, { categoryId, tagId }: Narrowing) {
+  return [
+    select,
+    categoryId && 'in_category:block_categories!inner(category_id)',
+    tagId && 'with_tag:block_tags!inner(tag_id)',
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
+function narrowed<Query extends NarrowableQuery>(
+  query: Query,
+  { categoryId, tagId, typeId, priority }: Narrowing,
+): Query {
+  let next = query
+  if (categoryId) next = next.eq('in_category.category_id', categoryId)
+  if (tagId) next = next.eq('with_tag.tag_id', tagId)
+  if (typeId) next = next.eq('type_id', typeId)
+  if (priority) {
+    next = priority.none
+      ? next.or(`priority_id.is.null,priority_id.eq.${priority.id}`)
+      : next.eq('priority_id', priority.id)
+  }
+  return next
+}
+
+interface NarrowableQuery {
+  eq: (column: string, value: string) => this
+  or: (filters: string) => this
+}
+
+/** Drops the joins `narrowSelect` adds */
+function withoutNarrowing(row: object) {
+  const rest: Record<string, unknown> = { ...row }
+  delete rest.in_category
+  delete rest.with_tag
+  return rest as unknown as Parameters<typeof toBlock>[0]
+}
 
 const db = () => getSupabase()
 
@@ -345,37 +398,60 @@ export const blocks = {
   },
   /** The blocks that can appear on a day */
   listForDay: (day: string): Promise<Block[]> => blocks.listForRange(day, day),
-  /** Newest first. Unscheduled blocks are the ones without a date */
-  list: async (filter: BlockFilter, count = limit): Promise<Block[]> => {
-    let query = db()
-      .from('blocks')
-      .select(withLinks)
-      // A habit changed from a date onward is listed once, as it is now
-      .is('replaced_by', null)
-      .order('created_at', { ascending: false })
-      .limit(count)
+  /**
+   * Newest first. Unscheduled blocks are the ones without a date. Repeating ones leave habits
+   * out, as they have their own page, and `repeats` says whether ended ones are wanted
+   */
+  list: async (
+    filter: BlockFilter,
+    count = limit,
+    narrowing: Narrowing = {},
+    repeats: RepeatState = 'all',
+  ): Promise<Block[]> => {
+    const today = toDay(new Date())
+    let query = narrowed(
+      db()
+        .from('blocks')
+        .select(narrowSelect(withLinks, narrowing))
+        // A habit changed from a date onward is listed once, as it is now
+        .is('replaced_by', null)
+        .order('created_at', { ascending: false })
+        .limit(count),
+      narrowing,
+    )
     query =
       filter === 'archived' ? query.not('archived_at', 'is', null) : query.is('archived_at', null)
     if (filter === 'unscheduled') query = query.is('start_date', null)
     if (filter === 'completed' || filter === 'cancelled') query = query.eq('status', filter)
+    if (filter === 'repeating') {
+      query = query.neq('recurrence_kind', 'none').is('habit_direction', null)
+      if (repeats === 'active') query = query.or(`repeat_until.is.null,repeat_until.gte.${today}`)
+      if (repeats === 'ended') query = query.lt('repeat_until', today)
+    }
 
-    const found = unwrapList(await query).map(toBlock)
+    const found = (unwrapList(await query) as object[]).map(withoutNarrowing).map(toBlock)
     if (filter !== 'completed') return found
     // Blocks of a type that completes by itself count as completed once over, though nothing
     // is saved for them
     const events = unwrapList(
-      await db()
-        .from('blocks')
-        .select(withLinks.replace('types(', 'types!inner('))
-        .eq('type.auto_completes', true)
-        .is('archived_at', null)
-        .eq('recurrence_kind', 'none')
-        .is('status', null)
-        .lte('start_date', toDay(new Date()))
-        .order('start_date', { ascending: false })
-        .limit(limit),
-    ) as unknown as Parameters<typeof toBlock>[0][]
-    const over = events.map(toBlock).filter((block) => blockStatus(block) === 'completed')
+      await narrowed(
+        db()
+          .from('blocks')
+          .select(narrowSelect(withLinks.replace('types(', 'types!inner('), narrowing))
+          .eq('type.auto_completes', true)
+          .is('archived_at', null)
+          .eq('recurrence_kind', 'none')
+          .is('status', null)
+          .lte('start_date', today)
+          .order('start_date', { ascending: false })
+          .limit(limit),
+        narrowing,
+      ),
+    ) as object[]
+    const over = events
+      .map(withoutNarrowing)
+      .map(toBlock)
+      .filter((block) => blockStatus(block) === 'completed')
     return [...found, ...over].sort((a, b) => b.created_at.localeCompare(a.created_at))
   },
   /** `link` says how a sub-block of a repeating block belongs to it */

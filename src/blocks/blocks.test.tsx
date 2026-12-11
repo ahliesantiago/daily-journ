@@ -155,7 +155,7 @@ describe('Blocks', () => {
     expect(
       within(screen.getByText('Buy milk').closest('li')!).getByText(/Unscheduled/),
     ).toBeInTheDocument()
-    expect(blocksData.list).toHaveBeenCalledWith('latest')
+    expect(blocksData.list).toHaveBeenCalledWith('latest', undefined, {}, 'active')
   })
 
   it('lists archived blocks', async () => {
@@ -163,7 +163,9 @@ describe('Blocks', () => {
     await open()
 
     click('Archived')
-    await vi.waitFor(() => expect(blocksData.list).toHaveBeenCalledWith('archived'))
+    await vi.waitFor(() =>
+      expect(blocksData.list).toHaveBeenCalledWith('archived', undefined, {}, 'active'),
+    )
   })
 
   it('finds completed and cancelled blocks, and shows the status', async () => {
@@ -173,9 +175,13 @@ describe('Blocks', () => {
     expect(await screen.findByText(/Appointments · Cancelled/)).toBeInTheDocument()
 
     click('Cancelled')
-    await vi.waitFor(() => expect(blocksData.list).toHaveBeenCalledWith('cancelled'))
+    await vi.waitFor(() =>
+      expect(blocksData.list).toHaveBeenCalledWith('cancelled', undefined, {}, 'active'),
+    )
     click('Completed')
-    await vi.waitFor(() => expect(blocksData.list).toHaveBeenCalledWith('completed'))
+    await vi.waitFor(() =>
+      expect(blocksData.list).toHaveBeenCalledWith('completed', undefined, {}, 'active'),
+    )
   })
 
   it('filters to blocks without a date', async () => {
@@ -184,7 +190,64 @@ describe('Blocks', () => {
 
     click('Unscheduled')
 
-    await vi.waitFor(() => expect(blocksData.list).toHaveBeenCalledWith('unscheduled'))
+    await vi.waitFor(() =>
+      expect(blocksData.list).toHaveBeenCalledWith('unscheduled', undefined, {}, 'active'),
+    )
+  })
+
+  describe('filters', () => {
+    it('lists repeating blocks, active ones first', async () => {
+      await open()
+      await screen.findByText('Dentist')
+
+      click('Repeating')
+      await vi.waitFor(() =>
+        expect(blocksData.list).toHaveBeenCalledWith('repeating', undefined, {}, 'active'),
+      )
+      click('Ended')
+      await vi.waitFor(() =>
+        expect(blocksData.list).toHaveBeenCalledWith('repeating', undefined, {}, 'ended'),
+      )
+    })
+
+    it('narrows the list by a category from the address, and lets the filter go', async () => {
+      renderApp('/blocks?category=health')
+      await screen.findByText('Dentist')
+
+      await vi.waitFor(() =>
+        expect(blocksData.list).toHaveBeenCalledWith(
+          'latest',
+          undefined,
+          { categoryId: 'health' },
+          'active',
+        ),
+      )
+      click('Remove filter Category: Health')
+      await vi.waitFor(() =>
+        expect(blocksData.list).toHaveBeenLastCalledWith('latest', undefined, {}, 'active'),
+      )
+    })
+
+    it('takes blocks without a priority as the None priority', async () => {
+      await open()
+      await screen.findByText('Dentist')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+      type_('Priority', 'none')
+      type_('Tag', 'planning')
+
+      await vi.waitFor(() =>
+        expect(blocksData.list).toHaveBeenLastCalledWith(
+          'latest',
+          undefined,
+          { tagId: 'planning', priority: { id: 'none', none: true } },
+          'active',
+        ),
+      )
+      expect(screen.getByRole('list', { name: 'Filters' })).toHaveTextContent(
+        /Tag: planning.*Priority: None/,
+      )
+    })
   })
 
   it('adds a block with only a title and a type', async () => {
@@ -1257,7 +1320,7 @@ describe('Blocks', () => {
       pick('Cards')
       fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'category' } })
 
-      expect(blocksData.list).toHaveBeenLastCalledWith('latest', 300)
+      expect(blocksData.list).toHaveBeenLastCalledWith('latest', 300, {}, 'active')
       const health = within(await screen.findByRole('region', { name: 'Health' }))
       expect(health.getByRole('button', { name: /Pay rent/ })).toBeInTheDocument()
       expect(

@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { metrics, type Metric } from '@/data/templates'
-import { EditorForm, Field } from './fields'
+import { cn } from '@/lib/utils'
+import { colorClass, colorNames, type ColorName } from './colors'
+import { ChoiceGroup, EditorForm, Field } from './fields'
 import { parse, useChange } from './helpers'
 import { iconOf, type IconName } from './icons'
 import { IconPicker } from './IconPicker'
@@ -11,6 +13,15 @@ import { Loaded } from './Loaded'
 import { metricSchema, type MetricInput } from './schemas'
 
 type Kind = MetricInput['kind']
+
+const colorChoices = [
+  { value: '' as const, label: 'No color', content: <span aria-hidden>–</span> },
+  ...colorNames.map((value) => ({
+    value,
+    label: value[0]!.toUpperCase() + value.slice(1),
+    className: colorClass(value),
+  })),
+]
 
 const kindLabels: Record<Kind, string> = { rating: 'Rating', number: 'Number', yes_no: 'Yes or no' }
 
@@ -28,7 +39,14 @@ function Editor({
   onSave,
   onCancel,
 }: {
-  initial: { name: string; kind: Kind; ratingMax: string; unit: string; icon: IconName | '' }
+  initial: {
+    name: string
+    kind: Kind
+    ratingMax: string
+    unit: string
+    icon: IconName | ''
+    color: ColorName | ''
+  }
   kindLocked?: boolean
   submitLabel: string
   onSave: (values: MetricInput) => Promise<void>
@@ -39,6 +57,7 @@ function Editor({
   const [ratingMax, setRatingMax] = useState(initial.ratingMax)
   const [unit, setUnit] = useState(initial.unit)
   const [icon, setIcon] = useState(initial.icon)
+  const [color, setColor] = useState(initial.color)
   const id = useId()
 
   return (
@@ -54,6 +73,7 @@ function Editor({
             ratingMax: kind === 'rating' ? Number(ratingMax) : 5,
             unit,
             icon,
+            color,
           }),
         )
       }
@@ -99,6 +119,7 @@ function Editor({
         </Field>
       )}
       <IconPicker value={icon} onChange={setIcon} />
+      <ChoiceGroup legend="Color" value={color} onChange={setColor} options={colorChoices} />
     </EditorForm>
   )
 }
@@ -133,6 +154,7 @@ export function MetricsSection() {
                         ratingMax: String(item.rating_max ?? 5),
                         unit: item.unit ?? '',
                         icon: (item.icon ?? '') as IconName | '',
+                        color: (item.color ?? '') as ColorName | '',
                       }}
                       kindLocked
                       submitLabel="Save"
@@ -145,7 +167,12 @@ export function MetricsSection() {
                   )}
                 >
                   <div className="flex items-center gap-3">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                    <span
+                      className={cn(
+                        'flex size-9 shrink-0 items-center justify-center rounded-md',
+                        item.color ? colorClass(item.color) : 'bg-muted text-muted-foreground',
+                      )}
+                    >
                       {Icon && <Icon aria-hidden className="size-5" />}
                     </span>
                     <div>
@@ -170,7 +197,7 @@ export function MetricsSection() {
         <h2 className="mb-3 font-medium">Add a metric</h2>
         <Editor
           key={added}
-          initial={{ name: '', kind: 'rating', ratingMax: '5', unit: '', icon: '' }}
+          initial={{ name: '', kind: 'rating', ratingMax: '5', unit: '', icon: '', color: '' }}
           submitLabel="Add metric"
           onSave={async (values) => {
             await create(values)

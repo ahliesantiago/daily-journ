@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { List } from 'lucide-react'
 import { useId, useState } from 'react'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { saveSettings } from '@/data/settings'
@@ -25,21 +27,27 @@ function Editor({
   submitLabel,
   onSave,
   onCancel,
+  isDefault,
 }: {
   initial: { name: string; color: ColorName }
   submitLabel: string
-  onSave: (values: ColoredInput) => Promise<void>
+  /** `makeDefault` is true when the item should become the default for new blocks */
+  onSave: (values: ColoredInput, makeDefault: boolean) => Promise<void>
   onCancel?: () => void
+  /** For a category: whether it is the default now. Left out for tags */
+  isDefault?: boolean
 }) {
   const [name, setName] = useState(initial.name)
   const [color, setColor] = useState(initial.color)
+  const [makeDefault, setMakeDefault] = useState(isDefault ?? false)
   const nameId = useId()
+  const defaultId = useId()
 
   return (
     <EditorForm
       submitLabel={submitLabel}
       onCancel={onCancel}
-      onSubmit={() => onSave(parse(coloredSchema, { name, color }))}
+      onSubmit={() => onSave(parse(coloredSchema, { name, color }), makeDefault && !isDefault)}
     >
       <Field label="Name" htmlFor={nameId}>
         <Input id={nameId} value={name} onChange={(event) => setName(event.target.value)} />
@@ -54,6 +62,26 @@ function Editor({
           className: colorClass(value),
         }))}
       />
+      {isDefault !== undefined && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor={defaultId} className="flex items-center gap-2 text-sm">
+            <input
+              id={defaultId}
+              type="checkbox"
+              checked={makeDefault}
+              // The default stays until another category takes its place
+              disabled={isDefault}
+              onChange={(event) => setMakeDefault(event.target.checked)}
+            />
+            Default for new blocks
+          </label>
+          {isDefault && (
+            <p className="text-xs text-muted-foreground">
+              To change it, make another category the default.
+            </p>
+          )}
+        </div>
+      )}
     </EditorForm>
   )
 }
@@ -95,24 +123,25 @@ function ColoredSection<Item extends Tag | Category>({
                     // The default can't go until another takes its place
                     onRemove={isDefault ? undefined : () => remove(item.id)}
                     extraActions={
-                      defaults && !isDefault ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Make ${item.name} the default`}
-                          onClick={() => void defaults.choose(item.id)}
+                      <Button variant="ghost" size="sm" asChild>
+                        <Link
+                          to={`/blocks?${table === 'tags' ? 'tag' : 'category'}=${item.id}`}
+                          aria-label={`View blocks in ${item.name}`}
                         >
-                          Make default
-                        </Button>
-                      ) : undefined
+                          <List aria-hidden />
+                          <span className="hidden sm:inline">View blocks</span>
+                        </Link>
+                      </Button>
                     }
                     edit={(close) => (
                       <Editor
                         initial={{ name: item.name, color: item.color as ColorName }}
                         submitLabel="Save"
                         onCancel={close}
-                        onSave={async (values) => {
+                        isDefault={defaults ? isDefault : undefined}
+                        onSave={async (values, makeDefault) => {
                           await update(item.id, values)
+                          if (makeDefault) await defaults?.choose(item.id)
                           close()
                         }}
                       />
@@ -160,27 +189,13 @@ export function TagsSection() {
 
 export function CategoriesSection() {
   const settings = useSettings()
-  const save = useChange('settings', (id: string) => saveSettings({ defaultCategoryId: id }))
-  const [error, setError] = useState('')
-  async function choose(id: string) {
-    setError('')
-    try {
-      await save(id)
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Something went wrong')
-    }
-  }
+  const choose = useChange('settings', (id: string) => saveSettings({ defaultCategoryId: id }))
   return (
     <div className="flex flex-col gap-3">
       <p className="max-w-2xl text-sm text-muted-foreground">
         Every block has at least one category. New blocks start in the default one, which can't be
-        deleted until another is made the default.
+        deleted until another is made the default. Edit a category to make it the default.
       </p>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
       <ColoredSection
         table="categories"
         noun="category"

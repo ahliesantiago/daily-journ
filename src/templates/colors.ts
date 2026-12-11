@@ -14,6 +14,25 @@ export const colors = {
     'bg-white text-gray-900 ring-1 ring-gray-300 ring-inset dark:bg-gray-100 dark:text-gray-900 dark:ring-gray-400',
 } as const
 
+/** Lighter than `colors`, for a whole card such as a metric's */
+export const tints: Record<ColorName, string> = {
+  red: 'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/40',
+  orange: 'border-orange-200 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/40',
+  amber: 'border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40',
+  green: 'border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950/40',
+  teal: 'border-teal-200 bg-teal-50 dark:border-teal-900 dark:bg-teal-950/40',
+  blue: 'border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/40',
+  violet: 'border-violet-200 bg-violet-50 dark:border-violet-900 dark:bg-violet-950/40',
+  pink: 'border-pink-200 bg-pink-50 dark:border-pink-900 dark:bg-pink-950/40',
+  gray: 'border-gray-300 bg-gray-50 dark:border-gray-700 dark:bg-gray-900/60',
+  light: 'bg-white dark:bg-gray-100 dark:text-gray-900',
+}
+
+/** A card's tint, or none for no color or one this version doesn't know */
+export function tintClass(color: string | null | undefined) {
+  return color && color in tints ? tints[color as ColorName] : undefined
+}
+
 export type ColorName = keyof typeof colors
 
 export const colorNames = Object.keys(colors) as [ColorName, ...ColorName[]]

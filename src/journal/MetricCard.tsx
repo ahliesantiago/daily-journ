@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input'
 import { metricEntries, type MetricEntry } from '@/data/metrics'
 import type { Metric } from '@/data/templates'
 import { cn } from '@/lib/utils'
+import { tintClass } from '@/templates/colors'
 import { useChange } from '@/templates/helpers'
 import { iconChoice } from '@/templates/icons'
 
@@ -86,7 +87,10 @@ export function MetricCard({
   return (
     <li
       aria-label={metric.name}
-      className="flex flex-col gap-2 rounded-xl border bg-card px-3 py-2.5"
+      className={cn(
+        'flex flex-col gap-2 rounded-xl border px-3 py-2.5',
+        tintClass(metric.color) ?? 'bg-card',
+      )}
     >
       <div className="flex h-6 items-center gap-2">
         {look && <look.icon aria-hidden className="size-4 text-muted-foreground" />}

@@ -7,6 +7,7 @@ import type { MetricsView } from '@/data/settings'
 import { metrics, type Metric } from '@/data/templates'
 import { MetricCard } from '@/journal/MetricCard'
 import { cn } from '@/lib/utils'
+import { colorClass } from '@/templates/colors'
 import { iconChoice } from '@/templates/icons'
 
 function Icon({ metric }: { metric: Metric }) {
@@ -111,12 +112,20 @@ export function MetricsPanel({ day, startAs }: { day: string; startAs: MetricsVi
                   aria-pressed={picked === metric.id}
                   onClick={() => setPicked(picked === metric.id ? null : metric.id)}
                   className={cn(
-                    'flex size-11 items-center justify-center rounded-lg border bg-card focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
-                    filled && 'border-primary bg-primary/15 text-primary',
+                    'relative flex size-11 items-center justify-center rounded-lg border focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+                    metric.color ? colorClass(metric.color) : 'bg-card',
+                    filled && 'border-primary',
+                    filled && !metric.color && 'bg-primary/15 text-primary',
                     picked === metric.id && 'ring-2 ring-primary',
                   )}
                 >
                   <Icon metric={metric} />
+                  {filled && metric.color && (
+                    <span
+                      aria-hidden
+                      className="absolute -top-1 -right-1 size-2.5 rounded-full border border-card bg-primary"
+                    />
+                  )}
                 </button>
               )
             })}
