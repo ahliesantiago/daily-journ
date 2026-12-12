@@ -154,13 +154,14 @@
   gap: 0.5rem;
   grid-template-areas:
     'hours'
-    'unfixed';
+    'unfixed'
+    'filters';
 }
 
 /* On phones the hours and the sections under them share the screen, and the hours take what's left */
 @media (max-width: 47.99rem) {
   .calendar-layout {
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto auto;
     height: calc(100dvh - 12rem);
     min-height: 28rem;
   }
@@ -170,7 +171,7 @@
   /* The hours take the full height, and the section sits under them */
   .calendar-layout {
     gap: 0.5rem;
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto auto;
   }
 }
 

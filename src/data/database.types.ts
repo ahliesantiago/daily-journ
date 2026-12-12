@@ -1122,6 +1122,7 @@ export type Database = {
           default_category_id: string | null
           default_duration_minutes: number
           group_order: NonNullable<Json>
+          hidden_category_ids: string[]
           id: string
           matrix_important_priorities: string[] | null
           matrix_urgent_days: number
@@ -1143,6 +1144,7 @@ export type Database = {
           default_category_id?: string | null
           default_duration_minutes?: number
           group_order?: NonNullable<Json>
+          hidden_category_ids?: string[]
           id?: string
           matrix_important_priorities?: string[] | null
           matrix_urgent_days?: number
@@ -1163,6 +1165,7 @@ export type Database = {
           default_category_id?: string | null
           default_duration_minutes?: number
           group_order?: NonNullable<Json>
+          hidden_category_ids?: string[]
           id?: string
           matrix_important_priorities?: string[] | null
           matrix_urgent_days?: number

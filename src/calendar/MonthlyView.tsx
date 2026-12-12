@@ -23,6 +23,7 @@ import { useCompletion } from './useCompletion'
 import { useMediaQuery, wideScreen } from './useMediaQuery'
 import { useRange } from './useRange'
 import { ViewControls } from './ViewControls'
+import { CalendarFilters } from './CalendarFilters'
 import { ViewHeading } from './ViewHeading'
 import { BlockIcon } from '@/blocks/BlockIcon'
 
@@ -73,9 +74,6 @@ export function MonthlyView({
           onNext={() => onDayChange(addMonths(day, 1))}
           onToday={() => onDayChange(today)}
           atToday={day === today}
-          hiddenCount={range.hiddenCount}
-          showHidden={showHidden}
-          onShowHidden={setShowHidden}
         />
         <ViewHeading full={monthTitle(day)} short={monthTitle(day)} />
         <Button
@@ -205,6 +203,14 @@ export function MonthlyView({
             )
           })}
         </ul>
+      </div>
+      <div className="mt-2">
+        <CalendarFilters
+          lists={lists}
+          hiddenCount={range.hiddenCount}
+          showHidden={showHidden}
+          onShowHidden={setShowHidden}
+        />
       </div>
       {!wide && (
         <section aria-label="Selected day" className="mt-4">

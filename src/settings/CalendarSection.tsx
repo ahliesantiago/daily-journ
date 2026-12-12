@@ -1,5 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useId } from 'react'
 import {
   displayOptions,
   statusClass,
@@ -8,7 +8,9 @@ import {
   type Display,
 } from '@/blocks/statusStyles'
 import { forgetCollapsed } from '@/calendar/collapsed'
-import { saveSettings, type Settings, type WeekStart } from '@/data/settings'
+import { type Settings, type WeekStart } from '@/data/settings'
+import { categories } from '@/data/templates'
+import { useChangeSettings } from '@/data/useSettings'
 import { cn } from '@/lib/utils'
 
 const rows: { status: BlockStatus; key: keyof Settings }[] = [
@@ -31,20 +33,9 @@ function Preview({ display, status }: { display: Display; status: BlockStatus })
 
 export function CalendarSection({ settings }: { settings: Settings }) {
   const id = useId()
-  const queryClient = useQueryClient()
-  const [error, setError] = useState('')
-
-  async function change(changes: Partial<Settings>) {
-    setError('')
-    // Shows the new choice right away, and goes back if it can't be saved
-    queryClient.setQueryData<Settings>(['settings'], { ...settings, ...changes })
-    try {
-      await saveSettings(changes)
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Something went wrong')
-    }
-    await queryClient.invalidateQueries({ queryKey: ['settings'] })
-  }
+  const { change, error } = useChangeSettings()
+  const categoryList = useQuery({ queryKey: ['categories'], queryFn: categories.list })
+  const hidden = settings.hiddenCategoryIds
 
   return (
     <section aria-labelledby="calendar-heading" className="mt-8">
@@ -109,6 +100,39 @@ export function CalendarSection({ settings }: { settings: Settings }) {
             <option value="collapsed">Collapsed</option>
             <option value="expanded">Expanded</option>
           </select>
+        </div>
+        <div
+          role="group"
+          aria-labelledby={`${id}-categories`}
+          className="grid gap-2 border-t pt-3 sm:grid-cols-[10rem_1fr]"
+        >
+          <span id={`${id}-categories`} className="text-sm font-medium">
+            Categories shown
+          </span>
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+              {categoryList.data?.map((category) => (
+                <label key={category.id} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={!hidden.includes(category.id)}
+                    onChange={(event) =>
+                      void change({
+                        hiddenCategoryIds: event.target.checked
+                          ? hidden.filter((other) => other !== category.id)
+                          : [...hidden, category.id],
+                      })
+                    }
+                  />
+                  {category.name}
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Blocks in categories that are off are left out of the calendar. A block shows if any
+              of its categories is on. The tabs under the calendar change this too.
+            </p>
+          </div>
         </div>
         {error && (
           <p role="alert" className="text-sm text-destructive">

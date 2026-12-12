@@ -348,7 +348,7 @@ describe('calendar views', () => {
       await open()
       await vi.waitFor(() => expect(screen.queryByText('Call mum')).not.toBeInTheDocument())
 
-      fireEvent.click(screen.getByLabelText('Show hidden blocks (1)'))
+      fireEvent.click(screen.getByRole('button', { name: 'Hidden (1)' }))
 
       expect(screen.getByText('Call mum')).toBeInTheDocument()
     })

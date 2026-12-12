@@ -18,7 +18,8 @@ import { CompleteDialog } from './CompleteDialog'
 import type { Scope } from './changes'
 import { addDays, longDay, mediumDay, toDay } from './dates'
 import { DayGrid } from './DayGrid'
-import { isHidden } from './look'
+import { CalendarFilters } from './CalendarFilters'
+import { inShownCategory, isHidden } from './look'
 import { placementsOnDay, type Placement } from './occurrences'
 import { ScopeDialog } from './ScopeDialog'
 import { NoFixedSchedule, type SideItem } from './SideSections'
@@ -84,21 +85,25 @@ export function DailyView({
   const dragging = useDragging(() => placements, extras.family.subBlocks)
   const selecting = useSelecting(dragging, day)
 
-  const shown = (status: string | null) => showHidden || !isHidden(settings, status)
-  const hiddenCount = placements.filter(({ status }) => isHidden(settings, status)).length
+  const shown = ({ block, status }: Placement) =>
+    inShownCategory(settings, block) && (showHidden || !isHidden(settings, status))
+  const hiddenCount = placements.filter(
+    ({ block, status }) => inShownCategory(settings, block) && isHidden(settings, status),
+  ).length
+  const backlogItems = backlog.items.filter((item) => inShownCategory(settings, item.block))
 
   const gridItems = dragging
     .preview(new Map([[day, placements.filter(({ kind }) => kind === 'timed')]]))
     .get(day)!
-    .filter(({ status }) => shown(status))
+    .filter(shown)
     .map((placement) => extras.gridItem(placement, day))
   // Blocks meant to take the whole day go in the band over the hours
   const bars = packBars([day], () =>
-    placements.filter((placement) => inAllDayBand(placement) && shown(placement.status)),
+    placements.filter((placement) => inAllDayBand(placement) && shown(placement)),
   )
   const unfixed: SideItem[] = placements
     .filter((placement) => placement.kind === 'unfixed' && !inAllDayBand(placement))
-    .filter(({ status }) => shown(status))
+    .filter(shown)
     .map((placement) => ({
       key: placement.key,
       block: placement.block,
@@ -191,7 +196,7 @@ export function DailyView({
             Open calendar
           </Link>
         )}
-        {hiddenCount > 0 && (
+        {overview && hiddenCount > 0 && (
           <label className="flex items-center gap-2 text-sm max-md:order-last">
             <input
               type="checkbox"
@@ -283,10 +288,10 @@ export function DailyView({
           ) : (
             <UnscheduledSection
               unfixed={unfixed}
-              backlogCount={backlog.items.length}
+              backlogCount={backlogItems.length}
               backlog={
                 <BacklogList
-                  items={backlog.items}
+                  items={backlogItems}
                   look={(item) => extras.look(item.block, null)}
                   onOpen={(item) => {
                     setDialogDay(item.day)
@@ -300,6 +305,15 @@ export function DailyView({
                 />
               }
               {...sideActions}
+            />
+          )}
+          {!overview && (
+            <CalendarFilters
+              lists={lists}
+              hiddenCount={hiddenCount}
+              showHidden={showHidden}
+              onShowHidden={setShowHidden}
+              style={{ gridArea: 'filters' }}
             />
           )}
         </div>

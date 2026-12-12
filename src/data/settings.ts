@@ -35,6 +35,8 @@ export interface Settings {
   reminderMinutes: number
   /** How long a snoozed reminder waits */
   snoozeMinutes: number
+  /** Categories whose blocks the calendar leaves out */
+  hiddenCategoryIds: string[]
 }
 
 /** What applies until a setting is changed. The database uses the same values */
@@ -53,6 +55,7 @@ export const defaultSettings: Settings = {
   defaultCategoryId: null,
   reminderMinutes: 10,
   snoozeMinutes: 10,
+  hiddenCategoryIds: [],
 }
 
 export const fallbackDuration = defaultSettings.defaultDurationMinutes
@@ -78,6 +81,7 @@ export async function getSettings(): Promise<Settings> {
     defaultCategoryId: data.default_category_id ?? null,
     reminderMinutes: data.reminder_minutes ?? defaultSettings.reminderMinutes,
     snoozeMinutes: data.snooze_minutes ?? defaultSettings.snoozeMinutes,
+    hiddenCategoryIds: data.hidden_category_ids ?? [],
   }
 }
 
@@ -98,6 +102,7 @@ export async function saveSettings(changes: Partial<Settings>) {
     default_category_id: changes.defaultCategoryId,
     reminder_minutes: changes.reminderMinutes,
     snooze_minutes: changes.snoozeMinutes,
+    hidden_category_ids: changes.hiddenCategoryIds,
   }
   // Leaves out what wasn't given, so those keep their saved value
   const defined = Object.fromEntries(

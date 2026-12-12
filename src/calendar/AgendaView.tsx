@@ -13,6 +13,7 @@ import type { Placement } from './occurrences'
 import type { Scope } from './changes'
 import { SelectionBar } from './SelectionBar'
 import { useCompletion } from './useCompletion'
+import { CalendarFilters } from './CalendarFilters'
 import { useRange } from './useRange'
 import { useSelecting } from './useSelecting'
 
@@ -132,16 +133,6 @@ export function AgendaView({
               )
             })}
           </div>
-          {(range.hiddenCount > 0 || showHidden) && (
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={showHidden}
-                onChange={(event) => setShowHidden(event.target.checked)}
-              />
-              Show hidden blocks ({range.hiddenCount})
-            </label>
-          )}
         </div>
         <Button
           size="sm"
@@ -158,6 +149,15 @@ export function AgendaView({
           {completion.error}
         </p>
       )}
+      {/* A long list has no bottom to put them at, so they stay in reach at the top */}
+      <div className="mb-4 max-w-2xl">
+        <CalendarFilters
+          lists={lists}
+          hiddenCount={range.hiddenCount}
+          showHidden={showHidden}
+          onShowHidden={setShowHidden}
+        />
+      </div>
       <div className="flex max-w-2xl flex-col gap-5">
         {range.query.isPending && <p className="text-muted-foreground">Loading…</p>}
         {range.query.isError && <p role="alert">{range.query.error.message}</p>}

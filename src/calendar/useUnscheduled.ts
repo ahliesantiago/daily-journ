@@ -7,7 +7,7 @@ import { amountOf, habitTypeOf, reached, trackingOf } from '@/habits/habit'
 import { countsRecords, doneBetween } from '@/habits/records'
 import { useProgress } from '@/habits/useProgress'
 import { useRecording } from '@/habits/useRecording'
-import { isHidden } from './look'
+import { inShownCategory, isHidden } from './look'
 import type { Placement } from './occurrences'
 import type { SideItem } from './SideSections'
 import { useCounting } from './useCounting'
@@ -77,6 +77,7 @@ export function useUnscheduled({
   const all = [...(floating.data ?? []), ...waiting]
     // A repeat that has ended has nothing left to do
     .filter((block) => !(block.repeat_until && block.repeat_until < day))
+    .filter((block) => inShownCategory(settings, block))
     // A repeat without set days that was given a place on the day is found there instead
     .filter((block) => !(floats(block) && placed.has(block.id)))
     .map((block) => {

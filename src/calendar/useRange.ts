@@ -3,7 +3,7 @@ import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { blocks, type Block } from '@/data/blocks'
 import { defaultSettings } from '@/data/settings'
 import { useSettings } from '@/data/useSettings'
-import { blockLook, isHidden } from './look'
+import { blockLook, inShownCategory, isHidden } from './look'
 import { placementsOnDay, type Placement } from './occurrences'
 
 /** Blocks without times come first, then by time, then by title */
@@ -25,9 +25,9 @@ export function useRange(days: string[], lists: TemplateLists | undefined, showH
 
   const placed = days.map((day) => ({
     day,
-    items: (query.data ?? []).flatMap((block) =>
-      placementsOnDay(block, day, settings.defaultDurationMinutes),
-    ),
+    items: (query.data ?? [])
+      .filter((block) => inShownCategory(settings, block))
+      .flatMap((block) => placementsOnDay(block, day, settings.defaultDurationMinutes)),
   }))
   const hiddenCount = placed
     .flatMap(({ items }) => items)

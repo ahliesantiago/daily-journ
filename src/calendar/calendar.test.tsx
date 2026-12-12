@@ -341,7 +341,10 @@ describe('Calendar', () => {
 
       const old = await screen.findByRole('button', { name: /^Old plan/ })
       expect(boxOf(old)).toHaveClass('opacity-30', 'grayscale')
-      expect(screen.queryByLabelText(/Show hidden blocks/)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Hidden (0)' })).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      )
     })
 
     it('hides a block set to be hidden, and brings it back on request', async () => {
@@ -350,11 +353,43 @@ describe('Calendar', () => {
       await screen.findByRole('button', { name: /^Dentist/ })
       expect(screen.queryByRole('button', { name: /^Old plan/ })).not.toBeInTheDocument()
 
-      fireEvent.click(screen.getByLabelText('Show hidden blocks (1)'))
+      fireEvent.click(screen.getByRole('button', { name: 'Hidden (1)' }))
 
       expect(boxOf(await screen.findByRole('button', { name: /^Old plan/ }))).toHaveClass(
         'opacity-30',
       )
+    })
+
+    it('turns a category off from its tab under the calendar, and saves it', async () => {
+      await open()
+      await screen.findByRole('button', { name: /^Dentist/ })
+
+      const tab = await screen.findByRole('button', { name: 'Health' })
+      expect(tab).toHaveAttribute('aria-pressed', 'true')
+      // What the settings hold once it is saved
+      settingsData.getSettings.mockResolvedValue({ ...testSettings, hiddenCategoryIds: ['health'] })
+      fireEvent.click(tab)
+
+      expect(settingsData.saveSettings).toHaveBeenCalledWith({ hiddenCategoryIds: ['health'] })
+      await vi.waitFor(() =>
+        expect(screen.queryByRole('button', { name: /^Dentist/ })).not.toBeInTheDocument(),
+      )
+      expect(screen.getByRole('button', { name: 'Health' })).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      )
+    })
+
+    it('leaves out blocks of a category the settings hide, unless another of theirs is on', async () => {
+      settingsData.getSettings.mockResolvedValue({ ...testSettings, hiddenCategoryIds: ['health'] })
+      blocksData.listForDay.mockResolvedValue([
+        block,
+        { ...overlapping, category_ids: ['health', 'work'] },
+      ])
+      await open()
+
+      await screen.findByRole('button', { name: /^Call mum/ })
+      expect(screen.queryByRole('button', { name: /^Dentist/ })).not.toBeInTheDocument()
     })
 
     it('crosses out when asked', async () => {

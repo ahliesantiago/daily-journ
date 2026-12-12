@@ -104,6 +104,7 @@ export const settingsData = {
     groupOrder: {},
     matrixImportant: null,
     matrixUrgentDays: 2,
+    hiddenCategoryIds: [],
   },
 }
 
@@ -124,6 +125,7 @@ export const testSettings = {
   defaultCategoryId: 'health',
   reminderMinutes: 10,
   snoozeMinutes: 10,
+  hiddenCategoryIds: [] as string[],
 }
 
 /** Stands in for `src/data/suggestions` */

@@ -28,6 +28,20 @@ export const tints: Record<ColorName, string> = {
   light: 'bg-white dark:bg-gray-100 dark:text-gray-900',
 }
 
+/** Stronger than `colors`, for a thin strip such as under a category's tab */
+export const swatches: Record<ColorName, string> = {
+  red: 'bg-red-400',
+  orange: 'bg-orange-400',
+  amber: 'bg-amber-400',
+  green: 'bg-green-500',
+  teal: 'bg-teal-500',
+  blue: 'bg-blue-400',
+  violet: 'bg-violet-400',
+  pink: 'bg-pink-400',
+  gray: 'bg-gray-400',
+  light: 'bg-white ring-1 ring-gray-300 ring-inset',
+}
+
 /** A card's tint, or none for no color or one this version doesn't know */
 export function tintClass(color: string | null | undefined) {
   return color && color in tints ? tints[color as ColorName] : undefined

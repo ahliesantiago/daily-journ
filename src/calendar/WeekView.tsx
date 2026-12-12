@@ -34,6 +34,7 @@ import { useRange } from './useRange'
 import { placedBlocks, useUnscheduled } from './useUnscheduled'
 import { AllDayBand } from './AllDayBand'
 import { inAllDayBand, packBars } from './allDay'
+import { CalendarFilters } from './CalendarFilters'
 import { isHidden } from './look'
 import { ViewHeading } from './ViewHeading'
 import { BlockIcon } from '@/blocks/BlockIcon'
@@ -220,16 +221,6 @@ export function WeekView({
           full={`${shortDate(first)} – ${shortDate(last)}`}
           short={`${monthDay(first)} – ${monthDay(last)}`}
         />
-        {(hiddenCount > 0 || showHidden) && (
-          <label className="flex items-center gap-2 text-sm max-md:order-last">
-            <input
-              type="checkbox"
-              checked={showHidden}
-              onChange={(event) => setShowHidden(event.target.checked)}
-            />
-            Show hidden blocks ({hiddenCount})
-          </label>
-        )}
         <Button
           size="sm"
           className="ml-auto shrink-0 max-md:size-8 max-md:px-0"
@@ -292,6 +283,13 @@ export function WeekView({
             )}
           </div>
           <Unscheduled items={unscheduled.items} {...sideActions} />
+          <CalendarFilters
+            lists={lists}
+            hiddenCount={hiddenCount}
+            showHidden={showHidden}
+            onShowHidden={setShowHidden}
+            style={{ gridArea: 'filters' }}
+          />
         </div>
       </div>
       <BlockDialog

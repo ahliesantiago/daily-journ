@@ -20,6 +20,12 @@ const finishedPale =
 export const isHidden = (settings: Settings, status: string | null) =>
   Boolean(status && settings[displayKeys[status as BlockStatus]] === 'hide')
 
+/** Whether the calendar shows a block: any one of its categories being shown is enough */
+export const inShownCategory = (settings: Settings, block: Block) =>
+  settings.hiddenCategoryIds.length === 0 ||
+  block.category_ids.length === 0 ||
+  block.category_ids.some((id) => !settings.hiddenCategoryIds.includes(id))
+
 /** The classes of a block on the calendar: its color, and how the settings show its status */
 export function blockLook(
   block: Block,
