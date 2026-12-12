@@ -279,13 +279,13 @@ describe('Templates', () => {
       await open('/templates/categories')
       await screen.findByText('Work')
 
-      expect(screen.getByText('Default for new blocks')).toBeInTheDocument()
+      expect(screen.getByRole('img', { name: 'Default for new blocks' })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Delete Default' })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Delete Work' })).toBeInTheDocument()
 
       click('Edit Default')
-      expect(screen.getByLabelText('Default for new blocks')).toBeChecked()
-      expect(screen.getByLabelText('Default for new blocks')).toBeDisabled()
+      expect(screen.getByRole('checkbox', { name: 'Default for new blocks' })).toBeChecked()
+      expect(screen.getByRole('checkbox', { name: 'Default for new blocks' })).toBeDisabled()
     })
 
     it('makes another category the default from its edit form', async () => {
@@ -295,7 +295,7 @@ describe('Templates', () => {
       await screen.findByText('Work')
 
       click('Edit Work')
-      fireEvent.click(screen.getByLabelText('Default for new blocks'))
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Default for new blocks' }))
       click('Save')
 
       await vi.waitFor(() =>

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Copy, Network } from 'lucide-react'
+import { Copy, Maximize2 } from 'lucide-react'
 import { useState } from 'react'
 import { BlockDialog, type BlockDialogState } from '@/calendar/BlockDialog'
 import { toDay } from '@/calendar/dates'
@@ -171,7 +171,7 @@ export function BlockItems({
                   aria-label={`Sub-blocks and related blocks of ${block.title}`}
                   onClick={() => void showLinks(block.id)}
                 >
-                  <Network aria-hidden />
+                  <Maximize2 aria-hidden />
                 </Button>
               </>
             }

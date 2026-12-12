@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { List } from 'lucide-react'
+import { SquareArrowDownRightEnter, Star } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -122,14 +122,25 @@ function ColoredSection<Item extends Tag | Category>({
                     label={item.name}
                     // The default can't go until another takes its place
                     onRemove={isDefault ? undefined : () => remove(item.id)}
+                    inPlaceOfRemove={
+                      isDefault && (
+                        <span
+                          role="img"
+                          aria-label="Default for new blocks"
+                          title="Default for new blocks"
+                          className="flex size-8 items-center justify-center"
+                        >
+                          <Star aria-hidden className="size-4" />
+                        </span>
+                      )
+                    }
                     extraActions={
-                      <Button variant="ghost" size="sm" asChild>
+                      <Button variant="ghost" size="icon-sm" asChild>
                         <Link
                           to={`/blocks?${table === 'tags' ? 'tag' : 'category'}=${item.id}`}
                           aria-label={`View blocks in ${item.name}`}
                         >
-                          <List aria-hidden />
-                          <span className="hidden sm:inline">View blocks</span>
+                          <SquareArrowDownRightEnter aria-hidden />
                         </Link>
                       </Button>
                     }
@@ -155,11 +166,6 @@ function ColoredSection<Item extends Tag | Category>({
                     >
                       {item.name}
                     </span>
-                    {isDefault && (
-                      <span className="ml-2 text-xs text-muted-foreground">
-                        Default for new blocks
-                      </span>
-                    )}
                   </ItemRow>
                 )
               })}

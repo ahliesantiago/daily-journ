@@ -12,6 +12,10 @@ const displayKeys = {
   cancelled: 'cancelledDisplay',
 } as const satisfies Record<BlockStatus, keyof Settings>
 
+/** A finished white or gray block: like a faded colored one, with a dashed outline */
+const finishedPale =
+  'bg-gray-200 text-gray-600 border-dashed border-gray-400 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-500'
+
 /** Whether the settings hide a block with this status */
 export const isHidden = (settings: Settings, status: string | null) =>
   Boolean(status && settings[displayKeys[status as BlockStatus]] === 'hide')
@@ -30,7 +34,12 @@ export function blockLook(
 
   const display = settings[displayKeys[status as BlockStatus]]
   // A hidden block that is shown anyway looks set aside
-  const faded = statusClass(display === 'hide' ? 'gray_out' : display, status as BlockStatus)
+  const shown = display === 'hide' ? 'gray_out' : display
+  const faded = statusClass(shown, status as BlockStatus)
+  // Fading barely changes a white or gray block, so a finished one turns a muted gray instead
+  if (shown !== 'keep' && (category?.color === 'light' || category?.color === 'gray')) {
+    return `${finishedPale} ${faded}`
+  }
   return `${base} ${faded}`
 }
 

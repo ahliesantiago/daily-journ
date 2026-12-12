@@ -15,6 +15,7 @@ export function ItemRow({
   edit,
   onRemove,
   onRemoveAll,
+  inPlaceOfRemove,
   picking,
 }: {
   /**
@@ -28,6 +29,8 @@ export function ItemRow({
   extraActions?: ReactNode
   edit: (close: () => void) => ReactNode
   onRemove?: () => Promise<unknown>
+  /** Shown where the delete button would be, for an item that can't be deleted */
+  inPlaceOfRemove?: ReactNode
   /** For an item with others inside: deletes them too. `onRemove` then keeps them */
   onRemoveAll?: () => Promise<unknown>
 }) {
@@ -103,6 +106,7 @@ export function ItemRow({
                 <Trash2 aria-hidden />
               </Button>
             )}
+            {!onRemove && inPlaceOfRemove}
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-end gap-2">
