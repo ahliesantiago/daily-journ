@@ -7,7 +7,7 @@ import { amountOf, habitTypeOf, reached, trackingOf } from '@/habits/habit'
 import { countsRecords, doneBetween } from '@/habits/records'
 import { useProgress } from '@/habits/useProgress'
 import { useRecording } from '@/habits/useRecording'
-import { inShownCategory, isHidden } from './look'
+import { inShownCategory, statusShown, type StatusChoices } from './look'
 import type { Placement } from './occurrences'
 import type { SideItem } from './SideSections'
 import { useCounting } from './useCounting'
@@ -32,7 +32,7 @@ export function useUnscheduled({
   day,
   lists,
   settings,
-  showHidden,
+  choices,
   look,
   parentName,
   progress,
@@ -41,7 +41,8 @@ export function useUnscheduled({
   day: string
   lists: TemplateLists | undefined
   settings: Settings
-  showHidden: boolean
+  /** What the calendar's tabs show of finished blocks */
+  choices: StatusChoices
   look: (block: Block, status: string | null) => string
   parentName: (block: Block) => string | undefined
   progress: (block: Block) => string
@@ -106,7 +107,7 @@ export function useUnscheduled({
     })
 
   const items: SideItem[] = all
-    .filter(({ status }) => showHidden || !isHidden(settings, status))
+    .filter(({ status }) => statusShown(settings, status, choices))
     .map(({ block, tracking, records, recorded, tickable, status }) => ({
       key: block.id,
       block,
@@ -129,6 +130,5 @@ export function useUnscheduled({
   return {
     items,
     error: counting.error || recordError || floating.error?.message || '',
-    hiddenCount: all.filter(({ status }) => isHidden(settings, status)).length,
   }
 }

@@ -20,6 +20,39 @@ const finishedPale =
 export const isHidden = (settings: Settings, status: string | null) =>
   Boolean(status && settings[displayKeys[status as BlockStatus]] === 'hide')
 
+/**
+ * What the calendar's tabs chose for completed blocks, and for skipped and cancelled ones.
+ * Null follows the settings
+ */
+export interface StatusChoices {
+  completed: boolean | null
+  setAside: boolean | null
+}
+
+export const noChoices: StatusChoices = { completed: null, setAside: null }
+
+/**
+ * Whether each status tab is on. Skipped and cancelled share one: with either set to Hide it
+ * starts off, so its first tap shows what is hidden
+ */
+export const tabsOn = (settings: Settings, choices: StatusChoices) => ({
+  completed: choices.completed ?? settings.completedDisplay !== 'hide',
+  setAside:
+    choices.setAside ??
+    (settings.skippedDisplay !== 'hide' && settings.cancelledDisplay !== 'hide'),
+})
+
+/** Whether the calendar shows a block with this status */
+export function statusShown(settings: Settings, status: string | null, choices: StatusChoices) {
+  const choice =
+    status === 'completed'
+      ? choices.completed
+      : status === 'skipped' || status === 'cancelled'
+        ? choices.setAside
+        : null
+  return choice ?? !isHidden(settings, status)
+}
+
 /** Whether the calendar shows a block: any one of its categories being shown is enough */
 export const inShownCategory = (settings: Settings, block: Block) =>
   settings.hiddenCategoryIds.length === 0 ||

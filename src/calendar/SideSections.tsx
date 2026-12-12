@@ -35,7 +35,14 @@ export function Collapsible({
   const id = useId()
 
   return (
-    <section style={style} className="min-w-0 rounded-xl border bg-card">
+    <section
+      style={style}
+      className={cn(
+        'min-w-0 rounded-xl border bg-card',
+        // Under the hours on a phone, it reaches the edges as the hours do
+        compact && 'max-md:-mx-3 max-md:rounded-none max-md:border-x-0',
+      )}
+    >
       <h2>
         <button
           type="button"
@@ -44,7 +51,7 @@ export function Collapsible({
           onClick={() => setOpen(!open)}
           className={cn(
             'flex w-full items-center justify-between gap-2 rounded-xl text-left text-sm font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
-            compact ? 'px-3 py-1.5' : 'px-4 py-2.5',
+            compact ? 'px-3 py-2.5 md:py-1.5' : 'px-4 py-2.5',
           )}
         >
           <span>

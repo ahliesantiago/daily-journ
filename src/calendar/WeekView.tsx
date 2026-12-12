@@ -35,7 +35,7 @@ import { placedBlocks, useUnscheduled } from './useUnscheduled'
 import { AllDayBand } from './AllDayBand'
 import { inAllDayBand, packBars } from './allDay'
 import { CalendarFilters } from './CalendarFilters'
-import { isHidden } from './look'
+import { noChoices, statusShown, type StatusChoices } from './look'
 import { ViewHeading } from './ViewHeading'
 import { BlockIcon } from '@/blocks/BlockIcon'
 
@@ -64,8 +64,8 @@ export function WeekView({
   const now = useNow()
   const today = toDay(now)
   const [dialog, setDialog] = useState<{ state: BlockDialogState; day: string } | null>(null)
-  const [showHidden, setShowHidden] = useState(false)
-  const range = useRange(days, lists, showHidden)
+  const [choices, setChoices] = useState<StatusChoices>(noChoices)
+  const range = useRange(days, lists, choices)
   const extras = useDayExtras(first, last, lists, settings)
   const completion = useCompletion(settings.defaultDurationMinutes)
   const dragging = useDragging((date) => range.byDay.get(date) ?? [], extras.family.subBlocks)
@@ -74,13 +74,12 @@ export function WeekView({
     day,
     lists,
     settings,
-    showHidden,
+    choices,
     look: extras.look,
     parentName: extras.parentName,
     progress: (block) => extras.progress(block, day),
     placed: placedBlocks(range.byDay.get(day) ?? []),
   })
-  const hiddenCount = range.hiddenCount + unscheduled.hiddenCount
 
   const open = (date: string, placement: Placement) =>
     setDialog({ day: date, state: { mode: 'edit', block: placement.block, placement } })
@@ -153,7 +152,7 @@ export function WeekView({
   // Blocks meant to take the whole day, as bars across the days they last
   const bars = packBars(days, (date) =>
     (range.byDay.get(date) ?? []).filter(
-      (item) => inAllDayBand(item) && (showHidden || !isHidden(settings, item.status)),
+      (item) => inAllDayBand(item) && statusShown(settings, item.status, choices),
     ),
   )
 
@@ -285,9 +284,9 @@ export function WeekView({
           <Unscheduled items={unscheduled.items} {...sideActions} />
           <CalendarFilters
             lists={lists}
-            hiddenCount={hiddenCount}
-            showHidden={showHidden}
-            onShowHidden={setShowHidden}
+            choices={choices}
+            onChoices={setChoices}
+            edge
             style={{ gridArea: 'filters' }}
           />
         </div>

@@ -341,9 +341,10 @@ describe('Calendar', () => {
 
       const old = await screen.findByRole('button', { name: /^Old plan/ })
       expect(boxOf(old)).toHaveClass('opacity-30', 'grayscale')
-      expect(screen.getByRole('button', { name: 'Hidden (0)' })).toHaveAttribute(
+      fireEvent.click(screen.getByRole('button', { name: 'Show finished block tabs' }))
+      expect(screen.getByRole('button', { name: 'Skipped & cancelled' })).toHaveAttribute(
         'aria-pressed',
-        'false',
+        'true',
       )
     })
 
@@ -353,11 +354,25 @@ describe('Calendar', () => {
       await screen.findByRole('button', { name: /^Dentist/ })
       expect(screen.queryByRole('button', { name: /^Old plan/ })).not.toBeInTheDocument()
 
-      fireEvent.click(screen.getByRole('button', { name: 'Hidden (1)' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Show finished block tabs' }))
+      const tab = screen.getByRole('button', { name: 'Skipped & cancelled' })
+      expect(tab).toHaveAttribute('aria-pressed', 'false')
+      fireEvent.click(tab)
 
       expect(boxOf(await screen.findByRole('button', { name: /^Old plan/ }))).toHaveClass(
         'opacity-30',
       )
+    })
+
+    it('hides skipped and cancelled blocks from their tab, even when the settings show them', async () => {
+      await open()
+      await screen.findByRole('button', { name: /^Old plan/ })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show finished block tabs' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Skipped & cancelled' }))
+
+      expect(screen.queryByRole('button', { name: /^Old plan/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Dentist/ })).toBeInTheDocument()
     })
 
     it('turns a category off from its tab under the calendar, and saves it', async () => {
@@ -390,6 +405,35 @@ describe('Calendar', () => {
 
       await screen.findByRole('button', { name: /^Call mum/ })
       expect(screen.queryByRole('button', { name: /^Dentist/ })).not.toBeInTheDocument()
+    })
+
+    it('keeps the tabs for finished blocks behind an arrow at the end', async () => {
+      await open()
+      await screen.findByRole('button', { name: /^Dentist/ })
+      expect(screen.queryByRole('button', { name: 'Completed' })).not.toBeInTheDocument()
+
+      const arrow = screen.getByRole('button', { name: 'Show finished block tabs' })
+      expect(arrow).toHaveAttribute('aria-expanded', 'false')
+      fireEvent.click(arrow)
+
+      expect(screen.getByRole('button', { name: 'Completed' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Skipped & cancelled' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Hide finished block tabs' }))
+      expect(screen.queryByRole('button', { name: 'Completed' })).not.toBeInTheDocument()
+    })
+
+    it('hides completed blocks from their own tab, and brings them back', async () => {
+      blocksData.listForDay.mockResolvedValue([{ ...block, status: 'completed' }, cancelled])
+      await open()
+      await screen.findByRole('button', { name: /^Dentist/ })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show finished block tabs' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Completed' }))
+      expect(screen.queryByRole('button', { name: /^Dentist/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Old plan/ })).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Completed' }))
+      expect(screen.getByRole('button', { name: /^Dentist/ })).toBeInTheDocument()
     })
 
     it('crosses out when asked', async () => {

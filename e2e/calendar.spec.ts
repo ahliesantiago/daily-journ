@@ -205,7 +205,7 @@ test.describe('dragging', () => {
     await drag(page, button(page, 'Dentist'), 0, hour + 3)
     await expect(button(page, 'Dentist')).toContainText('10:00')
 
-    await page.getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
 
     await expect(button(page, 'Dentist')).toContainText('9:00')
     expect(saved).toHaveLength(0)

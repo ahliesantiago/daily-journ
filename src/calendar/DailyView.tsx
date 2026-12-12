@@ -19,7 +19,7 @@ import type { Scope } from './changes'
 import { addDays, longDay, mediumDay, toDay } from './dates'
 import { DayGrid } from './DayGrid'
 import { CalendarFilters } from './CalendarFilters'
-import { inShownCategory, isHidden } from './look'
+import { inShownCategory, isHidden, noChoices, statusShown, type StatusChoices } from './look'
 import { placementsOnDay, type Placement } from './occurrences'
 import { ScopeDialog } from './ScopeDialog'
 import { NoFixedSchedule, type SideItem } from './SideSections'
@@ -61,7 +61,7 @@ export function DailyView({
   const [dialog, setDialog] = useState<BlockDialogState | null>(null)
   // A block opened from the Backlog is on a day of its own
   const [dialogDay, setDialogDay] = useState<string | null>(null)
-  const [showHidden, setShowHidden] = useState(false)
+  const [choices, setChoices] = useState<StatusChoices>(noChoices)
   useEffect(() => {
     if (!opening) return
     onOpened?.()
@@ -86,7 +86,8 @@ export function DailyView({
   const selecting = useSelecting(dragging, day)
 
   const shown = ({ block, status }: Placement) =>
-    inShownCategory(settings, block) && (showHidden || !isHidden(settings, status))
+    inShownCategory(settings, block) && statusShown(settings, status, choices)
+  // The Dashboard has no tabs, so it offers what its settings hide in one go
   const hiddenCount = placements.filter(
     ({ block, status }) => inShownCategory(settings, block) && isHidden(settings, status),
   ).length
@@ -200,8 +201,10 @@ export function DailyView({
           <label className="flex items-center gap-2 text-sm max-md:order-last">
             <input
               type="checkbox"
-              checked={showHidden}
-              onChange={(event) => setShowHidden(event.target.checked)}
+              checked={choices.completed === true}
+              onChange={(event) =>
+                setChoices(event.target.checked ? { completed: true, setAside: true } : noChoices)
+              }
             />
             Show hidden blocks ({hiddenCount})
           </label>
@@ -310,9 +313,9 @@ export function DailyView({
           {!overview && (
             <CalendarFilters
               lists={lists}
-              hiddenCount={hiddenCount}
-              showHidden={showHidden}
-              onShowHidden={setShowHidden}
+              choices={choices}
+              onChoices={setChoices}
+              edge
               style={{ gridArea: 'filters' }}
             />
           )}

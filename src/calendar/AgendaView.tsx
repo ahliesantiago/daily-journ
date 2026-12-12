@@ -14,6 +14,7 @@ import type { Scope } from './changes'
 import { SelectionBar } from './SelectionBar'
 import { useCompletion } from './useCompletion'
 import { CalendarFilters } from './CalendarFilters'
+import { noChoices, type StatusChoices } from './look'
 import { useRange } from './useRange'
 import { useSelecting } from './useSelecting'
 
@@ -53,10 +54,10 @@ export function AgendaView({
   lists: TemplateLists | undefined
 }) {
   const [length, setLength] = useState(span)
-  const [showHidden, setShowHidden] = useState(false)
+  const [choices, setChoices] = useState<StatusChoices>(noChoices)
   const [leftOut, setLeftOut] = useState(readHidden)
   const [dialog, setDialog] = useState<{ state: BlockDialogState; day: string } | null>(null)
-  const range = useRange(daysFrom(day, length), lists, showHidden)
+  const range = useRange(daysFrom(day, length), lists, choices)
   const completion = useCompletion(range.settings.defaultDurationMinutes)
   const selecting = useSelecting(undefined, day)
   const today = toDay(new Date())
@@ -151,12 +152,7 @@ export function AgendaView({
       )}
       {/* A long list has no bottom to put them at, so they stay in reach at the top */}
       <div className="mb-4 max-w-2xl">
-        <CalendarFilters
-          lists={lists}
-          hiddenCount={range.hiddenCount}
-          showHidden={showHidden}
-          onShowHidden={setShowHidden}
-        />
+        <CalendarFilters lists={lists} choices={choices} onChoices={setChoices} />
       </div>
       <div className="flex max-w-2xl flex-col gap-5">
         {range.query.isPending && <p className="text-muted-foreground">Loading…</p>}

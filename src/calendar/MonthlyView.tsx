@@ -24,6 +24,7 @@ import { useMediaQuery, wideScreen } from './useMediaQuery'
 import { useRange } from './useRange'
 import { ViewControls } from './ViewControls'
 import { CalendarFilters } from './CalendarFilters'
+import { noChoices, type StatusChoices } from './look'
 import { ViewHeading } from './ViewHeading'
 import { BlockIcon } from '@/blocks/BlockIcon'
 
@@ -46,11 +47,11 @@ export function MonthlyView({
   lists: TemplateLists | undefined
 }) {
   const wide = useMediaQuery(wideScreen)
-  const [showHidden, setShowHidden] = useState(false)
+  const [choices, setChoices] = useState<StatusChoices>(noChoices)
   const [dialog, setDialog] = useState<{ state: BlockDialogState; day: string } | null>(null)
   const weekStartsOn = (useSettings().data ?? defaultSettings).weekStartsOn
   const days = monthGrid(day, weekStartsOn)
-  const range = useRange(days, lists, showHidden)
+  const range = useRange(days, lists, choices)
   const completion = useCompletion(range.settings.defaultDurationMinutes)
   const today = toDay(new Date())
   const month = day.slice(0, 7)
@@ -205,12 +206,7 @@ export function MonthlyView({
         </ul>
       </div>
       <div className="mt-2">
-        <CalendarFilters
-          lists={lists}
-          hiddenCount={range.hiddenCount}
-          showHidden={showHidden}
-          onShowHidden={setShowHidden}
-        />
+        <CalendarFilters lists={lists} choices={choices} onChoices={setChoices} />
       </div>
       {!wide && (
         <section aria-label="Selected day" className="mt-4">

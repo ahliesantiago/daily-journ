@@ -3,7 +3,7 @@ import type { TemplateLists } from '@/blocks/useTemplateLists'
 import { blocks, type Block } from '@/data/blocks'
 import { defaultSettings } from '@/data/settings'
 import { useSettings } from '@/data/useSettings'
-import { blockLook, inShownCategory, isHidden } from './look'
+import { blockLook, inShownCategory, statusShown, type StatusChoices } from './look'
 import { placementsOnDay, type Placement } from './occurrences'
 
 /** Blocks without times come first, then by time, then by title */
@@ -13,7 +13,8 @@ const inOrder = (a: Placement, b: Placement) =>
   a.block.title.localeCompare(b.block.title)
 
 /** The blocks on each of some days, with how they look */
-export function useRange(days: string[], lists: TemplateLists | undefined, showHidden: boolean) {
+/** `choices`: what the calendar's tabs show of finished blocks */
+export function useRange(days: string[], lists: TemplateLists | undefined, choices: StatusChoices) {
   const settings = useSettings().data ?? defaultSettings
   const first = days[0]!
   const last = days.at(-1)!
@@ -29,20 +30,16 @@ export function useRange(days: string[], lists: TemplateLists | undefined, showH
       .filter((block) => inShownCategory(settings, block))
       .flatMap((block) => placementsOnDay(block, day, settings.defaultDurationMinutes)),
   }))
-  const hiddenCount = placed
-    .flatMap(({ items }) => items)
-    .filter((item) => isHidden(settings, item.status)).length
   const byDay = new Map(
     placed.map(({ day, items }) => [
       day,
-      items.filter((item) => showHidden || !isHidden(settings, item.status)).sort(inOrder),
+      items.filter((item) => statusShown(settings, item.status, choices)).sort(inOrder),
     ]),
   )
 
   return {
     query,
     byDay,
-    hiddenCount,
     settings,
     look: (placement: Placement) => blockLook(placement.block, placement.status, lists, settings),
     parentName: (block: Block) =>

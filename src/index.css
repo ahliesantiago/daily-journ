@@ -161,8 +161,11 @@
 /* On phones the hours and the sections under them share the screen, and the hours take what's left */
 @media (max-width: 47.99rem) {
   .calendar-layout {
+    gap: 0.25rem;
     grid-template-rows: minmax(0, 1fr) auto auto;
-    height: calc(100dvh - 12rem);
+    /* Takes most of the page's bottom padding too, so nothing is left empty under the tabs */
+    height: calc(100dvh - 11rem);
+    margin-bottom: -1rem;
     min-height: 28rem;
   }
 }
