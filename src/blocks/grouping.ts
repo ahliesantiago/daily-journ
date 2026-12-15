@@ -52,25 +52,23 @@ const rhythmGroups: { key: Unit; label: string }[] = [
 ]
 
 /**
- * Repeating blocks by their rhythm, the most often first in each group. Ones with a frequency
- * from Templates share a group, in the reverse of its order there, which runs from least often
- * by default. Blocks that don't repeat are left out
+ * Repeating blocks by their rhythm, keeping the order they came in, which is how often they
+ * repeat unless another sort was chosen. Ones with a frequency from Templates share a group.
+ * Blocks that don't repeat are left out
  */
-function byFrequency(items: Block[], lists: TemplateLists): Group[] {
-  const byTitle = (a: Block, b: Block) => a.title.localeCompare(b.title)
-  const rated = rhythmGroups.map(({ key, label }) => ({
-    key,
-    label,
-    items: items
-      .filter((block) => rhythmOf(block) === key)
-      .sort((a, b) => timesPerDay(b) - timesPerDay(a) || byTitle(a, b)),
-  }))
-  const at = (block: Block) =>
-    lists.frequencies.findIndex((frequency) => frequency.id === block.frequency_id)
-  const custom = items
-    .filter((block) => rhythmOf(block) === 'custom')
-    .sort((a, b) => at(b) - at(a) || byTitle(a, b))
-  return [...rated, { key: 'custom', label: 'Custom frequencies', items: custom }]
+function byFrequency(items: Block[]): Group[] {
+  return [
+    ...rhythmGroups.map(({ key, label }) => ({
+      key,
+      label,
+      items: items.filter((block) => rhythmOf(block) === key),
+    })),
+    {
+      key: 'custom',
+      label: 'Custom frequencies',
+      items: items.filter((block) => rhythmOf(block) === 'custom'),
+    },
+  ]
 }
 
 export interface Group {
@@ -139,7 +137,7 @@ export function groupBlocks(
       },
     ]
   } else if (by === 'frequency') {
-    groups = byFrequency(items, lists)
+    groups = byFrequency(items)
   } else {
     groups = [{ key: 'all', label: 'All blocks', items }]
   }

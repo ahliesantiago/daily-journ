@@ -66,7 +66,7 @@ test('signs out', async ({ page }) => {
 test('keeps every filter on the Blocks page on the screen', async ({ page }) => {
   await signIn(page, '/blocks')
 
-  for (const name of ['Latest', 'Unscheduled', 'Completed', 'Cancelled']) {
+  for (const name of ['All', 'Unscheduled', 'Completed', 'Cancelled']) {
     const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   }

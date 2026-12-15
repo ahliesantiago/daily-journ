@@ -8,7 +8,13 @@ import { openBlock } from '@/calendar/openBlock'
 import { SelectionBar } from '@/calendar/SelectionBar'
 import { useBlockActions } from '@/calendar/useBlockActions'
 import { Button } from '@/components/ui/button'
-import { blocks, type Block, type BlockFilter, type RepeatState } from '@/data/blocks'
+import {
+  blocks,
+  type Block,
+  type BlockFilter,
+  type BlockSort,
+  type RepeatState,
+} from '@/data/blocks'
 import {
   defaultSettings,
   fallbackDuration,
@@ -43,11 +49,12 @@ import { NewBlock } from './NewBlock'
 import { TimelineView } from './TimelineView'
 import { useChosen } from './useChosen'
 import { useTemplateLists } from './useTemplateLists'
+import { sortBlocks, sorts } from './sorting'
 
 type Filter = BlockFilter | 'unorganized'
 
 const filters: { value: Filter; label: string }[] = [
-  { value: 'latest', label: 'Latest' },
+  { value: 'latest', label: 'All' },
   { value: 'unscheduled', label: 'Unscheduled' },
   { value: 'repeating', label: 'Repeating' },
   { value: 'completed', label: 'Completed' },
@@ -107,6 +114,8 @@ export function BlocksPage() {
   const [view, setView] = useState<View>('list')
   const [by, setBy] = useState<GroupBy>('none')
   const [ordering, setOrdering] = useState(false)
+  // Null until a sort is chosen: then frequency groups go by how often, and the rest newest first
+  const [chosenSort, setSort] = useState<BlockSort | null>(null)
   const [showFinished, setShowFinished] = useState(false)
   const [missing, setMissing] = useState<Missing[]>(['category', 'priority', 'schedule'])
   const [repeats, setRepeats] = useState<RepeatState>('active')
@@ -146,11 +155,16 @@ export function BlocksPage() {
   // These views show blocks by date, so the filters of the lists don't apply to them
   const byDate = view === 'matrix' || view === 'gantt' || view === 'timeline'
   const fetched: BlockFilter = filter === 'unorganized' ? 'latest' : filter
+  const wanted = chosenSort ?? (grouping === 'frequency' ? 'often' : 'newest')
+  // How often only means something for repeating blocks
+  const sort: BlockSort = wanted === 'often' && filter !== 'repeating' ? 'newest' : wanted
+  // How often isn't saved, so those blocks are loaded newest first and put in order here
+  const loadedBy: BlockSort = sort === 'often' ? 'newest' : sort
   const plain = view === 'list' && grouping === 'none'
   const count = plain ? undefined : viewCount
   const query = useQuery({
-    queryKey: ['blocks', fetched, count ?? 'usual', chosenFilters, repeats],
-    queryFn: () => blocks.list(fetched, count, narrowing, repeats),
+    queryKey: ['blocks', fetched, count ?? 'usual', chosenFilters, repeats, loadedBy],
+    queryFn: () => blocks.list(fetched, count, narrowing, repeats, loadedBy),
     // Whether a priority is None is only known once the priorities are
     enabled: view !== 'gantt' && view !== 'timeline' && (!chosenFilters.priority || Boolean(lists)),
   })
@@ -218,7 +232,7 @@ export function BlocksPage() {
 
   function shown(items: Block[]) {
     if (!lists) return items
-    let found = items
+    let found = sortBlocks(items, sort, lists)
     // Finished blocks only clutter the cards and the board, unless asked for
     if (filter === 'latest' && !plain && !showFinished) {
       found = found.filter((block) => block.status !== 'completed' && block.status !== 'cancelled')
@@ -359,6 +373,27 @@ export function BlocksPage() {
               />
               Show finished
             </label>
+          )}
+          {!byDate && (
+            <>
+              <label htmlFor="sort-by" className="sr-only">
+                Sort
+              </label>
+              <select
+                id="sort-by"
+                value={sort}
+                onChange={(event) => setSort(event.target.value as BlockSort)}
+                className={selectClass}
+              >
+                {sorts
+                  .filter((item) => filter === 'repeating' || item.value !== 'often')
+                  .map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+              </select>
+            </>
           )}
           {filter === 'repeating' && !byDate && (
             <div role="group" aria-label="Repeats" className="flex gap-1">

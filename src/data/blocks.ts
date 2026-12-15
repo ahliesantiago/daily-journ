@@ -158,6 +158,33 @@ export type BlockFilter =
 /** Which repeating blocks the Repeating filter shows, by whether their repeats have ended */
 export type RepeatState = 'active' | 'ended' | 'all'
 
+/**
+ * The orders a list of blocks can come in. How often a block repeats isn't saved, so that
+ * order is worked out once they are loaded
+ */
+export type BlockSort = 'newest' | 'oldest' | 'changed' | 'title' | 'title_desc' | 'date' | 'often'
+
+/** The columns a list is ordered by, with the newest first where they are the same */
+const sortColumns: Record<BlockSort, { column: string; ascending: boolean }[]> = {
+  newest: [{ column: 'created_at', ascending: false }],
+  oldest: [{ column: 'created_at', ascending: true }],
+  changed: [{ column: 'updated_at', ascending: false }],
+  title: [
+    { column: 'title', ascending: true },
+    { column: 'created_at', ascending: false },
+  ],
+  title_desc: [
+    { column: 'title', ascending: false },
+    { column: 'created_at', ascending: false },
+  ],
+  date: [
+    { column: 'start_date', ascending: true },
+    { column: 'start_time', ascending: true },
+    { column: 'created_at', ascending: false },
+  ],
+  often: [{ column: 'created_at', ascending: false }],
+}
+
 /** Narrows a list to blocks with some category, tag, type or priority */
 export interface Narrowing {
   categoryId?: string
@@ -399,26 +426,28 @@ export const blocks = {
   /** The blocks that can appear on a day */
   listForDay: (day: string): Promise<Block[]> => blocks.listForRange(day, day),
   /**
-   * Newest first. Unscheduled blocks are the ones without a date. Repeating ones leave habits
-   * out, as they have their own page, and `repeats` says whether ended ones are wanted
+   * Newest first, unless `sort` says otherwise. Unscheduled blocks are the ones without a date.
+   * Repeating ones leave habits out, as they have their own page, and `repeats` says whether
+   * ended ones are wanted
    */
   list: async (
     filter: BlockFilter,
     count = limit,
     narrowing: Narrowing = {},
     repeats: RepeatState = 'all',
+    sort: BlockSort = 'newest',
   ): Promise<Block[]> => {
     const today = toDay(new Date())
-    let query = narrowed(
-      db()
-        .from('blocks')
-        .select(narrowSelect(withLinks, narrowing))
-        // A habit changed from a date onward is listed once, as it is now
-        .is('replaced_by', null)
-        .order('created_at', { ascending: false })
-        .limit(count),
-      narrowing,
-    )
+    let ordered = db()
+      .from('blocks')
+      .select(narrowSelect(withLinks, narrowing))
+      // A habit changed from a date onward is listed once, as it is now
+      .is('replaced_by', null)
+    for (const { column, ascending } of sortColumns[sort]) {
+      // Blocks without a date come after the dated ones
+      ordered = ordered.order(column, { ascending, nullsFirst: false })
+    }
+    let query = narrowed(ordered.limit(count), narrowing)
     query =
       filter === 'archived' ? query.not('archived_at', 'is', null) : query.is('archived_at', null)
     if (filter === 'unscheduled') query = query.is('start_date', null)

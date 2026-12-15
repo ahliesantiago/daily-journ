@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Block } from '@/data/blocks'
 import { groupBlocks, inOrder, missingOf } from './grouping'
+import { sortBlocks } from './sorting'
 import type { TemplateLists } from './useTemplateLists'
 
 const mocks = vi.hoisted(() => ({
@@ -170,7 +171,7 @@ describe('grouping by frequency', () => {
   const schedule = (id: string, rule: string) =>
     block(id, { recurrence_kind: 'schedule', recurrence_rule: rule })
 
-  it('groups repeating blocks by their rhythm, the most often first, and leaves out the rest', () => {
+  it('groups repeating blocks by their rhythm, sorted most often first, and leaves out the rest', () => {
     const items = [
       block('once'),
       schedule('biweekly', 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO'),
@@ -181,7 +182,8 @@ describe('grouping by frequency', () => {
       block('sometimes', { recurrence_kind: 'general', frequency_id: 'rarely' }),
       block('a lot', { recurrence_kind: 'general', frequency_id: 'often' }),
     ]
-    const groups = groupBlocks(items, 'frequency', withFrequencies, {}, false)
+    const sorted = sortBlocks(items, 'often', withFrequencies)
+    const groups = groupBlocks(sorted, 'frequency', withFrequencies, {}, false)
 
     expect(groups.map((group) => group.label)).toEqual([
       'Daily',
