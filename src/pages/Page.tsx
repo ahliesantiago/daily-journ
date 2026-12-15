@@ -25,10 +25,14 @@ export function Page({
     // A compact page starts closer to the top
     <div className={cn(compact && 'md:-mt-4')}>
       <title>{`${title} · Daily Journ`}</title>
-      {/* On phones the heading sits beside the menu button, to leave the page more height */}
+      {/*
+        On phones the heading sits beside the menu button, to leave the page more height. The
+        two stay at the top as the page scrolls, over the page's own top padding
+      */}
       <div
         className={cn(
-          'mb-3 flex min-h-9 flex-col justify-center pl-11 md:mb-6 md:min-h-0 md:pl-0',
+          'mb-1 flex min-h-9 flex-col justify-center md:mb-6 md:min-h-0 md:pl-0',
+          'max-md:sticky max-md:top-0 max-md:z-30 max-md:-mx-3 max-md:-mt-[max(0.75rem,env(safe-area-inset-top))] max-md:bg-background max-md:pt-[max(0.75rem,env(safe-area-inset-top))] max-md:pr-3 max-md:pb-2 max-md:pl-14',
           compact && 'md:sr-only',
         )}
       >

@@ -6,7 +6,10 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { pages } from '@/pages/pages'
 
-/** On small screens, the pages are behind a menu button, so they take no height */
+/**
+ * On small screens, the pages are behind a menu button, so they take no height. It stays at the
+ * top as the page scrolls, beside the page's heading
+ */
 export function MobileMenu() {
   const [open, setOpen] = useState(false)
 
@@ -17,7 +20,7 @@ export function MobileMenu() {
         size="icon"
         aria-label="Menu"
         aria-haspopup="dialog"
-        className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))]"
+        className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))] z-40"
         onClick={() => setOpen(true)}
       >
         <Menu aria-hidden className="size-5" />
