@@ -17,6 +17,9 @@ const db = () => getSupabase()
 export const tags = {
   list: async () => unwrapList(await db().from('tags').select('*').order('name')),
   create: async (values: ColoredInput) => unwrap(await db().from('tags').insert(values)),
+  /** Makes a tag by its name alone, in the default color, and gives back its id */
+  add: async (name: string): Promise<string> =>
+    unwrap(await db().from('tags').insert({ name }).select('id').single())!.id,
   update: async (id: string, values: ColoredInput) =>
     unwrap(await db().from('tags').update(values).eq('id', id)),
   remove: async (id: string) => unwrap(await db().from('tags').delete().eq('id', id)),

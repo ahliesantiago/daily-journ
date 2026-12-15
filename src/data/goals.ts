@@ -16,6 +16,11 @@ export const goals = {
   /** Every item, oldest first, so they keep their places */
   list: async (): Promise<Goal[]> =>
     unwrapList(await db().from('goals').select('*').order('created_at')),
+  /** The titles of some items, such as the ones a block is linked to */
+  titles: async (ids: string[]): Promise<Pick<Goal, 'id' | 'title' | 'status'>[]> =>
+    ids.length === 0
+      ? []
+      : unwrapList(await db().from('goals').select('id, title, status').in('id', ids)),
   create: async (fields: GoalFields): Promise<Goal> =>
     unwrap(await db().from('goals').insert(fields).select().single())!,
   update: async (id: string, changes: Partial<GoalFields> & { status?: GoalStatus }) =>

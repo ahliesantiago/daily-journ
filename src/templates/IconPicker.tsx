@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { Shapes } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -18,10 +19,13 @@ export function IconPicker({
   value,
   onChange,
   legend = 'Icon',
+  square,
 }: {
   value: IconName | ''
   onChange: (value: IconName | '') => void
   legend?: string
+  /** Only a square button with the icon, such as beside a title. Its name is read out */
+  square?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -36,7 +40,7 @@ export function IconPicker({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span id={`${id}-legend`} className="text-sm font-medium">
+      <span id={`${id}-legend`} className={cn('text-sm font-medium', square && 'sr-only')}>
         {legend}
       </span>
       <Popover.Root
@@ -49,13 +53,21 @@ export function IconPicker({
         <Popover.Trigger
           type="button"
           aria-labelledby={`${id}-legend ${id}-value`}
+          title={square ? `${legend}: ${chosen?.label ?? 'None'}` : undefined}
           className={cn(
-            'flex h-9 w-fit items-center gap-2 rounded-md border bg-card px-3 text-sm shadow-xs hover:bg-muted',
+            'flex h-9 items-center gap-2 rounded-md border bg-card text-sm shadow-xs hover:bg-muted',
             'focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+            square ? 'w-9 justify-center' : 'w-fit px-3',
           )}
         >
-          {chosen && <chosen.icon aria-hidden className="size-4" />}
-          <span id={`${id}-value`}>{chosen?.label ?? 'None'}</span>
+          {chosen ? (
+            <chosen.icon aria-hidden className="size-4" />
+          ) : (
+            square && <Shapes aria-hidden className="size-4 text-muted-foreground/60" />
+          )}
+          <span id={`${id}-value`} className={cn(square && 'sr-only')}>
+            {chosen?.label ?? 'None'}
+          </span>
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content

@@ -27,7 +27,7 @@ const table = () => ({ list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: 
 
 /** Stands in for `src/data/templates` */
 export const templatesData = {
-  tags: table(),
+  tags: { ...table(), add: vi.fn() },
   categories: table(),
   types: table(),
   priorities: {
@@ -167,6 +167,6 @@ export const journalData = {
 
 /** Stands in for `src/data/goals` */
 export const goalsData = {
-  goals: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+  goals: { list: vi.fn(), titles: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
   checklist: { list: vi.fn(), add: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }

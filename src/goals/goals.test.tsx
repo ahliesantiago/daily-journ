@@ -338,12 +338,13 @@ describe('Goals & Projects', () => {
       })
 
       it('adds a new block already linked to it', async () => {
+        goals.titles.mockResolvedValue([{ id: 't', title: 'Learn tech', status: 'active' }])
         await openItem()
 
         click('Add a block')
         const form = within(await screen.findByRole('region', { name: 'Add a block' }))
         fireEvent.change(form.getByLabelText('Title'), { target: { value: 'Read docs' } })
-        expect(form.getByRole('checkbox', { name: 'Learn tech' })).toBeChecked()
+        expect(await form.findByRole('button', { name: 'Unlink Learn tech' })).toBeInTheDocument()
         fireEvent.click(form.getByRole('button', { name: 'Add block' }))
 
         await vi.waitFor(() =>

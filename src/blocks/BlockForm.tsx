@@ -1,10 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { RatingSettings } from '@/ratings/RatingSettings'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Block } from '@/data/blocks'
-import { goals } from '@/data/goals'
+import { tags } from '@/data/templates'
 import { useSettings } from '@/data/useSettings'
 import { cn } from '@/lib/utils'
 import { colorClass } from '@/templates/colors'
@@ -21,6 +21,9 @@ import { RecurrenceFields } from './RecurrenceFields'
 import { reminderDraft, reminderValues } from './reminder'
 import { ReminderFields } from './ReminderFields'
 import { TitleInput } from './TitleInput'
+import { MultiSelect } from './CategoryPicker'
+import { GoalLinks } from './GoalLinks'
+import { TagInput } from './TagInput'
 import { blockSchema, type BlockInput } from './schemas'
 import type { TemplateLists } from './useTemplateLists'
 
@@ -29,10 +32,6 @@ const selectClass =
 
 /** An empty field has no number, which the schema reports */
 const toNumber = (value: string) => (value.trim() === '' ? undefined : Number(value))
-
-/** Toggles a value in a list */
-const toggle = (list: string[], value: string) =>
-  list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
 
 export function Chips({
   legend,
@@ -74,8 +73,21 @@ export function Chips({
   )
 }
 
+/** A date and a time in one box, so they read as one */
+function JoinedFields({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex h-9 min-w-0 overflow-hidden rounded-md border border-input bg-card shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+      {children}
+    </div>
+  )
+}
+
+/** An input inside `JoinedFields`, which draws the border for both */
+const joinedInput =
+  'h-full min-w-0 flex-1 rounded-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent'
+
 function Row({ children }: { children: ReactNode }) {
-  return <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+  return <div className="grid grid-cols-2 gap-3 sm:gap-4">{children}</div>
 }
 
 /** The form for adding or changing a block. Opens empty without a `block` */
@@ -163,6 +175,9 @@ export function BlockForm({
   // A name this version doesn't know is kept until another is chosen
   const [icon, setIcon] = useState(source?.icon ?? '')
   const [tagIds, setTagIds] = useState(source?.tag_ids ?? [])
+  // Tags typed in that don't exist yet. They are made when the block is saved
+  const [newTags, setNewTags] = useState<string[]>([])
+  const queryClient = useQueryClient()
   const [reminder, setReminder] = useState(() => reminderDraft(source))
   const settings = useSettings().data
   // A new block starts in the default category
@@ -174,11 +189,6 @@ export function BlockForm({
         : []),
   )
   const [goalIds, setGoalIds] = useState(source?.goal_ids ?? startingGoals ?? [])
-  const allGoals = useQuery({ queryKey: ['goals'], queryFn: goals.list })
-  // Active items to choose from, and any finished one it is already linked to
-  const goalChoices = (allGoals.data ?? [])
-    .filter((goal) => goal.status === 'active' || goalIds.includes(goal.id))
-    .map((goal) => ({ id: goal.id, name: goal.title, color: 'gray' }))
 
   /** Puts the end after the start: at the default duration, or as far from it as before */
   function followStart(joined: string, previous: string) {
@@ -324,17 +334,31 @@ export function BlockForm({
     <EditorForm
       submitLabel={submitLabel}
       onCancel={onCancel}
-      onSubmit={() => {
+      onSubmit={async () => {
         // Only a postponed block can have a time and no date
         if (startTime && !startDate && !(block && !block.start_date)) {
           throw new Error('Add a start date to go with the time')
         }
-        return onSave(parse(blockSchema, fields()), initial)
+        const values = parse(blockSchema, fields())
+        if (newTags.length > 0) {
+          const made = await Promise.all(newTags.map((name) => tags.add(name)))
+          values.tagIds = [...values.tagIds, ...made]
+          // Made once, even if saving the block fails and is tried again
+          setTagIds(values.tagIds)
+          setNewTags([])
+          await queryClient.invalidateQueries({ queryKey: ['tags'] })
+        }
+        return onSave(values, initial)
       }}
     >
-      <Field label="Title" htmlFor={`${id}-title`}>
-        <TitleInput id={`${id}-title`} value={title} onChange={setTitle} />
-      </Field>
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Field label="Title" htmlFor={`${id}-title`}>
+            <TitleInput id={`${id}-title`} value={title} onChange={setTitle} />
+          </Field>
+        </div>
+        <IconPicker value={iconChoice(icon) ? (icon as IconName) : ''} onChange={setIcon} square />
+      </div>
       <Row>
         <Field label="Type" htmlFor={`${id}-type`}>
           <select
@@ -365,7 +389,6 @@ export function BlockForm({
           </select>
         </Field>
       </Row>
-      <IconPicker value={iconChoice(icon) ? (icon as IconName) : ''} onChange={setIcon} />
       {isHabit && (
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-sm font-medium">Direction</legend>
@@ -391,74 +414,87 @@ export function BlockForm({
           ))}
         </fieldset>
       )}
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={allDay}
-          onChange={(event) => changeAllDay(event.target.checked)}
-        />
-        All day
-      </label>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Start date" htmlFor={`${id}-start-date`}>
-          <Input
-            id={`${id}-start-date`}
-            type="date"
-            value={startDate}
-            onChange={(event) => changeStartDate(event.target.value)}
-          />
-        </Field>
-        {!allDay && (
-          <Field label="Start time" htmlFor={`${id}-start-time`}>
-            <Input
-              id={`${id}-start-time`}
-              type="time"
-              value={startTime}
-              onChange={(event) => changeStartTime(event.target.value)}
+      <div role="group" aria-labelledby={`${id}-schedule`} className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-3">
+          <span id={`${id}-schedule`} className="text-sm font-medium">
+            Schedule
+          </span>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={allDay}
+              onChange={(event) => changeAllDay(event.target.checked)}
             />
-          </Field>
-        )}
-        <Field label="End date" htmlFor={`${id}-end-date`}>
-          <Input
-            id={`${id}-end-date`}
-            type="date"
-            value={endDate}
-            min={startDate || undefined}
-            onChange={(event) => setEndDate(event.target.value)}
-          />
-        </Field>
-        {!allDay && (
-          <Field label="End time" htmlFor={`${id}-end-time`}>
+            All day
+          </label>
+        </div>
+        <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2">
+          <span aria-hidden className="text-sm text-muted-foreground">
+            From
+          </span>
+          <JoinedFields>
             <Input
-              id={`${id}-end-time`}
-              type="time"
-              value={endTime}
-              disabled={!startTime}
-              onChange={(event) => setEndTime(event.target.value)}
+              aria-label="Start date"
+              type="date"
+              value={startDate}
+              onChange={(event) => changeStartDate(event.target.value)}
+              className={joinedInput}
             />
-          </Field>
+            {!allDay && (
+              <Input
+                aria-label="Start time"
+                type="time"
+                value={startTime}
+                onChange={(event) => changeStartTime(event.target.value)}
+                className={joinedInput}
+              />
+            )}
+          </JoinedFields>
+          <span aria-hidden className="text-sm text-muted-foreground">
+            To
+          </span>
+          <JoinedFields>
+            <Input
+              aria-label="End date"
+              type="date"
+              value={endDate}
+              min={startDate || undefined}
+              onChange={(event) => setEndDate(event.target.value)}
+              className={joinedInput}
+            />
+            {!allDay && (
+              <Input
+                aria-label="End time"
+                type="time"
+                value={endTime}
+                disabled={!startTime}
+                onChange={(event) => setEndTime(event.target.value)}
+                className={joinedInput}
+              />
+            )}
+          </JoinedFields>
+        </div>
+        {!allDay && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>
+              {!startDate && (startTime || endTime)
+                ? 'No date yet, so it waits unscheduled with its times kept.'
+                : 'Leave the times empty for no specific time.'}
+            </span>
+            {(startTime || endTime) && (
+              <Button
+                type="button"
+                variant="link"
+                size="xs"
+                className="h-auto p-0"
+                onClick={clearTimes}
+              >
+                Clear times
+              </Button>
+            )}
+          </div>
         )}
       </div>
-      {!allDay && (
-        <div className="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span>
-            {!startDate && (startTime || endTime)
-              ? 'No date yet, so it waits unscheduled with its times kept.'
-              : 'Leave the times empty for no specific time.'}
-          </span>
-          {(startTime || endTime) && (
-            <Button
-              type="button"
-              variant="link"
-              size="xs"
-              className="h-auto p-0"
-              onClick={clearTimes}
-            >
-              Clear times
-            </Button>
-          )}
-        </div>
-      )}
       {onDays && (
         <ReminderFields
           timed={Boolean(startTime) && !allDay}
@@ -498,24 +534,22 @@ export function BlockForm({
           className="w-full rounded-md border border-input bg-card px-3 py-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm"
         />
       </Field>
-      <Chips
-        legend="Categories"
+      <MultiSelect
+        label="Categories"
         items={lists.categories}
         chosen={categoryIds}
-        onToggle={(value) => setCategoryIds(toggle(categoryIds, value))}
+        onChange={setCategoryIds}
       />
-      <Chips
-        legend="Tags"
-        items={lists.tags}
+      <TagInput
+        tags={lists.tags}
         chosen={tagIds}
-        onToggle={(value) => setTagIds(toggle(tagIds, value))}
+        added={newTags}
+        onChange={(chosen, added) => {
+          setTagIds(chosen)
+          setNewTags(added)
+        }}
       />
-      <Chips
-        legend="Goals & Projects"
-        items={goalChoices}
-        chosen={goalIds}
-        onToggle={(value) => setGoalIds(toggle(goalIds, value))}
-      />
+      <GoalLinks chosen={goalIds} onChange={setGoalIds} />
     </EditorForm>
   )
 }

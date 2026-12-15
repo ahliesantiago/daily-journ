@@ -4,6 +4,7 @@ import { toDay } from '@/calendar/dates'
 import {
   account,
   blocksData,
+  goalsData,
   relationsData,
   settingsData,
   suggestionsData,
@@ -16,6 +17,7 @@ vi.mock('@/data/supabase', async () => (await import('../test/mockData')).databa
 vi.mock('@/data/templates', async () => (await import('../test/mockData')).templatesData)
 vi.mock('@/data/settings', async () => (await import('../test/mockData')).settingsData)
 vi.mock('@/data/suggestions', async () => (await import('../test/mockData')).suggestionsData)
+vi.mock('@/data/goals', async () => (await import('../test/mockData')).goalsData)
 vi.mock('@/data/blocks', async () => {
   const mocks = await import('../test/mockData')
   return { blocks: mocks.blocksData, relations: mocks.relationsData }
@@ -101,6 +103,12 @@ async function openForm() {
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'New block' })).toBeEnabled())
   click('New block')
   return within(screen.getByRole('region', { name: 'Add a block' }))
+}
+
+/** Opens a form's list of categories, which shows apart from the form */
+async function openCategories(form: ReturnType<typeof within>) {
+  fireEvent.click(form.getByRole('button', { name: /^Categories/ }))
+  return within(await screen.findByRole('dialog', { name: 'Choose categories' }))
 }
 
 describe('Blocks', () => {
@@ -358,7 +366,8 @@ describe('Blocks', () => {
       type_('Title', 'Dentist', form)
       type_('Start date', '2026-12-20', form)
       type_('Start time', '09:00', form)
-      type_('Reminder', 'off', form)
+      fireEvent.click(form.getByRole('button', { name: 'Remove reminder' }))
+      expect(form.queryByLabelText('Reminder')).toBeNull()
       fireEvent.click(form.getByRole('button', { name: 'Add block' }))
 
       await vi.waitFor(() =>
@@ -376,6 +385,7 @@ describe('Blocks', () => {
       type_('Title', 'Pay rent', form)
       type_('Start date', '2026-12-20', form)
       expect(form.queryByLabelText('Reminder')).toBeNull()
+      fireEvent.click(form.getByRole('button', { name: 'Add reminder' }))
       type_('Reminder time', '08:30', form)
       fireEvent.click(form.getByRole('button', { name: 'Add block' }))
 
@@ -392,7 +402,7 @@ describe('Blocks', () => {
     const form = await openForm()
 
     type_('Title', 'Water plants', form)
-    fireEvent.click(form.getByRole('checkbox', { name: 'Health' }))
+    fireEvent.click((await openCategories(form)).getByRole('checkbox', { name: 'Health' }))
     fireEvent.click(form.getByRole('button', { name: 'Add block' }))
 
     expect(await form.findByText('Choose at least one category')).toBeInTheDocument()
@@ -411,8 +421,9 @@ describe('Blocks', () => {
     type_('End date', '2026-12-06', form)
     type_('End time', '07:15', form)
     // A new block starts in the default category
-    expect(form.getByRole('checkbox', { name: 'Health' })).toBeChecked()
-    fireEvent.click(form.getByRole('checkbox', { name: 'planning' }))
+    expect((await openCategories(form)).getByRole('checkbox', { name: 'Health' })).toBeChecked()
+    fireEvent.change(form.getByRole('combobox', { name: 'Tags' }), { target: { value: 'plan' } })
+    fireEvent.mouseDown(form.getByRole('option', { name: 'planning' }))
     fireEvent.click(form.getByRole('button', { name: 'Add block' }))
 
     await vi.waitFor(() =>
@@ -427,6 +438,67 @@ describe('Blocks', () => {
           categoryIds: ['health'],
         }),
       ),
+    )
+  })
+
+  it('offers to make a tag no one has yet, and makes it on save', async () => {
+    blocksData.create.mockResolvedValue(undefined)
+    templatesData.tags.add.mockResolvedValue('errands')
+    await open()
+    const form = await openForm()
+
+    type_('Title', 'Groceries', form)
+    const tags = form.getByRole('combobox', { name: 'Tags' })
+    fireEvent.change(tags, { target: { value: 'plan' } })
+    // Only what matches is suggested
+    expect(
+      within(form.getByRole('listbox', { name: 'Tag suggestions' }))
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['planning', 'Create tag “plan”'])
+    // A tag that already exists isn't made again
+    fireEvent.change(tags, { target: { value: 'Planning' } })
+    expect(form.queryByRole('option', { name: /Create tag/ })).toBeNull()
+    fireEvent.change(tags, { target: { value: 'Errands' } })
+    fireEvent.keyDown(tags, { key: 'Enter' })
+    expect(form.getByText('(new)')).toBeInTheDocument()
+    expect(templatesData.tags.add).not.toHaveBeenCalled()
+    fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+    await vi.waitFor(() =>
+      expect(blocksData.create).toHaveBeenCalledWith(
+        expect.objectContaining({ tagIds: ['errands'] }),
+      ),
+    )
+    expect(templatesData.tags.add).toHaveBeenCalledWith('Errands')
+  })
+
+  it('loads Goals & Projects only to link one', async () => {
+    blocksData.create.mockResolvedValue(undefined)
+    goalsData.goals.list.mockResolvedValue([
+      { id: 'g1', title: 'Learn Spanish', status: 'active' },
+      { id: 'g2', title: 'Old plan', status: 'done' },
+    ])
+    goalsData.goals.titles.mockResolvedValue([
+      { id: 'g1', title: 'Learn Spanish', status: 'active' },
+    ])
+    await open()
+    const form = await openForm()
+    type_('Title', 'Practice', form)
+    expect(goalsData.goals.list).not.toHaveBeenCalled()
+
+    fireEvent.click(form.getByRole('button', { name: 'Link to a goal or project' }))
+    const search = form.getByRole('combobox', { name: 'Find a goal or project' })
+    fireEvent.change(search, { target: { value: 'span' } })
+    // Finished items aren't offered
+    expect(await form.findByRole('option', { name: 'Learn Spanish' })).toBeInTheDocument()
+    expect(form.queryByRole('option', { name: 'Old plan' })).toBeNull()
+    fireEvent.click(form.getByRole('option', { name: 'Learn Spanish' }))
+    expect(form.getByRole('button', { name: 'Unlink Learn Spanish' })).toBeInTheDocument()
+    fireEvent.click(form.getByRole('button', { name: 'Add block' }))
+
+    await vi.waitFor(() =>
+      expect(blocksData.create).toHaveBeenCalledWith(expect.objectContaining({ goalIds: ['g1'] })),
     )
   })
 
@@ -1679,7 +1751,7 @@ describe('Blocks', () => {
     expect(row.getByLabelText('End date')).toHaveValue('2026-12-05')
     expect(row.getByLabelText('End time')).toHaveValue('09:30')
     type_('Title', 'Dentist visit', row)
-    fireEvent.click(row.getByRole('checkbox', { name: 'planning' }))
+    fireEvent.click(row.getByRole('button', { name: 'Remove tag planning' }))
     fireEvent.click(row.getByRole('button', { name: 'Save' }))
 
     await vi.waitFor(() =>
