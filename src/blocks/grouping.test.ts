@@ -158,3 +158,42 @@ describe('moving a block to another group', () => {
     expect(mocks.patch).not.toHaveBeenCalled()
   })
 })
+
+describe('grouping by frequency', () => {
+  const withFrequencies = {
+    ...lists,
+    frequencies: [
+      { id: 'rarely', name: 'Occasionally' },
+      { id: 'often', name: 'Frequently' },
+    ],
+  } as unknown as TemplateLists
+  const schedule = (id: string, rule: string) =>
+    block(id, { recurrence_kind: 'schedule', recurrence_rule: rule })
+
+  it('groups repeating blocks by their rhythm, the most often first, and leaves out the rest', () => {
+    const items = [
+      block('once'),
+      schedule('biweekly', 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO'),
+      schedule('twice weekly', 'FREQ=WEEKLY;BYDAY=TU,SA'),
+      block('3 a week', { recurrence_kind: 'per_period', times_per_period: 3, period: 'week' }),
+      schedule('quarterly', 'FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=5'),
+      schedule('daily', 'FREQ=DAILY'),
+      block('sometimes', { recurrence_kind: 'general', frequency_id: 'rarely' }),
+      block('a lot', { recurrence_kind: 'general', frequency_id: 'often' }),
+    ]
+    const groups = groupBlocks(items, 'frequency', withFrequencies, {}, false)
+
+    expect(groups.map((group) => group.label)).toEqual([
+      'Daily',
+      'Weekly',
+      'Monthly',
+      'Custom frequencies',
+    ])
+    expect(titles(groups)).toEqual([
+      ['daily'],
+      ['3 a week', 'twice weekly', 'biweekly'],
+      ['quarterly'],
+      ['a lot', 'sometimes'],
+    ])
+  })
+})

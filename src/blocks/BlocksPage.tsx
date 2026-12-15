@@ -138,8 +138,11 @@ export function BlocksPage() {
     )
   }
 
+  // Frequency groups repeating blocks, in lists and cards, where nothing moves between groups
+  const frequencyOffered = filter === 'repeating' && (view === 'list' || view === 'cards')
+  const chosenBy = by === 'frequency' && !frequencyOffered ? 'none' : by
   // The board has columns, so it always has something to group by
-  const grouping: GroupBy = view === 'board' && by === 'none' ? 'priority' : by
+  const grouping: GroupBy = view === 'board' && chosenBy === 'none' ? 'priority' : chosenBy
   // These views show blocks by date, so the filters of the lists don't apply to them
   const byDate = view === 'matrix' || view === 'gantt' || view === 'timeline'
   const fetched: BlockFilter = filter === 'unorganized' ? 'latest' : filter
@@ -326,13 +329,14 @@ export function BlocksPage() {
               >
                 {groupings
                   .filter((item) => view !== 'board' || item.value !== 'none')
+                  .filter((item) => frequencyOffered || item.value !== 'frequency')
                   .map((item) => (
                     <option key={item.value} value={item.value}>
                       {item.value === 'none' ? item.label : `Group by ${item.label.toLowerCase()}`}
                     </option>
                   ))}
               </select>
-              {grouping !== 'none' && (
+              {grouping !== 'none' && grouping !== 'frequency' && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -469,13 +473,17 @@ export function BlocksPage() {
             <NewBlock title="block" lists={lists} onClose={() => setAdding(false)} />
           </div>
         )}
-        {ordering && lists && grouping !== 'none' && view !== 'matrix' && (
-          <GroupOrder
-            by={grouping}
-            groups={groupBlocks([], grouping, lists, order, true)}
-            onChange={(ids) => void reorder(ids)}
-          />
-        )}
+        {ordering &&
+          lists &&
+          grouping !== 'none' &&
+          grouping !== 'frequency' &&
+          view !== 'matrix' && (
+            <GroupOrder
+              by={grouping}
+              groups={groupBlocks([], grouping, lists, order, true)}
+              onChange={(ids) => void reorder(ids)}
+            />
+          )}
         {view === 'gantt' && lists && (
           <Loaded query={span}>
             {(all) => (
