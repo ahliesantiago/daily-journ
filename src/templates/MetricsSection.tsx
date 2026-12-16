@@ -11,6 +11,8 @@ import { IconPicker } from './IconPicker'
 import { ItemRow } from './ItemRow'
 import { Loaded } from './Loaded'
 import { metricSchema, type MetricInput } from './schemas'
+import { OptionsEditor } from './OptionsEditor'
+import { offeredOf, optionsOf, starterOptions, type MetricOption } from '@/metrics/options'
 
 type Kind = MetricInput['kind']
 
@@ -23,11 +25,21 @@ const colorChoices = [
   })),
 ]
 
-const kindLabels: Record<Kind, string> = { rating: 'Rating', number: 'Number', yes_no: 'Yes or no' }
+const kindLabels: Record<Kind, string> = {
+  rating: 'Rating',
+  number: 'Number',
+  yes_no: 'Yes or no',
+  choice: 'Choice, such as feelings',
+}
 
 function describe(metric: Metric) {
   if (metric.kind === 'rating') return `Rating, out of ${metric.rating_max}`
   if (metric.kind === 'yes_no') return 'Yes or no'
+  if (metric.kind === 'choice') {
+    return `Choice: ${offeredOf(metric)
+      .map((option) => option.label)
+      .join(', ')}`
+  }
   return metric.unit ? `Number, in ${metric.unit}` : 'Number'
 }
 
@@ -46,6 +58,7 @@ function Editor({
     unit: string
     icon: IconName | ''
     color: ColorName | ''
+    options: MetricOption[]
   }
   kindLocked?: boolean
   submitLabel: string
@@ -58,6 +71,8 @@ function Editor({
   const [unit, setUnit] = useState(initial.unit)
   const [icon, setIcon] = useState(initial.icon)
   const [color, setColor] = useState(initial.color)
+  const [options, setOptions] = useState(initial.options)
+  const [saved] = useState(() => new Set(kindLocked ? initial.options.map((item) => item.id) : []))
   const id = useId()
 
   return (
@@ -74,6 +89,7 @@ function Editor({
             unit,
             icon,
             color,
+            options: options.map((option) => ({ ...option, label: option.label.trim() })),
           }),
         )
       }
@@ -96,7 +112,8 @@ function Editor({
           ))}
         </select>
       </Field>
-      {kind === 'yes_no' ? null : kind === 'rating' ? (
+      {kind === 'choice' && <OptionsEditor options={options} saved={saved} onChange={setOptions} />}
+      {kind === 'yes_no' || kind === 'choice' ? null : kind === 'rating' ? (
         <Field label="Out of" htmlFor={`${id}-max`}>
           <Input
             id={`${id}-max`}
@@ -155,6 +172,7 @@ export function MetricsSection() {
                         unit: item.unit ?? '',
                         icon: (item.icon ?? '') as IconName | '',
                         color: (item.color ?? '') as ColorName | '',
+                        options: optionsOf(item),
                       }}
                       kindLocked
                       submitLabel="Save"
@@ -197,7 +215,15 @@ export function MetricsSection() {
         <h2 className="mb-3 font-medium">Add a metric</h2>
         <Editor
           key={added}
-          initial={{ name: '', kind: 'rating', ratingMax: '5', unit: '', icon: '', color: '' }}
+          initial={{
+            name: '',
+            kind: 'rating',
+            ratingMax: '5',
+            unit: '',
+            icon: '',
+            color: '',
+            options: starterOptions,
+          }}
           submitLabel="Add metric"
           onSave={async (values) => {
             await create(values)

@@ -29,6 +29,13 @@ const metric = (id: string, name: string, kind: string, changes: object = {}) =>
 const headache = metric('h', 'Headache', 'rating', { rating_max: 5, color: 'orange' })
 const water = metric('w', 'Water', 'number', { unit: 'glasses', color: 'blue' })
 const period = metric('p', 'Period', 'yes_no', { color: 'red' })
+const feeling = metric('f', 'Feeling', 'choice', {
+  options: [
+    { id: 1, label: 'Happy', color: 'amber' },
+    { id: 2, label: 'Sad', color: 'blue' },
+    { id: 3, label: 'Bored', color: 'gray', removed: true },
+  ],
+})
 const entry = (metricId: string, day: string, value: number, note = '') => ({
   metric_id: metricId,
   logged_on: day,
@@ -72,6 +79,20 @@ describe('Shading a metric', () => {
       '2 days logged · 1 yes',
     )
     expect(describeValue(period, 0)).toBe('No')
+  })
+
+  it('names a choice, and sums it up by the option chosen most', () => {
+    expect(strength(feeling, 2, { low: 0, high: 0 })).toBe(1)
+    expect(describeValue(feeling, 2)).toBe('Sad')
+    expect(describeValue(feeling, 3)).toBe('Removed option')
+    expect(
+      summarize(feeling, [
+        entry('f', today, 2),
+        entry('f', yesterday, 2),
+        entry('f', addDays(today, -2), 1),
+        entry('f', addDays(today, -3), 3),
+      ] as never),
+    ).toBe('4 days logged · mostly Sad')
   })
 })
 
@@ -145,6 +166,26 @@ describe('Metrics page', () => {
         expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         expect.any(String),
       ),
+    )
+  })
+
+  it("colors a choice by option, with a key of this month's days", async () => {
+    templatesData.metrics.list.mockResolvedValue([feeling])
+    metricEntries.between.mockResolvedValue([entry('f', today, 1), entry('f', yesterday, 3)])
+    renderApp('/metrics')
+    const card = within(await screen.findByRole('listitem', { name: 'Feeling' }))
+
+    const week = within(card.getByRole('group', { name: 'Last 7 days' }))
+    expect(week.getByRole('button', { name: `${monthDay(today)}: Happy` })).toBeInTheDocument()
+    expect(
+      week.getByRole('button', { name: `${monthDay(yesterday)}: Removed option` }),
+    ).toBeInTheDocument()
+    const key = within(card.getByRole('list', { name: 'Feeling options' }))
+    await vi.waitFor(() =>
+      expect(key.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+        'Happy1',
+        'Sad0',
+      ]),
     )
   })
 

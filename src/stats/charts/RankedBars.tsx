@@ -8,6 +8,8 @@ export interface Row {
   /** At the end of the bar */
   text: string
   detail?: string
+  /** The bar's color, when not the usual one */
+  fill?: string
   onSelect?: () => void
   selected?: boolean
 }
@@ -33,7 +35,10 @@ export function RankedBars({ rows, label }: { rows: Row[]; label: string }) {
                 {row.value !== null && row.value > 0 && (
                   <span
                     className="block h-2 rounded-full"
-                    style={{ width: `${row.value * 100}%`, background: 'var(--viz-series)' }}
+                    style={{
+                      width: `${row.value * 100}%`,
+                      background: row.fill ?? 'var(--viz-series)',
+                    }}
                   />
                 )}
               </span>

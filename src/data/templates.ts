@@ -89,13 +89,14 @@ export const ratingScales = {
 }
 
 /** Everything about a metric except its kind, which can't change */
-function metricColumns({ name, kind, ratingMax, unit, icon, color }: MetricInput) {
+function metricColumns({ name, kind, ratingMax, unit, icon, color, options }: MetricInput) {
   return {
     name,
     icon,
     color: color || null,
     rating_max: kind === 'rating' ? ratingMax : null,
     unit: kind === 'number' ? unit || null : null,
+    options: kind === 'choice' ? options.map((option) => ({ ...option })) : null,
   }
 }
 

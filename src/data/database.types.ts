@@ -688,6 +688,7 @@ export type Database = {
           is_default: boolean
           kind: string
           name: string
+          options: Json | null
           rating_max: number | null
           unit: string | null
           updated_at: string
@@ -702,6 +703,7 @@ export type Database = {
           is_default?: boolean
           kind: string
           name: string
+          options?: Json | null
           rating_max?: number | null
           unit?: string | null
           updated_at?: string
@@ -715,6 +717,7 @@ export type Database = {
           is_default?: boolean
           kind?: string
           name?: string
+          options?: Json | null
           rating_max?: number | null
           unit?: string | null
           updated_at?: string
@@ -1290,6 +1293,7 @@ export type Database = {
       push_action: { Args: { action: string; message_token: string }; Returns: string }
       remove_day: { Args: { day_at: string; day_on: string; target: string }; Returns: undefined }
       replace_reminders: { Args: { open: string[]; planned: Json }; Returns: undefined }
+      seed_feeling: { Args: { target: string }; Returns: undefined }
       seed_focus_groups: { Args: { target: string }; Returns: undefined }
       seed_frequency_defaults: { Args: { target: string }; Returns: undefined }
       seed_rating_defaults: { Args: { target: string }; Returns: undefined }

@@ -42,6 +42,20 @@ export const swatches: Record<ColorName, string> = {
   light: 'bg-white ring-1 ring-gray-300 ring-inset',
 }
 
+/** The same colors as `swatches`, as CSS values for charts. Near white is a light gray there */
+export const swatchFills: Record<ColorName, string> = {
+  red: 'var(--color-red-400)',
+  orange: 'var(--color-orange-400)',
+  amber: 'var(--color-amber-400)',
+  green: 'var(--color-green-500)',
+  teal: 'var(--color-teal-500)',
+  blue: 'var(--color-blue-400)',
+  violet: 'var(--color-violet-400)',
+  pink: 'var(--color-pink-400)',
+  gray: 'var(--color-gray-400)',
+  light: 'var(--color-gray-200)',
+}
+
 /** A card's tint, or none for no color or one this version doesn't know */
 export function tintClass(color: string | null | undefined) {
   return color && color in tints ? tints[color as ColorName] : undefined

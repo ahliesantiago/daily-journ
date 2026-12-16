@@ -38,6 +38,17 @@ const mood = {
 }
 const weight = { ...mood, id: 'm2', name: 'Weight', kind: 'number', rating_max: null, unit: 'kg' }
 const steps = { ...weight, id: 'm3', name: 'Steps', unit: null, is_default: false }
+const feeling = {
+  ...steps,
+  id: 'm4',
+  name: 'Feeling',
+  kind: 'choice',
+  options: [
+    { id: 1, label: 'Happy', color: 'amber' },
+    { id: 2, label: 'Sad', color: 'blue' },
+    { id: 3, label: 'Bored', color: 'gray', removed: true },
+  ],
+}
 
 async function open(path: string) {
   renderApp(path)
@@ -415,6 +426,7 @@ describe('Templates', () => {
           unit: 'km',
           icon: 'footprints',
           color: 'teal',
+          options: expect.any(Array),
         }),
       )
     })
@@ -429,6 +441,80 @@ describe('Templates', () => {
       click('Add metric')
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Use 2 to 10')
+    })
+
+    it('adds a choice with named, colored options', async () => {
+      templatesData.metrics.create.mockResolvedValue(null)
+      await open('/templates/metrics')
+      await screen.findByText('Steps')
+
+      const form = within(screen.getByRole('region', { name: 'Add a metric' }))
+      type('Name', 'Weather', form)
+      fireEvent.change(form.getByLabelText('Kind'), { target: { value: 'choice' } })
+      // It starts with a few feelings to rename
+      type('Option 1 name', 'Sunny', form)
+      type('Option 2 name', 'Cloudy', form)
+      fireEvent.click(form.getByRole('button', { name: 'Remove Sad' }))
+      fireEvent.click(form.getByRole('button', { name: 'Add option' }))
+      type('Option 3 name', 'Rainy', form)
+      fireEvent.click(form.getByRole('button', { name: 'Rainy color: Red' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Teal' }))
+      click('Add metric')
+
+      await vi.waitFor(() =>
+        expect(templatesData.metrics.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: 'Weather',
+            kind: 'choice',
+            options: [
+              { id: 1, label: 'Sunny', color: 'amber' },
+              { id: 2, label: 'Cloudy', color: 'green' },
+              // Sad was never saved, so it goes, and the new option takes the next id
+              { id: 3, label: 'Rainy', color: 'teal' },
+            ],
+          }),
+        ),
+      )
+    })
+
+    it('asks for distinct option names', async () => {
+      await open('/templates/metrics')
+      await screen.findByText('Steps')
+
+      const form = within(screen.getByRole('region', { name: 'Add a metric' }))
+      type('Name', 'Weather', form)
+      fireEvent.change(form.getByLabelText('Kind'), { target: { value: 'choice' } })
+      type('Option 2 name', 'happy', form)
+      click('Add metric')
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Give each option its own name')
+    })
+
+    it('marks a saved option removed, keeping it for the days that chose it', async () => {
+      templatesData.metrics.list.mockResolvedValue([mood, feeling])
+      templatesData.metrics.update.mockResolvedValue(null)
+      await open('/templates/metrics')
+      expect(await screen.findByText('Choice: Happy, Sad')).toBeInTheDocument()
+
+      click('Edit Feeling')
+      const row = within(screen.getAllByRole('listitem')[1]!)
+      expect(row.queryByDisplayValue('Bored')).not.toBeInTheDocument()
+      fireEvent.click(row.getByRole('button', { name: 'Remove Sad' }))
+      expect(row.getByText(/Days that chose a removed option keep it/)).toBeInTheDocument()
+      fireEvent.click(row.getByRole('button', { name: 'Save' }))
+
+      await vi.waitFor(() =>
+        expect(templatesData.metrics.update).toHaveBeenCalledWith(
+          'm4',
+          expect.objectContaining({
+            options: [
+              { id: 1, label: 'Happy', color: 'amber' },
+              { id: 2, label: 'Sad', color: 'blue', removed: true },
+              { id: 3, label: 'Bored', color: 'gray', removed: true },
+            ],
+          }),
+        ),
+      )
     })
 
     it('does not let the kind change', async () => {

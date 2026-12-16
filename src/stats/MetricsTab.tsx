@@ -4,7 +4,11 @@ import { Heatmap, type Cell } from './charts/Heatmap'
 import { LineChart } from './charts/LineChart'
 import { StatTile } from './charts/StatTile'
 import { Ramp } from './charts/Ramp'
+import { RankedBars } from './charts/RankedBars'
 import { figuresOf, seriesOf } from './series'
+import { optionFor } from '@/metrics/options'
+import { describe, tally } from '@/metrics/shading'
+import { swatchFills } from '@/templates/colors'
 import type { Stats } from './useStats'
 
 const round = (value: number) => Math.round(value * 10) / 10
@@ -28,6 +32,71 @@ function MetricFigure({ metric, stats }: { metric: Metric; stats: Stats }) {
         <h3 className="font-medium">{metric.name}</h3>
         <p className="text-sm text-muted-foreground">Nothing recorded in this range.</p>
       </section>
+    )
+  }
+
+  if (metric.kind === 'choice') {
+    const counts = tally(
+      metric,
+      points.map((point) => point.value),
+    )
+    const most = counts[0]
+    const cells: Cell[] = points.map((point) => {
+      const option = optionFor(metric, point.value)
+      return {
+        day: point.day,
+        fill: option && !option.removed ? swatchFills[option.color] : swatchFills.gray,
+        value: describe(metric, point.value),
+        detail: point.note || undefined,
+      }
+    })
+    return (
+      <div>
+        <h3 className="mb-2 font-medium">{metric.name}</h3>
+        <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <StatTile
+            label="Most often"
+            value={most?.option.label ?? '–'}
+            detail={most ? `${most.days} ${most.days === 1 ? 'day' : 'days'}` : undefined}
+          />
+          <StatTile label="Days recorded" value={String(points.length)} />
+        </div>
+        <Figure
+          title={`${metric.name}, by option`}
+          refreshing={stats.refreshing}
+          chart={
+            <RankedBars
+              label={`${metric.name}, by option`}
+              rows={counts.map(({ option, days }) => ({
+                key: String(option.id),
+                label: option.label,
+                value: days / points.length,
+                text: `${days} ${days === 1 ? 'day' : 'days'}`,
+                fill: swatchFills[option.color],
+              }))}
+            />
+          }
+          columns={['Option', 'Days']}
+          rows={counts.map(({ option, days }) => [option.label, String(days)])}
+        />
+        <div className="mt-3">
+          <Figure
+            title={`${metric.name}, day by day`}
+            refreshing={stats.refreshing}
+            chart={
+              <Heatmap
+                first={range.first}
+                last={last}
+                cells={cells}
+                weekStartsOn={stats.weekStartsOn}
+                label={`${metric.name}, day by day`}
+              />
+            }
+            columns={['Day', 'Choice', 'Note']}
+            rows={points.map((point) => [point.day, describe(metric, point.value), point.note])}
+          />
+        </div>
+      </div>
     )
   }
 

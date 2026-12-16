@@ -5,9 +5,10 @@ import { Button } from '@/components/ui/button'
 import type { MetricEntry } from '@/data/metrics'
 import type { Metric } from '@/data/templates'
 import { cn } from '@/lib/utils'
-import { tintClass } from '@/templates/colors'
+import { swatches, tintClass } from '@/templates/colors'
 import { iconChoice } from '@/templates/icons'
 import { DayCell } from './DayCell'
+import { offeredOf } from './options'
 import { spreadOf, summarize } from './shading'
 import { useEntriesBetween } from './useEntriesBetween'
 
@@ -101,6 +102,26 @@ export function MetricSummary({
         <p className="text-xs text-muted-foreground">
           {query.data ? summarize(metric, inMonth) : 'Loading…'}
         </p>
+        {metric.kind === 'choice' && (
+          <ul
+            aria-label={`${metric.name} options`}
+            className="flex flex-wrap gap-x-3 gap-y-1 text-xs"
+          >
+            {offeredOf(metric).map((option) => {
+              const days = inMonth.filter((entry) => Number(entry.value) === option.id).length
+              return (
+                <li key={option.id} className="flex items-center gap-1">
+                  <span
+                    aria-hidden
+                    className={cn('size-2.5 rounded-full', swatches[option.color])}
+                  />
+                  {option.label}
+                  <span className="text-muted-foreground tabular-nums">{days}</span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
         {query.error && (
           <p role="alert" className="text-sm text-destructive">
             {query.error.message}

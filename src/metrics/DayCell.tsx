@@ -3,11 +3,20 @@ import type { MetricEntry } from '@/data/metrics'
 import type { Metric } from '@/data/templates'
 import { cn } from '@/lib/utils'
 import { swatches, type ColorName } from '@/templates/colors'
+import { optionFor } from './options'
 import { describe, strength, type Spread } from './shading'
 
-/** The metric's own color, or none for no color or one this version doesn't know */
-const colorOf = (metric: Metric) =>
-  metric.color && metric.color in swatches ? swatches[metric.color as ColorName] : undefined
+/**
+ * A day's color: a choice's option, or gray once that option is removed; otherwise the metric's
+ * own color. None for no color or one this version doesn't know
+ */
+function colorOf(metric: Metric, value: number | null) {
+  if (metric.kind === 'choice' && value !== null) {
+    const option = optionFor(metric, value)
+    return option && !option.removed ? swatches[option.color] : swatches.gray
+  }
+  return metric.color && metric.color in swatches ? swatches[metric.color as ColorName] : undefined
+}
 
 /** One day of a metric: a dot shaded by its value, which opens that day's value to change */
 export function DayCell({
@@ -28,7 +37,7 @@ export function DayCell({
   const value = entry ? Number(entry.value) : null
   const shade = value === null ? null : strength(metric, value, spread)
   const future = day > today
-  const fill = colorOf(metric)
+  const fill = colorOf(metric, value)
   // A strongly shaded day keeps its number readable: dark on the palette, light on the theme's
   const strong = shade !== null && shade >= 0.6
   const strongText = fill ? 'text-gray-950' : 'text-primary-foreground'

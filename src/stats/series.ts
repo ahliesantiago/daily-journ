@@ -1,6 +1,7 @@
 import type { Block } from '@/data/blocks'
 import type { MetricEntry } from '@/data/metrics'
 import type { Metric } from '@/data/templates'
+import { describe } from '@/metrics/shading'
 
 /** What a metric recorded, day by day */
 export interface Point {
@@ -66,14 +67,7 @@ export function notesFrom(
         day: entry.logged_on,
         about: metric.name,
         text: entry.note,
-        score:
-          metric.kind === 'rating'
-            ? `${Number(entry.value)} of ${metric.rating_max}`
-            : metric.kind === 'yes_no'
-              ? Number(entry.value) === 1
-                ? 'Yes'
-                : 'No'
-              : `${Number(entry.value)}${metric.unit ? ` ${metric.unit}` : ''}`,
+        score: describe(metric, Number(entry.value)),
       })
     }
   }

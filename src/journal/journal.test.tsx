@@ -113,6 +113,29 @@ describe('Journal', () => {
     await vi.waitFor(() => expect(metricEntries.remove).toHaveBeenCalledWith('m', '2026-12-01'))
   })
 
+  it('records a choice, and keeps a removed one until another is chosen', async () => {
+    const feeling = metric('f', 'Feeling', 'choice', {
+      options: [
+        { id: 1, label: 'Happy', color: 'amber' },
+        { id: 2, label: 'Sad', color: 'blue' },
+        { id: 3, label: 'Bored', color: 'gray', removed: true },
+      ],
+    })
+    templatesData.metrics.list.mockResolvedValue([feeling])
+    metricEntries.listForDay.mockResolvedValue([
+      { metric_id: 'f', logged_on: today, value: 3, note: '', updated_at: 'a' },
+    ])
+    const choice = await card('Feeling')
+
+    expect(choice.queryByRole('button', { name: 'Bored' })).not.toBeInTheDocument()
+    expect(choice.getByRole('button', { name: 'Removed option' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    fireEvent.click(choice.getByRole('button', { name: 'Sad' }))
+    await vi.waitFor(() => expect(metricEntries.save).toHaveBeenCalledWith('f', today, 2, ''))
+  })
+
   it('asks for a number', async () => {
     const number = await card('Weight')
 

@@ -24,7 +24,7 @@ select results_eq(
 select results_eq(
   $$ select name from public.metrics order by created_at $$,
   $$ values ('Mood'), ('Hydration'), ('Weight'), ('Sleep'), ('Stress'), ('Physical health'),
-            ('Mental health'), ('Headache'), ('Period') $$,
+            ('Mental health'), ('Headache'), ('Period'), ('Feeling') $$,
   'a new account starts with the metrics'
 );
 select results_eq(
@@ -112,7 +112,7 @@ select lives_ok(
   'a default metric can be changed'
 );
 select lives_ok($$ delete from public.metrics where name = 'Mood' $$, 'deleting a default metric does nothing');
-select is((select count(*) from public.metrics), 9::bigint, 'default metrics are not removed');
+select is((select count(*) from public.metrics), 10::bigint, 'default metrics are not removed');
 select throws_ok(
   $$ update public.metrics set kind = 'number', rating_max = null where name = 'Water' $$,
   'P0001',

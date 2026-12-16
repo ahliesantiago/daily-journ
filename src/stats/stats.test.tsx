@@ -151,6 +151,39 @@ describe('Statistics', () => {
     expect(notes.getByText('Calm day')).toBeInTheDocument()
   })
 
+  it('counts the days of each option a choice offers', async () => {
+    templatesData.metrics.list.mockResolvedValue([
+      {
+        ...mood,
+        id: 'f',
+        name: 'Feeling',
+        kind: 'choice',
+        rating_max: null,
+        options: [
+          { id: 1, label: 'Happy', color: 'amber' },
+          { id: 2, label: 'Sad', color: 'blue' },
+          { id: 3, label: 'Bored', color: 'gray', removed: true },
+        ],
+      },
+    ])
+    metricsData.metricEntries.between.mockResolvedValue([
+      { metric_id: 'f', logged_on: ago(3), value: 1, note: '' },
+      { metric_id: 'f', logged_on: ago(2), value: 1, note: 'Sunny' },
+      { metric_id: 'f', logged_on: ago(1), value: 3, note: '' },
+    ])
+    await open('metrics')
+
+    const bars = within(await screen.findByRole('list', { name: 'Feeling, by option' }))
+    expect(bars.getByText('Happy')).toBeInTheDocument()
+    expect(bars.getByText('2 days')).toBeInTheDocument()
+    expect(bars.queryByText('Sad')).not.toBeInTheDocument()
+    expect(screen.getByText('Most often')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Notes' }))
+    const notes = within(await screen.findByRole('list', { name: 'Notes' }))
+    expect(notes.getByText(/Happy/)).toBeInTheDocument()
+  })
+
   it('moves back by the range, and asks for the earliest block for all time', async () => {
     await open()
 

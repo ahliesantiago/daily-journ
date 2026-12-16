@@ -15,16 +15,41 @@ export const typeSchema = z.object({
 
 export const nameSchema = z.object({ name })
 
-export const metricSchema = z.object({
-  name,
-  kind: z.enum(['rating', 'number', 'yes_no']),
-  ratingMax: z.number().int().min(2, 'Use 2 to 10').max(10, 'Use 2 to 10'),
-  unit: z.string().trim().max(20, 'Use 20 characters or fewer'),
-  /** Empty means no icon */
-  icon: z.enum(['', ...iconNames]),
-  /** Empty means no color */
-  color: z.enum(['', ...colorNames]),
+const metricOption = z.object({
+  id: z.number().int(),
+  label: z.string().trim().min(1, 'Name every option').max(30, 'Use 30 characters or fewer'),
+  color: z.enum(colorNames),
+  removed: z.boolean().optional(),
 })
+
+export const metricSchema = z
+  .object({
+    name,
+    kind: z.enum(['rating', 'number', 'yes_no', 'choice']),
+    ratingMax: z.number().int().min(2, 'Use 2 to 10').max(10, 'Use 2 to 10'),
+    unit: z.string().trim().max(20, 'Use 20 characters or fewer'),
+    /** Empty means no icon */
+    icon: z.enum(['', ...iconNames]),
+    /** Empty means no color */
+    color: z.enum(['', ...colorNames]),
+    /** A choice's options, removed ones included. Other kinds have none */
+    options: z.array(metricOption).max(40, 'Use 40 options or fewer'),
+  })
+  .superRefine(({ kind, options }, context) => {
+    if (kind !== 'choice') return
+    const offered = options.filter((option) => !option.removed)
+    if (offered.length === 0) {
+      context.addIssue({ code: 'custom', path: ['options'], message: 'Add at least one option' })
+    }
+    const names = offered.map((option) => option.label.toLowerCase())
+    if (new Set(names).size !== names.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'Give each option its own name',
+      })
+    }
+  })
 
 export const scaleSchema = z.object({
   name,

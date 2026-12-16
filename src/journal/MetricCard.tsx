@@ -4,7 +4,8 @@ import { Input } from '@/components/ui/input'
 import { metricEntries, type MetricEntry } from '@/data/metrics'
 import type { Metric } from '@/data/templates'
 import { cn } from '@/lib/utils'
-import { tintClass } from '@/templates/colors'
+import { offeredOf } from '@/metrics/options'
+import { colorClass, swatches, tintClass, type ColorName } from '@/templates/colors'
 import { useChange } from '@/templates/helpers'
 import { iconChoice } from '@/templates/icons'
 
@@ -12,11 +13,14 @@ function Choice({
   label,
   name,
   pressed,
+  color,
   onClick,
 }: {
   label: string
   name: string
   pressed: boolean
+  /** An option's own color: a dot beside its name, filling the button once chosen */
+  color?: ColorName
   onClick: () => void
 }) {
   return (
@@ -26,11 +30,17 @@ function Choice({
       aria-pressed={pressed}
       onClick={onClick}
       className={cn(
-        'flex h-9 min-w-9 items-center justify-center rounded-md border bg-card px-2.5 text-sm',
+        'flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-md border bg-card px-2.5 text-sm',
         'focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
-        pressed && 'border-primary bg-primary text-primary-foreground',
+        pressed &&
+          (color
+            ? cn(colorClass(color), 'border-transparent font-medium ring-2 ring-primary')
+            : 'border-primary bg-primary text-primary-foreground'),
       )}
     >
+      {color && !pressed && (
+        <span aria-hidden className={cn('size-2.5 rounded-full', swatches[color])} />
+      )}
       {label}
     </button>
   )
@@ -125,6 +135,30 @@ export function MetricCard({
         <div role="group" aria-label={`${metric.name} answer`} className="flex gap-1.5">
           <Choice label="Yes" name="Yes" pressed={value === 1} onClick={() => choose(1)} />
           <Choice label="No" name="No" pressed={value === 0} onClick={() => choose(0)} />
+        </div>
+      )}
+      {metric.kind === 'choice' && (
+        <div role="group" aria-label={`${metric.name} choice`} className="flex flex-wrap gap-1.5">
+          {offeredOf(metric).map((option) => (
+            <Choice
+              key={option.id}
+              label={option.label}
+              name={option.label}
+              color={option.color}
+              pressed={value === option.id}
+              onClick={() => choose(option.id)}
+            />
+          ))}
+          {/* A day keeps an option removed since, until another is chosen */}
+          {value !== null && !offeredOf(metric).some((option) => option.id === value) && (
+            <Choice
+              label="Removed option"
+              name="Removed option"
+              color="gray"
+              pressed
+              onClick={() => void clear()}
+            />
+          )}
         </div>
       )}
       {metric.kind === 'number' && (
