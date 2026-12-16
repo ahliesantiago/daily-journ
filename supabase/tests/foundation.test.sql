@@ -18,8 +18,11 @@ select is_empty(
   $$ select tablename from pg_tables where schemaname = 'public'
      except
      select tablename from pg_publication_tables
-     where pubname = 'supabase_realtime' and schemaname = 'public' $$,
-  'every table syncs in real time'
+     where pubname = 'supabase_realtime' and schemaname = 'public'
+     -- The queue of notifications to send is the server's, which the app never watches
+     except
+     select unnest(array['push_devices', 'push_messages']) $$,
+  'every table the app shows syncs in real time'
 );
 
 insert into auth.users (id, email)

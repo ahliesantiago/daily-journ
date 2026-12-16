@@ -38,8 +38,8 @@ select is_empty(
 );
 select results_eq(
   $$ select (select count(*) from public.tags), (select count(*) from public.categories) $$,
-  $$ values (5::bigint, 5::bigint) $$,
-  'a new account starts with five tags and five categories'
+  $$ values (5::bigint, 6::bigint) $$,
+  'a new account starts with five tags, and five categories plus Default'
 );
 
 -- Tags and categories

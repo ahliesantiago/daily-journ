@@ -8,10 +8,11 @@ import { useSettings } from '@/data/useSettings'
 import { Page } from '@/pages/Page'
 import { metrics } from '@/pages/pages'
 import { LogDialog } from './LogDialog'
-import { MetricSummary } from './MetricSummary'
+import { MonthDialog } from './MonthDialog'
+import { WeekCard } from './WeekCard'
 import { useEntriesBetween } from './useEntriesBetween'
 
-/** Every metric at a glance: the last week to fill in, and a month of days shaded by value */
+/** Every metric at a glance: its last week to fill in, and a month calendar a tap away */
 export function MetricsPage() {
   const today = toDay(new Date())
   const week = daysFrom(addDays(today, -6), 7)
@@ -19,6 +20,7 @@ export function MetricsPage() {
   const recent = useEntriesBetween(week[0]!, today)
   const weekStartsOn = (useSettings().data ?? defaultSettings).weekStartsOn
   const [chosen, setChosen] = useState<{ metric: Metric; day: string } | null>(null)
+  const [opened, setOpened] = useState<Metric | null>(null)
   const problem = list.error ?? recent.error
 
   return (
@@ -40,23 +42,29 @@ export function MetricsPage() {
         {list.data && recent.data && list.data.length > 0 && (
           <ul
             aria-label="Metrics"
-            className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] items-start gap-3"
+            className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] items-start gap-3"
           >
             {list.data.map((metric) => (
-              <MetricSummary
+              <WeekCard
                 key={metric.id}
                 metric={metric}
                 week={week}
-                weekEntries={recent.data}
+                entries={recent.data}
                 today={today}
-                weekStartsOn={weekStartsOn}
-                onOpen={(picked, day) => setChosen({ metric: picked, day })}
+                onLog={(picked, day) => setChosen({ metric: picked, day })}
+                onOpenMonth={setOpened}
               />
             ))}
           </ul>
         )}
       </div>
       <LogDialog chosen={chosen} onClose={() => setChosen(null)} />
+      <MonthDialog
+        metric={opened}
+        today={today}
+        weekStartsOn={weekStartsOn}
+        onClose={() => setOpened(null)}
+      />
     </Page>
   )
 }

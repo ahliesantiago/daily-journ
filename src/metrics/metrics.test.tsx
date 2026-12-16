@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { addDays, monthDay, toDay } from '@/calendar/dates'
+import { addDays, addMonths, longDay, monthDay, monthTitle, toDay } from '@/calendar/dates'
 import type { Metric } from '@/data/templates'
 import { account, metricsData, settingsData, templatesData, testSettings } from '../test/mockData'
 import { lightDevice, renderApp, session } from '../test/renderApp'
@@ -118,7 +118,7 @@ describe('Metrics page', () => {
     metricEntries.remove.mockResolvedValue(undefined)
   })
 
-  it('shows each metric with its last week and its month', async () => {
+  it('shows each metric as its last week, summed up', async () => {
     renderApp('/metrics')
     const card = within(await screen.findByRole('listitem', { name: 'Headache' }))
 
@@ -128,7 +128,9 @@ describe('Metrics page', () => {
     expect(
       week.getByRole('button', { name: `${monthDay(yesterday)}: not logged` }),
     ).toBeInTheDocument()
-    expect(await card.findByText(/average 4 of 5/)).toBeInTheDocument()
+    expect(card.getByText('1 of 7 days · average 4 of 5')).toBeInTheDocument()
+    // The month is a tap away, not on the card
+    expect(card.queryByRole('button', { name: 'Previous month' })).not.toBeInTheDocument()
 
     const period = within(screen.getByRole('listitem', { name: 'Period' }))
     expect(
@@ -147,29 +149,49 @@ describe('Metrics page', () => {
       }),
     )
 
-    const dialog = within(await screen.findByRole('dialog'))
+    const dialog = within(await screen.findByRole('dialog', { name: longDay(yesterday) }))
     expect(metricEntries.listForDay).toHaveBeenCalledWith(yesterday)
     fireEvent.change(await dialog.findByLabelText('Water value'), { target: { value: '6' } })
     fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
     await vi.waitFor(() => expect(metricEntries.save).toHaveBeenCalledWith('w', yesterday, 6, ''))
   })
 
-  it('pages back through months, but not past this one', async () => {
+  it('opens the month from a tap on the card, and pages back, but not past this month', async () => {
     renderApp('/metrics')
-    const card = within(await screen.findByRole('listitem', { name: 'Headache' }))
-    expect(card.getByRole('button', { name: 'Next month' })).toBeDisabled()
+    fireEvent.click(await screen.findByRole('listitem', { name: 'Headache' }))
 
-    fireEvent.click(card.getByRole('button', { name: 'Previous month' }))
-    expect(card.getByRole('button', { name: 'Next month' })).toBeEnabled()
-    await vi.waitFor(() =>
-      expect(metricEntries.between).toHaveBeenCalledWith(
-        expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-        expect.any(String),
-      ),
-    )
+    const dialog = within(await screen.findByRole('dialog', { name: 'Headache' }))
+    expect(dialog.getByRole('heading', { name: monthTitle(today) })).toBeInTheDocument()
+    expect(await dialog.findByText('1 day logged · average 4 of 5')).toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Next month' })).toBeDisabled()
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Previous month' }))
+    expect(
+      dialog.getByRole('heading', { name: monthTitle(addMonths(today, -1)) }),
+    ).toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Next month' })).toBeEnabled()
   })
 
-  it("colors a choice by option, with a key of this month's days", async () => {
+  it('logs a day from the month, and goes back to it', async () => {
+    renderApp('/metrics')
+    fireEvent.click(await screen.findByRole('button', { name: 'Water: open the month' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Water' }))
+    fireEvent.click(
+      within(dialog.getByRole('group', { name: monthTitle(today) })).getByRole('button', {
+        name: `${monthDay(today)}: not logged`,
+      }),
+    )
+
+    expect(dialog.getByRole('heading', { name: longDay(today) })).toBeInTheDocument()
+    fireEvent.change(await dialog.findByLabelText('Water value'), { target: { value: '8' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    await vi.waitFor(() => expect(metricEntries.save).toHaveBeenCalledWith('w', today, 8, ''))
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Back to the month' }))
+    expect(dialog.getByRole('heading', { name: monthTitle(today) })).toBeInTheDocument()
+  })
+
+  it("colors a choice by option, with a key of the month's days", async () => {
     templatesData.metrics.list.mockResolvedValue([feeling])
     metricEntries.between.mockResolvedValue([entry('f', today, 1), entry('f', yesterday, 3)])
     renderApp('/metrics')
@@ -180,7 +202,11 @@ describe('Metrics page', () => {
     expect(
       week.getByRole('button', { name: `${monthDay(yesterday)}: Removed option` }),
     ).toBeInTheDocument()
-    const key = within(card.getByRole('list', { name: 'Feeling options' }))
+    expect(card.getByText('2 of 7 days · mostly Happy')).toBeInTheDocument()
+
+    fireEvent.click(card.getByRole('button', { name: 'Feeling: open the month' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Feeling' }))
+    const key = within(dialog.getByRole('list', { name: 'Feeling options' }))
     await vi.waitFor(() =>
       expect(key.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
         'Happy1',

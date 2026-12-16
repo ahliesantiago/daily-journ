@@ -46,9 +46,15 @@ export function describe(metric: Metric, value: number) {
   return metric.unit ? `${plain(value)} ${metric.unit}` : plain(value)
 }
 
-/** A few numbers for a month: how many days were logged, and their average or how many were Yes */
-export function summarize(metric: Metric, entries: MetricEntry[]) {
-  const days = `${entries.length} ${entries.length === 1 ? 'day' : 'days'} logged`
+/**
+ * A few numbers for some days: how many were logged, out of how many when given, and their
+ * average, how many were Yes, or the option chosen most
+ */
+export function summarize(metric: Metric, entries: MetricEntry[], outOf?: number) {
+  const days =
+    outOf === undefined
+      ? `${entries.length} ${entries.length === 1 ? 'day' : 'days'} logged`
+      : `${entries.length} of ${outOf} days`
   if (entries.length === 0) return days
   const values = entries.map((entry) => Number(entry.value))
   if (metric.kind === 'choice') {
