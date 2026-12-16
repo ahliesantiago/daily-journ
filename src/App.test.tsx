@@ -41,6 +41,7 @@ describe('App', () => {
       'Goals & Projects',
       'Templates',
       'Journal',
+      'Metrics',
       'Statistics',
       'Settings',
     ])
@@ -59,6 +60,7 @@ describe('App', () => {
       'Goals & Projects',
       'Templates',
       'Journal',
+      'Metrics',
       'Statistics',
       'Settings',
     ])

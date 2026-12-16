@@ -89,7 +89,7 @@ async function linkAt(hour: number) {
   await openDay()
   tapTime(hour)
   const dialog = within(await screen.findByRole('dialog', { name: 'New block' }))
-  fireEvent.click(dialog.getByRole('button', { name: 'Link to an existing block' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Add existing block' }))
   return within(await screen.findByRole('list', { name: 'Existing blocks' }))
 }
 
@@ -193,7 +193,7 @@ describe('Putting existing blocks on a day', () => {
       click('New block')
       await screen.findByRole('dialog', { name: 'New block' })
 
-      expect(screen.queryByRole('button', { name: 'Link to an existing block' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Add existing block' })).toBeNull()
     })
   })
 

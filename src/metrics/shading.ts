@@ -1,0 +1,51 @@
+import type { MetricEntry } from '@/data/metrics'
+import type { Metric } from '@/data/templates'
+
+/** The smallest and largest numbers recorded, to shade a number metric's days against */
+export interface Spread {
+  low: number
+  high: number
+}
+
+export function spreadOf(entries: MetricEntry[]): Spread {
+  const values = entries.map((entry) => Number(entry.value))
+  return values.length === 0
+    ? { low: 0, high: 0 }
+    : { low: Math.min(...values), high: Math.max(...values) }
+}
+
+/**
+ * How strongly a day's value is shaded, from 0.25 for the lowest to 1 for the highest. A "No" is
+ * 0, shown as an outline instead of a fill
+ */
+export function strength(metric: Metric, value: number, spread: Spread) {
+  const faintest = 0.25
+  const share = (part: number, whole: number) =>
+    whole <= 0 ? 1 : Math.min(1, Math.max(0, part / whole))
+  if (metric.kind === 'yes_no') return value === 1 ? 1 : 0
+  if (metric.kind === 'rating') {
+    const top = metric.rating_max ?? 5
+    return faintest + (1 - faintest) * share(value - 1, top - 1)
+  }
+  return faintest + (1 - faintest) * share(value - spread.low, spread.high - spread.low)
+}
+
+const plain = (value: number) => Number(value.toFixed(1)).toLocaleString()
+
+/** A day's value in words, such as "3 of 5", "8 glasses" or "Yes" */
+export function describe(metric: Metric, value: number) {
+  if (metric.kind === 'yes_no') return value === 1 ? 'Yes' : 'No'
+  if (metric.kind === 'rating') return `${value} of ${metric.rating_max}`
+  return metric.unit ? `${plain(value)} ${metric.unit}` : plain(value)
+}
+
+/** A few numbers for a month: how many days were logged, and their average or how many were Yes */
+export function summarize(metric: Metric, entries: MetricEntry[]) {
+  const days = `${entries.length} ${entries.length === 1 ? 'day' : 'days'} logged`
+  if (entries.length === 0) return days
+  const values = entries.map((entry) => Number(entry.value))
+  if (metric.kind === 'yes_no')
+    return `${days} · ${values.filter((value) => value === 1).length} yes`
+  const average = values.reduce((sum, value) => sum + value, 0) / values.length
+  return `${days} · average ${describe(metric, Number(average.toFixed(1)))}`
+}

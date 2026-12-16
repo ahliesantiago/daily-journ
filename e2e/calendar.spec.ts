@@ -528,7 +528,7 @@ test.describe('planning on the Daily view', () => {
     const grid = page.getByTestId('day-grid')
     const box = (await grid.boundingBox())!
     await grid.click({ position: { x: 40, y: nine.y - box.y + 2 * 56 + 3 } })
-    await page.getByRole('button', { name: 'Link to an existing block' }).click()
+    await page.getByRole('button', { name: 'Add existing block' }).click()
     const list = page.getByRole('list', { name: 'Existing blocks' })
     await expect(list).toContainText('Buy milk')
     await page.screenshot({ path: testInfo.outputPath('link-existing.png') })

@@ -264,7 +264,7 @@ function Content({
       )}
       {linkable && !linking && (
         <Button variant="outline" className="mb-4 w-full" onClick={() => setLinking(true)}>
-          Link to an existing block
+          Add existing block
         </Button>
       )}
       {linking ? (
