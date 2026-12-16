@@ -29,26 +29,11 @@ import { statusLabels, type BlockStatus } from './statusStyles'
 import type { TemplateLists } from './useTemplateLists'
 import { BlockIcon } from './BlockIcon'
 
-function BlockSummary({
-  block,
-  lists,
-  parent,
-  habit,
-}: {
-  block: Block
-  lists: TemplateLists
-  /** The title of the block it is inside */
-  parent?: string
-  /** In a list of habits, where saying that each is one adds nothing */
-  habit?: boolean
-}) {
+/** What kind of block it is, when, how it repeats and so on, in one line */
+function detailsOf(block: Block, lists: TemplateLists, habit?: boolean, parent?: string) {
   const type = lists.types.find((item) => item.id === block.type_id)
   const priority = lists.priorities.find((item) => item.id === block.priority_id)
-  const labels = [
-    ...lists.categories.filter((item) => block.category_ids.includes(item.id)),
-    ...lists.tags.filter((item) => block.tag_ids.includes(item.id)),
-  ]
-  const details = [
+  return [
     !habit && type?.name,
     blockStatus(block) && statusLabels[blockStatus(block) as BlockStatus],
     block.habit_direction &&
@@ -58,17 +43,36 @@ function BlockSummary({
     block.completion_kind === 'goal' && `Goal: ${block.goal_amount} ${block.goal_unit}`,
     priority && !priority.is_none && `${priority.name} priority`,
     parent && `in ${parent}`,
-  ].filter(Boolean)
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 
+/** A block's icon and title, and its details under them: what sits beside its buttons */
+function BlockHeading({ block, details }: { block: Block; details?: string }) {
   return (
     <>
-      <p className="font-medium">
+      <p className="truncate font-medium" title={block.title}>
         <BlockIcon name={block.icon} />
         {block.title}
       </p>
-      <p className="text-sm text-muted-foreground">{details.join(' · ')}</p>
+      {details && <p className="line-clamp-2 text-sm text-muted-foreground">{details}</p>}
+    </>
+  )
+}
+
+/** A block's categories, tags and description, across the whole card under its heading */
+function BlockSummary({ block, lists }: { block: Block; lists: TemplateLists }) {
+  const labels = [
+    ...lists.categories.filter((item) => block.category_ids.includes(item.id)),
+    ...lists.tags.filter((item) => block.tag_ids.includes(item.id)),
+  ]
+
+  return (
+    <>
+      {/* One row of labels; any that don't fit are left out of sight */}
       {labels.length > 0 && (
-        <ul className="mt-1.5 flex flex-wrap gap-1.5">
+        <ul className="mt-1.5 flex h-[1.375rem] flex-wrap gap-1.5 overflow-hidden">
           {labels.map((item) => (
             <li
               key={item.id}
@@ -83,7 +87,12 @@ function BlockSummary({
         </ul>
       )}
       {block.description && (
-        <p className="mt-1.5 text-sm whitespace-pre-line">{block.description}</p>
+        <p
+          title={block.description}
+          className="mt-1.5 line-clamp-2 text-sm whitespace-pre-line text-foreground/70"
+        >
+          {block.description}
+        </p>
       )}
     </>
   )
@@ -136,6 +145,16 @@ export function BlockItems({
           <ItemRow
             key={block.id}
             label={block.title}
+            heading={
+              <BlockHeading
+                block={block}
+                details={
+                  lists && detailsOf(block, lists, habits, habits ? parentOf(block) : undefined)
+                }
+              />
+            }
+            // As tall as a block needs, up to a limit; long details and descriptions are cut short
+            className="max-h-44"
             picking={
               chosen && {
                 active: chosen.active,
@@ -196,19 +215,7 @@ export function BlockItems({
               )
             }
           >
-            {lists ? (
-              <BlockSummary
-                block={block}
-                lists={lists}
-                parent={habits ? parentOf(block) : undefined}
-                habit={habits}
-              />
-            ) : (
-              <p className="font-medium">
-                <BlockIcon name={block.icon} />
-                {block.title}
-              </p>
-            )}
+            {lists && <BlockSummary block={block} lists={lists} />}
           </ItemRow>
         ))}
       </ul>

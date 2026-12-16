@@ -1,5 +1,5 @@
 import { Pencil, Trash2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { useLongPress } from '@/lib/useLongPress'
 import { cn } from '@/lib/utils'
@@ -10,6 +10,8 @@ import { cn } from '@/lib/utils'
  */
 export function ItemRow({
   label,
+  heading,
+  className,
   children,
   extraActions,
   edit,
@@ -25,6 +27,13 @@ export function ItemRow({
   picking?: { active: boolean; picked: boolean; toggle: () => void; begin: () => void }
   /** Names the item for screen readers */
   label: string
+  /**
+   * The item's title and anything under it, beside its buttons at the top. What is in
+   * `children` then goes under both, across the whole width, rather than beside the buttons
+   */
+  heading?: ReactNode
+  /** Such as a fixed height, while the item is shown rather than changed */
+  className?: string
   children: ReactNode
   extraActions?: ReactNode
   edit: (close: () => void) => ReactNode
@@ -56,6 +65,7 @@ export function ItemRow({
       <li
         className={cn(
           'rounded-xl border bg-card',
+          className,
           picking.picked && 'ring-2 ring-primary ring-offset-1 ring-offset-background',
         )}
       >
@@ -65,10 +75,90 @@ export function ItemRow({
           aria-label={label}
           {...hold.props}
           onClick={() => !hold.ignoreClick() && picking.toggle()}
-          className="block w-full rounded-xl p-3 text-left select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="flex h-full w-full flex-col overflow-hidden rounded-xl p-3 text-left select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         >
+          {heading}
           {children}
         </button>
+      </li>
+    )
+  }
+
+  const pickProps = {
+    ...(picking ? hold.props : {}),
+    onClick: (event: MouseEvent) => {
+      if (picking && (event.shiftKey || event.metaKey || event.ctrlKey)) picking.begin()
+    },
+  }
+  const actions =
+    mode === 'view' ? (
+      <div className="flex shrink-0 items-center gap-1">
+        {extraActions}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Edit ${label}`}
+          onClick={() => setMode('edit')}
+        >
+          <Pencil aria-hidden />
+        </Button>
+        {onRemove && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Delete ${label}`}
+            onClick={() => setMode('confirm')}
+          >
+            <Trash2 aria-hidden />
+          </Button>
+        )}
+        {!onRemove && inPlaceOfRemove}
+      </div>
+    ) : (
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button variant="destructive" size="sm" onClick={() => remove()}>
+          {onRemoveAll ? 'Delete only this' : 'Confirm delete'}
+        </Button>
+        {onRemoveAll && (
+          <Button variant="outline" size="sm" onClick={() => remove(onRemoveAll)}>
+            Delete with sub-blocks
+          </Button>
+        )}
+        <Button variant="outline" size="sm" onClick={() => setMode('view')}>
+          Cancel
+        </Button>
+      </div>
+    )
+  const question = mode === 'confirm' && (
+    <p className="mt-2 text-sm text-muted-foreground">Delete “{label}”? It can't be undone.</p>
+  )
+  const problem = error && (
+    <p role="alert" className="mt-2 text-sm text-destructive">
+      {error}
+    </p>
+  )
+
+  if (heading !== undefined) {
+    return (
+      <li className={cn('flex flex-col rounded-xl border bg-card p-3', className)}>
+        <div className="flex items-center gap-2">
+          <div className={cn('min-w-0 flex-1', picking && 'select-none')} {...pickProps}>
+            {heading}
+          </div>
+          {actions}
+        </div>
+        {/* Asking to delete takes the details' place, so it fits the same room */}
+        {mode === 'confirm' ? (
+          question
+        ) : (
+          <div
+            className={cn('min-h-0 min-w-0 flex-1 overflow-hidden', picking && 'select-none')}
+            {...pickProps}
+          >
+            {children}
+          </div>
+        )}
+        {problem}
       </li>
     )
   }
@@ -76,62 +166,13 @@ export function ItemRow({
   return (
     <li className="rounded-xl border bg-card p-3">
       <div className="flex items-center gap-3">
-        <div
-          className={cn('min-w-0 flex-1', picking && 'select-none')}
-          {...(picking ? hold.props : {})}
-          onClick={(event) => {
-            if (picking && (event.shiftKey || event.metaKey || event.ctrlKey)) picking.begin()
-          }}
-        >
+        <div className={cn('min-w-0 flex-1', picking && 'select-none')} {...pickProps}>
           {children}
         </div>
-        {mode === 'view' ? (
-          <div className="flex shrink-0 items-center gap-1">
-            {extraActions}
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Edit ${label}`}
-              onClick={() => setMode('edit')}
-            >
-              <Pencil aria-hidden />
-            </Button>
-            {onRemove && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Delete ${label}`}
-                onClick={() => setMode('confirm')}
-              >
-                <Trash2 aria-hidden />
-              </Button>
-            )}
-            {!onRemove && inPlaceOfRemove}
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button variant="destructive" size="sm" onClick={() => remove()}>
-              {onRemoveAll ? 'Delete only this' : 'Confirm delete'}
-            </Button>
-            {onRemoveAll && (
-              <Button variant="outline" size="sm" onClick={() => remove(onRemoveAll)}>
-                Delete with sub-blocks
-              </Button>
-            )}
-            <Button variant="outline" size="sm" onClick={() => setMode('view')}>
-              Cancel
-            </Button>
-          </div>
-        )}
+        {actions}
       </div>
-      {mode === 'confirm' && (
-        <p className="mt-2 text-sm text-muted-foreground">Delete “{label}”? It can't be undone.</p>
-      )}
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {question}
+      {problem}
     </li>
   )
 }
