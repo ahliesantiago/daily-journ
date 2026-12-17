@@ -203,3 +203,25 @@
   --viz-step-4: #519ced;
   --viz-step-5: #9dc8f7;
 }
+
+/* The moving part of the progress bar at the top of the screen */
+@keyframes activity-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.activity-bar {
+  animation: activity-slide 1.1s ease-in-out infinite;
+}
+
+/* Without motion, the bar stays still and fills the width */
+@media (prefers-reduced-motion: reduce) {
+  .activity-bar {
+    width: 100%;
+    animation: none;
+  }
+}

@@ -1,3 +1,4 @@
+import { LoaderCircle } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -104,6 +105,7 @@ export function Form<Schema extends z.ZodType>({
         </p>
       )}
       <Button type="submit" disabled={pending}>
+        {pending && <LoaderCircle aria-hidden className="animate-spin" />}
         {submitLabel}
       </Button>
     </form>

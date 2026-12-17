@@ -1,3 +1,4 @@
+import { LoaderCircle } from 'lucide-react'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -110,7 +111,8 @@ export function EditorForm({
       )}
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
-          {submitLabel}
+          {pending && <LoaderCircle aria-hidden className="animate-spin" />}
+          {pending ? 'Saving…' : submitLabel}
         </Button>
         {onCancel && (
           <Button type="button" variant="outline" onClick={onCancel}>

@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Filter as FilterIcon, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -165,6 +165,8 @@ export function BlocksPage() {
   const query = useQuery({
     queryKey: ['blocks', fetched, count ?? 'usual', chosenFilters, repeats, loadedBy],
     queryFn: () => blocks.list(fetched, count, narrowing, repeats, loadedBy),
+    // Another sort, filter or view keeps the list on screen, faded, until the new one loads
+    placeholderData: keepPreviousData,
     // Whether a priority is None is only known once the priorities are
     enabled: view !== 'gantt' && view !== 'timeline' && (!chosenFilters.priority || Boolean(lists)),
   })

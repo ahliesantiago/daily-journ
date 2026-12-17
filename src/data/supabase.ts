@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { countedFetch } from './activity'
 import type { Database } from './database.types'
 
 let client: SupabaseClient<Database> | undefined
@@ -17,6 +18,7 @@ export function getSupabase() {
     throw new Error('Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (see .env.example)')
   }
 
-  client = createClient<Database>(url, key)
+  // Every request is counted, so the progress bar shows while any is on its way
+  client = createClient<Database>(url, key, { global: { fetch: countedFetch } })
   return client
 }

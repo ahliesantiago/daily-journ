@@ -189,6 +189,22 @@ describe('Blocks', () => {
     expect(screen.queryByRole('option', { name: 'How often' })).toBeNull()
   })
 
+  it('keeps the list on screen, faded, while another view of it loads', async () => {
+    blocksData.list.mockResolvedValue([{ ...block, id: 'a', title: 'apples' }])
+    await open()
+    await screen.findByText('apples')
+    let finish: (blocks: unknown) => void = () => {}
+    blocksData.list.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+
+    click('Archived')
+    expect(screen.queryByText('Loading…')).toBeNull()
+    await vi.waitFor(() => expect(screen.getByText('apples').closest('[aria-busy]')).not.toBeNull())
+
+    finish([{ ...block, id: 'o', title: 'old plans' }])
+    expect(await screen.findByText('old plans')).toBeInTheDocument()
+    expect(screen.getByText('old plans').closest('[aria-busy]')).toBeNull()
+  })
+
   it('lists archived blocks', async () => {
     blocksData.list.mockResolvedValue([])
     await open()
