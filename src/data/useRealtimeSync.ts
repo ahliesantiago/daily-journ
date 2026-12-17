@@ -52,11 +52,14 @@ export function useRealtimeSync(supabase: Pick<SupabaseClient, 'channel' | 'remo
           return
         }
         connected = true
-        // The app has just loaded most of its data, so only what was loaded earlier is refetched
+        // The app has just loaded most of its data, so only what was loaded earlier, such as
+        // data kept on the device from last time, is refetched; and not what is loading now
         const before = Date.now() - freshFor
         void queryClient.invalidateQueries({
           predicate: (query) =>
-            query.state.status === 'success' && query.state.dataUpdatedAt < before,
+            query.state.status === 'success' &&
+            query.state.fetchStatus !== 'fetching' &&
+            query.state.dataUpdatedAt < before,
         })
       })
 

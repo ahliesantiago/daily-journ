@@ -7,3 +7,6 @@ interface ImportMetaEnv {
   /** The public key notifications are signed with. Without it, notifications are off */
   readonly VITE_VAPID_PUBLIC_KEY?: string
 }
+
+/** Different for each build of the app */
+declare const __BUILD_ID__: string

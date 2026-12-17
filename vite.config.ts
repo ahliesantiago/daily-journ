@@ -5,10 +5,15 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
+  define: {
+    // Tells one build from the next, so data kept on a device by an older one isn't used
+    __BUILD_ID__: JSON.stringify(Date.now().toString(36)),
+  },
   plugins: [
     react(),
     tailwindcss(),
-    // Makes the app installable and lets it open without a connection. Data is never cached
+    // Makes the app installable and lets it open without a connection. The service worker
+    // never caches data: src/data/cache.ts keeps the last-loaded data for a quick start instead
     VitePWA({
       // A new version waits until the user reloads, so a half-filled form isn't lost
       registerType: 'prompt',

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { signIn } from './database'
 
 const stamps = { created_at: '2026-01-01T00:00:00Z', updated_at: '', user_id: 'u' }
@@ -120,4 +120,39 @@ test('fits the Blocks page views on the screen', async ({ page }) => {
     const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   }
+})
+
+/** What the app keeps on the device, or null for nothing */
+const keptData = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string | null>((resolve) => {
+        const opening = indexedDB.open('keyval-store')
+        opening.onsuccess = () => {
+          const read = opening.result
+            .transaction('keyval')
+            .objectStore('keyval')
+            .get('daily-journ-data')
+          read.onsuccess = () => resolve((read.result as string | undefined) ?? null)
+        }
+      }),
+  )
+
+test('opens to the data kept from last time, and forgets it on signing out', async ({ page }) => {
+  await signIn(page, '/blocks', { blocks: [block('a', 'Pay rent', 'none')] })
+  await expect(page.getByText('Pay rent', { exact: true })).toBeVisible()
+  // What loaded is written to the device a moment later. The clock is held still in these
+  // tests, so it is moved on for that moment to pass
+  await page.clock.setFixedTime(new Date(2026, 11, 3, 12, 0, 5))
+  await expect.poll(() => keptData(page), { timeout: 5000 }).toContain('Pay rent')
+
+  // The database doesn't answer for blocks any more, yet the list is there on opening again
+  await page.route('http://supabase.test/rest/v1/blocks**', () => new Promise(() => {}))
+  await page.reload()
+  await expect(page.getByText('Pay rent', { exact: true })).toBeVisible()
+
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await expect.poll(() => keptData(page)).toBeNull()
 })

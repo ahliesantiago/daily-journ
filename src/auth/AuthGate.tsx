@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Route, Routes } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { isSetupComplete, watchSession } from '@/data/account'
+import { forgetKept } from '@/data/cache'
 import { getSupabase, isConfigured } from '@/data/supabase'
 import { useRealtimeSync } from '@/data/useRealtimeSync'
 import { SessionContext } from './authContext'
@@ -36,8 +37,11 @@ function SessionGate({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       watchSession((next) => {
-        // Nothing fetched while signed in stays in memory after signing out
-        if (!next) queryClient.removeQueries()
+        // Nothing fetched while signed in stays in memory, or on the device, after signing out
+        if (!next) {
+          queryClient.removeQueries()
+          void forgetKept()
+        }
         setSession(next)
       }),
     [queryClient],
