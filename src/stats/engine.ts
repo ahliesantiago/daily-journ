@@ -33,7 +33,10 @@ export interface Context {
 }
 
 export interface BlockStats {
+  /** For a habit saved in parts, the part it is now */
   block: Block
+  /** Every part of a habit changed from a date onward, or just the block */
+  parts: Block[]
   shape: Shape
   /** Everything from the start of the window, in order. Streaks look at all of it */
   occasions: Occasion[]
@@ -156,10 +159,52 @@ export function statsOf(block: Block, first: string, end: string, context: Conte
   const shape = shapeOf(block)
   return {
     block,
+    parts: [block],
     shape,
     occasions: occasionsOf(block, first, end, context),
     doneDays: shape === 'loose' ? doneDaysOf(block, first, end) : [],
   }
+}
+
+const outranks = (a: Outcome, b: Outcome) => a === 'done' && b !== 'done'
+
+/**
+ * A habit changed from a date onward is saved in parts, one for how it was and one for
+ * how it is from then. They are counted as one habit, as it is now
+ */
+export function joinParts(all: BlockStats[]): BlockStats[] {
+  const joined: BlockStats[] = []
+  const habits = new Map<string, BlockStats[]>()
+  for (const item of all) {
+    const habit = item.block.habit_id
+    if (!habit) {
+      joined.push(item)
+      continue
+    }
+    if (!habits.has(habit)) {
+      habits.set(habit, [])
+      joined.push(item)
+    }
+    habits.get(habit)!.push(item)
+  }
+  return joined.map((item) => {
+    const parts = item.block.habit_id ? habits.get(item.block.habit_id)! : [item]
+    if (parts.length === 1) return item
+    const latest = parts.find((part) => !part.block.replaced_by) ?? parts[parts.length - 1]!
+    // A week or month the change fell in is counted by both parts: done by either is done
+    const byDay = new Map<string, Occasion>()
+    for (const occasion of parts.flatMap((part) => part.occasions)) {
+      const kept = byDay.get(occasion.day)
+      if (!kept || outranks(occasion.outcome, kept.outcome)) byDay.set(occasion.day, occasion)
+    }
+    return {
+      block: latest.block,
+      parts: parts.map((part) => part.block),
+      shape: latest.shape,
+      occasions: [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day)),
+      doneDays: [...new Set(parts.flatMap((part) => part.doneDays))].sort(),
+    }
+  })
 }
 
 export interface Summary {
@@ -232,17 +277,19 @@ export function perDay(all: BlockStats[], first: string, last: string): Map<stri
 }
 
 /** How rated blocks were rated, as a share of their scale, between two days */
-export function averageRating(block: Block, first: string, last: string) {
+export function averageRating(parts: Block[], first: string, last: string) {
   const scores: number[] = []
-  if (block.rating && block.rating_of && block.start_date) {
-    if (block.start_date >= first && block.start_date <= last) {
-      scores.push(block.rating / block.rating_of)
+  for (const block of parts) {
+    if (block.rating && block.rating_of && block.start_date) {
+      if (block.start_date >= first && block.start_date <= last) {
+        scores.push(block.rating / block.rating_of)
+      }
     }
-  }
-  for (const row of block.occurrences ?? []) {
-    const day = row.moved_to ?? row.occurs_on
-    if (row.removed || !row.rating || !row.rating_of || day < first || day > last) continue
-    scores.push(row.rating / row.rating_of)
+    for (const row of block.occurrences ?? []) {
+      const day = row.moved_to ?? row.occurs_on
+      if (row.removed || !row.rating || !row.rating_of || day < first || day > last) continue
+      scores.push(row.rating / row.rating_of)
+    }
   }
   if (scores.length === 0) return null
   return {

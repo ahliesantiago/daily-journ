@@ -9,7 +9,7 @@ import { defaultSettings } from '@/data/settings'
 import { metrics } from '@/data/templates'
 import { useSettings } from '@/data/useSettings'
 import { habitTypeOf, progressWindow } from '@/habits/habit'
-import { statsOf, type BlockStats } from './engine'
+import { joinParts, statsOf, type BlockStats } from './engine'
 import { rangeFor, type Preset } from './range'
 
 /** Streaks look this far back, whatever range is shown */
@@ -61,7 +61,7 @@ export function useStats(preset: Preset, anchor: string) {
       progress: progress.data,
       habitType,
     }
-    return found.data.map((block) => statsOf(block, window, end, context))
+    return joinParts(found.data.map((block) => statsOf(block, window, end, context)))
   }, [
     found.data,
     progress.data,

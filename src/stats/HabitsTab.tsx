@@ -57,7 +57,7 @@ function Detail({ stats, item, preset }: { stats: Stats; item: BlockStats; prese
   const { range, end } = stats
   const summary = summarize(item.occasions, range.first, range.last)
   const run = streaks(item.occasions.filter((occasion) => occasion.day <= end))
-  const rating = averageRating(item.block, range.first, range.last)
+  const rating = averageRating(item.parts, range.first, range.last)
   const loose = item.shape === 'loose'
   const doneInRange = item.doneDays.filter((day) => day >= range.first && day <= range.last)
 

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { Block, Progress } from '@/data/blocks'
 import {
+  joinParts,
   occasionsOf,
   perDay,
   shapeOf,
+  statsOf,
   streaks,
   summarize,
   type Context,
@@ -55,6 +57,49 @@ const context = (changes: Partial<Context> = {}): Context => ({
 })
 
 const outcomes = (found: Occasion[]) => found.map((item) => `${item.day.slice(8)}:${item.outcome}`)
+
+describe('a habit changed from a date onward', () => {
+  it('is counted as one habit, as it is now', () => {
+    const before = block({
+      id: 'first',
+      habit_id: 'first',
+      replaced_by: 'second',
+      title: 'Walk',
+      repeat_until: '2026-12-04',
+      occurrences: [row('2026-12-03', 'completed'), row('2026-12-04', 'completed')],
+    })
+    const after = block({
+      id: 'second',
+      habit_id: 'first',
+      replaced_by: null,
+      title: 'Evening walk',
+      start_date: '2026-12-05',
+      occurrences: [row('2026-12-05', 'completed')],
+    })
+    const other = block({ id: 'other', habit_id: null })
+    const all = [before, other, after].map((item) =>
+      statsOf(item, '2026-12-01', '2026-12-09', context()),
+    )
+
+    const joined = joinParts(all)
+    const walk = joined[0]!
+
+    expect(joined.map((item) => item.block.id)).toEqual(['second', 'other'])
+    expect(walk.parts.map((part) => part.id)).toEqual(['first', 'second'])
+    expect(outcomes(walk.occasions)).toEqual([
+      '01:missed',
+      '02:missed',
+      '03:done',
+      '04:done',
+      '05:done',
+      '06:missed',
+      '07:missed',
+      '08:missed',
+      '09:missed',
+    ])
+    expect(streaks(walk.occasions).best).toBe(3)
+  })
+})
 
 describe('occasions', () => {
   it('count a daily habit by the day, with untouched days missed and today waiting', () => {
