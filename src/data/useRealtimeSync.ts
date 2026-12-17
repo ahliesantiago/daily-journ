@@ -11,6 +11,12 @@ const alsoRefreshes: Record<string, string> = {
   schedule_template_items: 'schedule_templates',
 }
 
+/** Changes arriving this close together are refetched once, such as a block and its tags */
+export const gatherFor = 300
+
+/** On first connecting, data loaded this recently is taken as current rather than loaded again */
+export const freshFor = 10_000
+
 /**
  * Refetches data when it changes on any device.
  * Query keys must start with the table name, such as ['settings'].
@@ -20,19 +26,42 @@ export function useRealtimeSync(supabase: Pick<SupabaseClient, 'channel' | 'remo
   const queryClient = useQueryClient()
 
   useEffect(() => {
+    const changed = new Set<string>()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let connected = false
+
+    function refetchChanged() {
+      timer = undefined
+      for (const table of changed) void queryClient.invalidateQueries({ queryKey: [table] })
+      changed.clear()
+    }
+
     const channel = supabase
       .channel('database-changes')
       .on('postgres_changes', { event: '*', schema: 'public' }, ({ table }) => {
-        void queryClient.invalidateQueries({ queryKey: [table] })
+        changed.add(table)
         const parent = alsoRefreshes[table]
-        if (parent) void queryClient.invalidateQueries({ queryKey: [parent] })
+        if (parent) changed.add(parent)
+        timer ??= setTimeout(refetchChanged, gatherFor)
       })
       .subscribe((status) => {
-        // Changes made while disconnected aren't replayed, so refetch everything
-        if (status === 'SUBSCRIBED') void queryClient.invalidateQueries()
+        if (status !== 'SUBSCRIBED') return
+        if (connected) {
+          // Changes made while disconnected aren't replayed, so refetch everything
+          void queryClient.invalidateQueries()
+          return
+        }
+        connected = true
+        // The app has just loaded most of its data, so only what was loaded earlier is refetched
+        const before = Date.now() - freshFor
+        void queryClient.invalidateQueries({
+          predicate: (query) =>
+            query.state.status === 'success' && query.state.dataUpdatedAt < before,
+        })
       })
 
     return () => {
+      clearTimeout(timer)
       void supabase.removeChannel(channel)
     }
   }, [supabase, queryClient])

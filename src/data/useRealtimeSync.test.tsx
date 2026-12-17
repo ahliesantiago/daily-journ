@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
-import { useRealtimeSync } from './useRealtimeSync'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { freshFor, gatherFor, useRealtimeSync } from './useRealtimeSync'
 
 function setUp() {
   let onChange: (payload: { table: string }) => void = () => {}
@@ -20,7 +20,8 @@ function setUp() {
   const supabase = { channel: vi.fn(() => channel), removeChannel: vi.fn() }
 
   const queryClient = new QueryClient()
-  queryClient.setQueryData(['settings'], {})
+  // Loaded a while before the app connected
+  queryClient.setQueryData(['settings'], {}, { updatedAt: Date.now() - freshFor - 1 })
   queryClient.setQueryData(['other'], {})
   queryClient.setQueryData(['blocks'], {})
 
@@ -44,10 +45,15 @@ function setUp() {
 }
 
 describe('useRealtimeSync', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+  const wait = () => vi.advanceTimersByTime(gatherFor)
+
   it('refetches only the table that changed', () => {
     const { change, isStale } = setUp()
 
     change('settings')
+    wait()
 
     expect(isStale('settings')).toBe(true)
     expect(isStale('other')).toBe(false)
@@ -57,14 +63,44 @@ describe('useRealtimeSync', () => {
     const { change, isStale } = setUp()
 
     change('block_tags')
+    wait()
 
     expect(isStale('blocks')).toBe(true)
     expect(isStale('other')).toBe(false)
   })
 
-  it('refetches everything after connecting', () => {
+  it('gathers changes close together, and refetches each table once', () => {
+    const { change, isStale } = setUp()
+    const refetched = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
+
+    change('blocks')
+    change('block_tags')
+    change('block_tags')
+    expect(isStale('blocks')).toBe(false)
+    wait()
+
+    expect(isStale('blocks')).toBe(true)
+    expect(refetched.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
+      ['blocks'],
+      ['block_tags'],
+    ])
+    refetched.mockRestore()
+  })
+
+  it('on first connecting, refetches only what was loaded a while before', () => {
     const { status, isStale } = setUp()
 
+    status('SUBSCRIBED')
+
+    expect(isStale('settings')).toBe(true)
+    expect(isStale('other')).toBe(false)
+  })
+
+  it('refetches everything after connecting again', () => {
+    const { status, isStale } = setUp()
+
+    status('SUBSCRIBED')
+    status('CLOSED')
     status('SUBSCRIBED')
 
     expect(isStale('settings')).toBe(true)
